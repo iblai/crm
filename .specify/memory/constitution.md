@@ -1,13 +1,21 @@
 <!--
 Sync Impact Report
-Version change: 1.1.0 → 2.0.0 (MAJOR: Principle V is redefined; four languages are no longer required)
+Version change: 2.0.0 → 2.1.0 (MINOR: three principles gain a bounded exception, each tracked in
+TODOS.md; no principle is removed or redefined)
 Modified principles:
-  V. Four Languages, One Vocabulary → V. One Vocabulary, in English: English only, one catalog,
-  the SDK pinned to English, the copy check renamed `pnpm copy:check`; vocabulary unchanged
-  VI. Done Means Proven End to End: its gate list names `pnpm copy:check`
+  I. Looks and Behaves Like the OS: a local workaround for an SDK defect stands only while its
+  paired SDK fix is open, listed in TODOS.md, and goes when the fix ships
+  II. Existing Endpoints Only: on the community platform (`main`) everyone also gets Admin mode
+  and the Settings row over the sample (spec 001 FR-023, FR-101)
+  IV. Customer Records Stay Private: "admin surfaces need admin AND Admin mode" holds on every
+  platform but the community one
+  V. One Vocabulary, in English: the vocabulary binds every string the CRM renders; a word the
+  SDK renders follows the SDK, fixed by a paired SDK change listed in TODOS.md until released
 Added sections: none
 Removed sections: none
 Deferred placeholders: none
+Follow-up: specs/001-bootstrap-crm still cites 2.0.0 and carries /speckit-analyze's C1–C8; the
+next step amends its spec, plan, research, contracts and tasks.
 -->
 
 # CRM Constitution
@@ -22,6 +30,8 @@ the ibl.ai platform, keeps every record in the DM's CRM app, and writes no backe
 - The shell MUST be the SDK's `SidebarProvider` → `PlatformSidebar` + `SidebarInset`. SDK
   components MUST be used as shipped, never copied, forked or rebuilt; an SDK gap is fixed in
   the SDK, in a paired SDK checkout.
+- A local workaround for an SDK defect is allowed only while its paired SDK fix is open:
+  `TODOS.md` lists it, and the workaround MUST be removed when the fix ships.
 - SDK components MUST sit in a full-width `flex-1 min-h-0` wrapper with no card or border;
   analytics run full-bleed on `#f5f7fb`; the main content area owns the scrollbar at its right
   edge.
@@ -53,13 +63,15 @@ Rationale: the workspace's standing requirement for apps on the SDK
   user with a platform of their own never defaults to `main`.
 - The one exception is the community platform (`main`): everyone there, its admins included,
   browses a sample CRM answered in the browser from synthetic data with the DM's list
-  parameters, and main's real CRM data is never shown in this app. Every read the CRM adds MUST
-  have a sample answer, and a sample write never reaches the DM: it opens the upgrade path.
+  parameters, and main's real CRM data is never shown in this app. Everyone there also gets
+  Admin mode and the Settings row over the sample. Every read the CRM adds MUST have a sample
+  answer, and a sample write never reaches the DM: it opens the upgrade path.
 
 Rationale: the SIS's rule, chosen for the CRM on 2026-12-01 over new DM routes after approval
 (the first CRM's path): a new endpoint is the platform's decision, so the CRM proposes it and
 never writes it. The community sample is kept as the first CRM has run it since 1.7.0, for
-everyone on `main`, so anyone can try the CRM there and nobody works on main's real data here.
+everyone on `main` with Admin mode and Settings, so anyone can try the whole CRM there and nobody
+works on main's real data here.
 
 ### III. Fail Loudly, Never Fake
 
@@ -81,8 +93,9 @@ Rationale: a CRM that fakes a save loses a deal or a customer's history without 
 ### IV. Customer Records Stay Private
 
 - Access MUST follow the signed-in user's CRM role (Viewer, User, Manager, Inviter) and admin
-  status on the platform in the URL. Admin means `is_admin` there, and admin surfaces need
-  admin AND Admin mode. The UI gate mirrors the DM's permission check and never replaces it.
+  status on the platform in the URL. Admin means `is_admin` there, and on every platform but
+  the community one (Principle II's exception), admin surfaces need admin AND Admin mode. The
+  UI gate mirrors the DM's permission check and never replaces it.
 - Sign-in, sessions and tokens MUST come from the SDK and the Auth SPA. The CRM MUST NOT mint,
   refresh or store a credential of its own; a credential the platform does not hand over is a
   gap for `TODOS.md`.
@@ -102,18 +115,23 @@ permissions are the boundary, and the app keeps no second copy to leak.
   detection, sync or language cookies, and the SDK's own components are pinned to English.
 - Copy is short and plain, with typographic `’` and `…`.
 - The house vocabulary is the CRM API's: people (the API's persons), organizations, deals,
-  pipelines and stages, activities, tags and lead sources. What a user signs in to and switches
-  between is a "platform". Users never see "tenant" or "company"; SDK identifiers such as
-  `tenantKey` keep their names. A new word is the maintainer's call, never a plan's.
+  pipelines and stages, activities, tags and lead sources. In every string the CRM renders,
+  what a user signs in to and switches between is a "platform", and nothing says "tenant" or
+  "company"; SDK identifiers such as `tenantKey` keep their names. A new word is the
+  maintainer's call, never a plan's.
+- A word the SDK renders follows the SDK. When one is wrong, a paired SDK change fixes it,
+  `TODOS.md` lists it until that change is released, and the CRM takes the release.
 - `pnpm copy:check` MUST fail on a key used but missing, an empty value, a banned word or an
   ASCII apostrophe.
 - Dates, numbers and amounts MUST be formatted with the English locale and the record's
   currency, never by hand.
 
 Rationale: the maintainer's decision of 2026-12-01 to ship the CRM in English only. This departs
-on purpose from the workspace rule that i18n is not optional. One catalog keeps every string in
-one place, so languages can return by adding catalogs. The API's names keep the UI, the docs and
-the DM in step; the first CRM's "Companies" relabel was reverted on 2026-10-06.
+on purpose from the workspace rule that i18n is not optional, which names this exception. One
+catalog keeps every string in one place, so languages can return by adding catalogs. The API's
+names keep the UI, the docs and the DM in step; the first CRM's "Companies" relabel was reverted
+on 2026-10-06. SDK words are fixed in the SDK, never overridden here, so the CRM reads like the
+OS.
 
 ### VI. Done Means Proven End to End
 
@@ -179,4 +197,4 @@ already knows deals.
 - Runtime guidance: the workspace `CLAUDE.md` files and the knowledge base
   (`smooth find -p crm <term>`), which holds the first CRM's lessons.
 
-**Version**: 2.0.0 | **Ratified**: 2026-12-01 | **Last Amended**: 2026-12-01
+**Version**: 2.1.0 | **Ratified**: 2026-12-01 | **Last Amended**: 2026-12-01
