@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.9.2](https://github.com/iblai/crm/compare/v1.9.1...v1.9.2) (2026-11-30)
+
+### Bug Fixes
+
+* resolve the touch-pass findings and upgrade Next.js to 16.4.6 to clear its security advisories ([5cbd70f](https://github.com/iblai/crm/commit/5cbd70f0d7e27a4b3e9baf0fcbe7f62597542f78))
+
 ## [1.9.1](https://github.com/iblai/crm/compare/v1.9.0...v1.9.1) (2026-11-26)
 
 ### Bug Fixes
