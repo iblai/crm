@@ -528,10 +528,11 @@ export interface HistoryEntry {
   changes: Record<string, [string, string]> | null;
 }
 
-/** A platform user, as listed by the org's member directory (for owner pickers). */
+/** An organization member (`GET /members/`); `email` is null unless the caller may list users. */
 export interface PlatformMember {
   id: number;
-  username: string;
-  email?: string;
+  username: string | null;
+  email?: string | null;
   name?: string;
+  is_admin?: boolean;
 }

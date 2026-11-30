@@ -117,6 +117,7 @@ export default function DealDetailPage() {
       await updateDeal({ id: deal.id, body }).unwrap();
     } catch (err) {
       toast.error(errorMessage(err, tc("errorGeneric")));
+      return false;
     }
   };
 
@@ -149,7 +150,8 @@ export default function DealDetailPage() {
     );
   }
 
-  if (error) {
+  // A failed refetch (offline) keeps the deal on screen; reconnecting reloads it.
+  if (error && !deal) {
     return (
       <div className="flex-1 overflow-auto p-6">
         <LoadError error={error} />
@@ -219,7 +221,10 @@ export default function DealDetailPage() {
                   <div className="min-w-0 text-lg font-semibold text-gray-900">
                     <InlineText
                       value={deal.title}
-                      onSave={(v) => patch({ title: v.trim() || deal.title })}
+                      maxLength={255}
+                      required
+                      label={t("fields.title")}
+                      onSave={(v) => patch({ title: v.trim() })}
                       placeholder={t("detail.untitled")}
                     />
                   </div>

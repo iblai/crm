@@ -170,6 +170,15 @@
   @apply text-blue-400 hover:text-blue-300;
 }
 
+/* A toast that repeats a record's name (up to 255 characters) stays three lines. */
+[data-sonner-toast] [data-title] {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
 /* Safe area insets for mobile status bar / notch / home indicator */
 body {
   padding-top: env(safe-area-inset-top);

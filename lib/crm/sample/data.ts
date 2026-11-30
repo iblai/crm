@@ -435,7 +435,7 @@ export function buildSample(now: Date, visitor: SampleVisitor): Sample {
   const entry = (
     timestamp: string,
     action: HistoryEntry["action"],
-    actor: string,
+    actor: HistoryEntry["actor_username"],
     changes: HistoryEntry["changes"] = null,
   ): HistoryEntry => ({
     id: ++historyId,

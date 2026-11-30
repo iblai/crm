@@ -9,7 +9,10 @@
  */
 import { test, expect } from "../fixtures/crm-test";
 import { activityTitle, dealTitle, personName, pipelineName } from "../fixtures/test-data";
-import { confirm, dialog, esc } from "../utils/app";
+import { confirm, dialog, esc, field, pickOption } from "../utils/app";
+import type { Dialogs } from "../page-objects/dialogs.page";
+import type { SettingsPage } from "../page-objects/settings.page";
+import type { Shell } from "../page-objects/shell.page";
 
 test.describe.configure({ mode: "serial" });
 
@@ -264,3 +267,269 @@ test.describe("Journey 6: Deals — Admin", () => {
     await page.waitForURL(/\/deals$/, { timeout: 30_000 });
   });
 });
+
+test.describe("Journey 6: Deals — touch pass", () => {
+  test("deal-12: Mark won asks first, naming the deal, and Cancel keeps it open", async ({
+    lists,
+    dialogs,
+    page,
+    record,
+    shell,
+  }) => {
+    const title = dealTitle();
+    const person = personName();
+    const people = lists("people");
+    await people.goto();
+    await people.newButton.click();
+    await dialogs.createPerson({ name: person });
+    await page.waitForURL(/\/people\/[0-9a-f-]{36}$/, { timeout: 30_000 });
+    const personUrl = page.url();
+    const deals = lists("deals");
+    await deals.goto();
+    await deals.newButton.click();
+    await dialogs.createDeal({ title, person });
+    await page.waitForURL(/\/deals\/\d+$/, { timeout: 30_000 });
+    const won = page.getByRole("button", { name: "Mark won", exact: true });
+    await won.click();
+    const sure = page.getByRole("alertdialog", { name: "Mark this deal won?" });
+    await expect(sure).toContainText(title);
+    await sure.getByRole("button", { name: "Cancel" }).click();
+    await expect(sure).toBeHidden();
+    await expect(won).toBeVisible();
+    await page.getByRole("button", { name: "Delete deal" }).click();
+    await confirm(page, "Delete");
+    await expect(shell.toast("Deal deleted")).toBeVisible({ timeout: 20_000 });
+    await page.goto(personUrl);
+    await record.deleteRecord("Delete person");
+    await expect(shell.toast(`${person} deleted`)).toBeVisible({ timeout: 20_000 });
+  });
+
+  test("deal-13: a deal's title in the Table layout is a link: Tab reaches it, Enter opens the deal", async ({
+    lists,
+    page,
+  }) => {
+    const deals = lists("deals");
+    await deals.goto();
+    try {
+      await deals.table.click();
+      await expect(deals.table).toHaveAttribute("aria-pressed", "true");
+      const link = deals.rows.nth(1).locator('a[href*="/deals/"]');
+      await expect(link).toHaveCount(1, { timeout: 30_000 });
+      await link.focus();
+      await expect(link).toBeFocused();
+      await page.keyboard.press("Enter");
+      await expect(page).toHaveURL(/\/deals\/\d+$/, { timeout: 30_000 });
+    } finally {
+      await deals.goto();
+      await deals.board.click();
+      await expect(deals.board).toHaveAttribute("aria-pressed", "true");
+    }
+  });
+
+  test("deal-14: a deal title stops at 255 characters, and a toast that repeats it stays short", async ({
+    lists,
+    dialogs,
+    page,
+    record,
+    shell,
+  }) => {
+    const person = personName();
+    const long = `${dealTitle()} ${"long ".repeat(60)}`.slice(0, 255);
+    const people = lists("people");
+    await people.goto();
+    await people.newButton.click();
+    await dialogs.createPerson({ name: person });
+    await page.waitForURL(/\/people\/[0-9a-f-]{36}$/, { timeout: 30_000 });
+    const personUrl = page.url();
+    const deals = lists("deals");
+    await deals.goto();
+    await deals.newButton.click();
+    await expect(dialogs.deal.locator("#deal-title")).toHaveAttribute("maxlength", "255");
+    await dialogs.createDeal({ title: long, person });
+    const created = shell.toast(/^Deal “/);
+    await expect(created).toBeVisible({ timeout: 30_000 });
+    const box = await created.boundingBox();
+    expect(box?.height ?? 0, "a toast with a 255-character title").toBeLessThan(120);
+    // The whole sentence shows, its outcome word included: nothing is cut off at the end.
+    const title = created.locator("[data-title]");
+    await expect(title).toContainText(/created$/);
+    expect(
+      await title.evaluate((el) => el.scrollHeight <= el.clientHeight + 1),
+      "the toast's text is not cut",
+    ).toBe(true);
+    await page.waitForURL(/\/deals\/\d+$/, { timeout: 30_000 });
+    await page.getByRole("button", { name: "Delete deal" }).click();
+    await confirm(page, "Delete");
+    await expect(shell.toast("Deal deleted")).toBeVisible({ timeout: 20_000 });
+    await page.goto(personUrl);
+    await record.deleteRecord("Delete person");
+    await expect(shell.toast(`${person} deleted`)).toBeVisible({ timeout: 20_000 });
+  });
+
+  test("deal-16: on the deal page, a click on a formatted value opens its editor", async ({
+    lists,
+    dialogs,
+    page,
+    record,
+    shell,
+  }) => {
+    const person = personName();
+    const people = lists("people");
+    await people.goto();
+    await people.newButton.click();
+    await dialogs.createPerson({ name: person });
+    await page.waitForURL(/\/people\/[0-9a-f-]{36}$/, { timeout: 30_000 });
+    const personUrl = page.url();
+    const deals = lists("deals");
+    await deals.goto();
+    await deals.newButton.click();
+    await dialogs.createDeal({ title: dealTitle(), person });
+    await page.waitForURL(/\/deals\/\d+$/, { timeout: 30_000 });
+    const value = field(page, "Value");
+    await value.locator("dd").getByRole("button").first().click();
+    await value.locator("dd input").fill("1000");
+    await value.locator("dd input").press("Enter");
+    // The amount itself, not a pencil beside it, opens the editor.
+    await value.locator("dd").getByText(/1,000/).click();
+    await expect(value.locator("dd input")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await page.getByRole("button", { name: "Delete deal" }).click();
+    await confirm(page, "Delete");
+    await expect(shell.toast("Deal deleted")).toBeVisible({ timeout: 20_000 });
+    await page.goto(personUrl);
+    await record.deleteRecord("Delete person");
+  });
+
+  test("deal-17: every select in the deal page's Details has a name", async ({
+    lists,
+    dialogs,
+    page,
+    record,
+    shell,
+  }) => {
+    const person = personName();
+    const people = lists("people");
+    await people.goto();
+    await people.newButton.click();
+    await dialogs.createPerson({ name: person });
+    await page.waitForURL(/\/people\/[0-9a-f-]{36}$/, { timeout: 30_000 });
+    const personUrl = page.url();
+    const deals = lists("deals");
+    await deals.goto();
+    await deals.newButton.click();
+    await dialogs.createDeal({ title: dealTitle(), person });
+    await page.waitForURL(/\/deals\/\d+$/, { timeout: 30_000 });
+    // Pipeline is a select only while another pipeline has stages; Currency and Source always are.
+    await expect(record.main.getByText("Currency", { exact: true })).toBeVisible();
+    const selects = record.main.locator("dl").getByRole("combobox");
+    expect(await selects.count()).toBeGreaterThanOrEqual(2);
+    for (const select of await selects.all()) await expect(select).toHaveAccessibleName(/\S/);
+    await page.getByRole("button", { name: "Delete deal" }).click();
+    await confirm(page, "Delete");
+    await expect(shell.toast("Deal deleted")).toBeVisible({ timeout: 20_000 });
+    await page.goto(personUrl);
+    await record.deleteRecord("Delete person");
+  });
+
+  test("deal-18: New deal drops the stage when the pipeline picked has none open", async ({
+    lists,
+    dialogs,
+    page,
+    settings,
+    shell,
+  }) => {
+    await withStagelessPipeline({ settings, dialogs, shell }, async (name) => {
+      const deals = lists("deals");
+      await deals.goto();
+      await deals.newButton.click();
+      const d = dialogs.deal;
+      const stage = d.getByRole("combobox", { name: "Stage", exact: true });
+      // The default pipeline's first stage is picked first…
+      await expect(stage).not.toHaveText(/^Stage\W*$/, { timeout: 30_000 });
+      await d.getByRole("combobox", { name: "Pipeline", exact: true }).click();
+      await pickOption(page, name);
+      // …and does not stay behind as a raw id once a pipeline without stages is picked.
+      // The trigger's text ends with its chevron ("Stage▼"; before the fix "7525▼").
+      await expect(stage).toHaveText(/^Stage\W*$/);
+      await expect(
+        d.getByText("This pipeline has no open stage to start a deal in."),
+      ).toBeVisible();
+      await d.getByRole("button", { name: "Cancel" }).click();
+    });
+  });
+
+  test("deal-19: the board of a pipeline without stages says so, not “No deals yet”", async ({
+    lists,
+    dialogs,
+    page,
+    settings,
+    shell,
+  }) => {
+    await withStagelessPipeline({ settings, dialogs, shell }, async (name) => {
+      const deals = lists("deals");
+      await deals.goto();
+      await deals.board.click();
+      await deals.main.getByRole("combobox", { name: "Pipeline", exact: true }).click();
+      await pickOption(page, name);
+      await expect(deals.main.getByText(/This pipeline has no stages yet/)).toBeVisible({
+        timeout: 30_000,
+      });
+      await expect(deals.main.getByText("No deals yet")).toHaveCount(0);
+    });
+  });
+
+  test("deal-20: a stage's “N more deals” lists that stage's deals in the table", async ({
+    lists,
+    page,
+  }) => {
+    let stageId = 0;
+    await page.route(/\/api\/crm\/deals\/board\//, async (route) => {
+      const response = await route.fetch();
+      const board = await response.json();
+      const first = board.stages[0];
+      stageId = first.stage.id;
+      first.count = first.deals.length + 3;
+      first.has_more = true;
+      await route.fulfill({ response, json: board });
+    });
+    const deals = lists("deals");
+    await deals.goto();
+    try {
+      await deals.board.click();
+      await expect(deals.board).toHaveAttribute("aria-pressed", "true");
+      const more = deals.main.getByRole("button", { name: "3 more deals", exact: true });
+      await expect(more).toBeVisible({ timeout: 30_000 });
+      const listed = page.waitForRequest(
+        (r) => /\/api\/crm\/deals\/\?/.test(r.url()) && r.url().includes(`stage=${stageId}`),
+      );
+      await more.click();
+      await listed;
+      await expect(deals.table).toHaveAttribute("aria-pressed", "true");
+    } finally {
+      await page.unrouteAll({ behavior: "ignoreErrors" });
+      await deals.goto();
+      await deals.board.click();
+      await expect(deals.board).toHaveAttribute("aria-pressed", "true");
+    }
+  });
+});
+
+/** A new pipeline with no stages for `run`, deleted afterwards. */
+async function withStagelessPipeline(
+  { settings, dialogs, shell }: { settings: SettingsPage; dialogs: Dialogs; shell: Shell },
+  run: (name: string) => Promise<void>,
+) {
+  const name = pipelineName();
+  await settings.goto();
+  await settings.newPipeline.click();
+  await dialogs.createPipeline(name);
+  await expect(shell.toast(`Pipeline “${name}” created`)).toBeVisible({ timeout: 20_000 });
+  try {
+    await run(name);
+  } finally {
+    await settings.goto();
+    await settings.selectPipeline(name);
+    await settings.removePipeline();
+    await expect(shell.toast("Pipeline deleted")).toBeVisible({ timeout: 20_000 });
+  }
+}

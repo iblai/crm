@@ -65,7 +65,8 @@
       "paginationLabel": "{count, plural, one {activité} other {activités}}",
       "rangeLabel": "Plage de dates",
       "scopeLabel": "Portée par responsable",
-      "statusLabel": "Statut"
+      "statusLabel": "Statut",
+      "mineUnknown": "Cette session n’indique pas qui vous êtes : Les miennes ne peut pas lister vos activités. Choisissez Toute l’équipe, ou reconnectez-vous."
     },
     "location": "Lieu / lien",
     "locationPlaceholder": "Zoom, bureau, téléphone…",
@@ -134,6 +135,7 @@
     "clearFilters": "Effacer les filtres",
     "clearSearch": "Effacer la recherche",
     "clickToEdit": "Cliquer pour modifier",
+    "editField": "Modifier {field}",
     "confirm": "Confirmer",
     "create": "Créer",
     "created": "Créé",
@@ -175,7 +177,8 @@
     "yes": "Oui",
     "errorLoadTitle": "Chargement impossible",
     "errorProtectedByDeals": "{count, plural, one {# affaire fait encore référence} other {# affaires font encore référence}} à cette fiche.",
-    "errorNetwork": "Pas de connexion au serveur."
+    "errorNetwork": "Pas de connexion au serveur.",
+    "required": "Ce champ ne peut pas être vide."
   },
   "organizations": {
     "actions": {
@@ -374,7 +377,8 @@
       "probabilityLabel": "Ce que signifie {probability} %",
       "stageLabel": "Étape {stage}",
       "totalHint": "Montant total des affaires à cette étape",
-      "noPipeline": "Aucun pipeline pour l’instant. Un administrateur peut en créer un dans les Paramètres."
+      "noPipeline": "Aucun pipeline pour l’instant. Un administrateur peut en créer un dans les Paramètres.",
+      "showAllHint": "Voir toutes les affaires de {stage}"
     },
     "card": {
       "moveHint": "Passer à une autre étape sans glisser-déposer",
@@ -440,7 +444,8 @@
       "stageHint": "Les affaires démarrent ici ; déplacez-les depuis le tableau",
       "submit": "Créer l’affaire",
       "titlePlaceholder": "Licence annuelle — 25 postes",
-      "valueHint": "Ce que vaut l’affaire ; ce montant alimente les totaux du pipeline"
+      "valueHint": "Ce que vaut l’affaire ; ce montant alimente les totaux du pipeline",
+      "noStages": "Ce pipeline n’a aucune étape ouverte où commencer une affaire."
     },
     "fields": {
       "closedAt": "Clôturée le",
@@ -1024,7 +1029,9 @@
     "unsaved": "Modifications non enregistrées",
     "updateView": "Mettre à jour la vue",
     "updated": "Vue « {name} » mise à jour",
-    "yes": "Oui"
+    "yes": "Oui",
+    "deleteTitle": "Supprimer la vue « {name} » ?",
+    "deleteDescription": "Seule la vue enregistrée disparaît ; les fiches restent."
   },
   "houseJourneys": {
     "preview": {
@@ -1048,5 +1055,14 @@
       "body": "Vous consultez des données fictives : des personnes, des organisations et des affaires inventées. Votre propre plateforme démarre vide et vous appartient.",
       "create": "Créer votre plateforme"
     }
+  },
+  "fieldErrors": {
+    "invalidEmail": "Saisissez une adresse e-mail valide.",
+    "invalidUrl": "Saisissez une URL valide.",
+    "taken": "Déjà utilisé sur cette plateforme.",
+    "tooLong": "{max} caractères au maximum.",
+    "required": "Ce champ ne peut pas être vide.",
+    "number": "Saisissez un nombre.",
+    "stagePipeline": "Choisissez une étape du pipeline sélectionné."
   }
 }

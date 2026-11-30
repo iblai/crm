@@ -99,3 +99,13 @@ test.describe("Journey 14: Mobile View — Admin", () => {
     await expect(shell.sheet.getByRole("combobox")).toHaveCount(0);
   });
 });
+
+test.describe("Journey 14: Mobile View — touch pass", () => {
+  test("mob-08: tapping an About button shows its help", async ({ shell, page }) => {
+    await shell.goto("");
+    await page.getByRole("button", { name: "About open deals" }).tap();
+    await expect(
+      page.getByText("Deals that are neither won nor lost yet.").filter({ visible: true }),
+    ).toBeVisible();
+  });
+});

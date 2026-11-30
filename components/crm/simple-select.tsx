@@ -13,6 +13,7 @@ import { cn } from "@/lib/utils";
 export interface SelectOption {
   value: string;
   label: string;
+  disabled?: boolean;
 }
 
 /**
@@ -60,7 +61,7 @@ export function SimpleSelect({
       </SelectTrigger>
       <SelectContent>
         {items.map((o) => (
-          <SelectItem key={o.value || "__empty"} value={o.value}>
+          <SelectItem key={o.value || "__empty"} value={o.value} disabled={o.disabled}>
             {o.label}
           </SelectItem>
         ))}

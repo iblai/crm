@@ -51,6 +51,7 @@ import type {
   PipelineListParams,
   PipelineStage,
   PipelineStageInput,
+  PlatformMember,
   SavedView,
   SavedViewInput,
   SavedViewObject,
@@ -155,6 +156,7 @@ export const crmApi = createApi({
   baseQuery,
   tagTypes: CRM_TAG_TYPES,
   keepUnusedDataFor: 60,
+  refetchOnReconnect: true,
   endpoints: (builder) => ({
     // ------------------------------------------------------------- Persons
     listPersons: builder.query<Paginated<Person>, PersonListParams | void>({
@@ -264,6 +266,14 @@ export const crmApi = createApi({
     overview: builder.query<Overview, OverviewParams | void>({
       query: (params) => ({ url: "/overview/", params: cleanParams(params ?? undefined) }),
       providesTags: ["Overview"],
+    }),
+
+    // ------------------------------------------------------------- Members
+    listMembers: builder.query<Paginated<PlatformMember>, { query?: string } | void>({
+      query: (params) => ({
+        url: "/members/",
+        params: cleanParams({ page_size: 200, query: params?.query }),
+      }),
     }),
 
     // ------------------------------------------------------- Organizations
@@ -659,6 +669,7 @@ export const {
   usePersonHistoryQuery,
   useSearchQuery,
   useOverviewQuery,
+  useListMembersQuery,
   useListOrganizationsQuery,
   useLazyListOrganizationsQuery,
   useGetOrganizationQuery,

@@ -39,10 +39,13 @@ export function DealBoard({
   board,
   isLoading,
   className,
+  onShowStage,
 }: {
   board?: DealBoardData;
   isLoading?: boolean;
   className?: string;
+  /** Lists every deal of a stage the board cut short. */
+  onShowStage: (stageId: number) => void;
 }) {
   const t = useTranslations("deals");
   const stages = useMemo(() => (board?.stages ?? []).map((s) => s.stage), [board]);
@@ -204,6 +207,7 @@ export function DealBoard({
               stages={stages}
               rottenDays={board.pipeline.rotten_days}
               onMove={move}
+              onShowAll={() => onShowStage(column.stage.id)}
             />
           ))}
         </div>
@@ -259,12 +263,14 @@ function BoardColumn({
   stages,
   rottenDays,
   onMove,
+  onShowAll,
 }: {
   column: DealBoardStage;
   deals: Deal[];
   stages: DealBoardStage["stage"][];
   rottenDays?: number;
   onMove: (deal: Deal, stageId: number) => void;
+  onShowAll: () => void;
 }) {
   const t = useTranslations("deals");
   const locale = useLocale();
@@ -367,9 +373,14 @@ function BoardColumn({
           </p>
         ) : null}
         {hidden > 0 ? (
-          <p className="text-muted-foreground px-1 pt-1 text-center text-[11px]">
+          <button
+            type="button"
+            onClick={onShowAll}
+            title={t("board.showAllHint", { stage: stage.name })}
+            className="text-muted-foreground focus-visible:ring-ring/50 rounded-sm px-1 pt-1 text-center text-[11px] underline-offset-2 outline-none hover:text-gray-700 hover:underline focus-visible:ring-[3px]"
+          >
             {t("board.moreCards", { count: hidden })}
-          </p>
+          </button>
         ) : null}
       </div>
     </section>

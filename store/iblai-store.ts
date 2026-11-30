@@ -3,6 +3,7 @@
  * plus our own CRM API slice.
  */
 import { configureStore } from "@reduxjs/toolkit";
+import { setupListeners } from "@reduxjs/toolkit/query";
 import { coreApiSlice, mentorReducer, mentorMiddleware } from "@iblai/iblai-js/data-layer";
 import {
   hostChatReducer,
@@ -36,6 +37,9 @@ export const iblaiStore = configureStore({
       .concat(crmApi.middleware)
       .concat(...mentorMiddleware),
 });
+
+// Lets `refetchOnReconnect` reload what failed while offline.
+setupListeners(iblaiStore.dispatch);
 
 export type IblaiRootState = ReturnType<typeof iblaiStore.getState>;
 export type IblaiAppDispatch = typeof iblaiStore.dispatch;

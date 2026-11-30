@@ -15,12 +15,15 @@ const IGNORED: ReadonlyArray<RegExp> = [
   /gravatar/i,
   /favicon/i,
   /Failed to load resource: .*\b429\b/, // the DM throttles the suite's request burst; not the app's error
+  // fixme: the SDK's SendNotificationDialog (iblai-js 3.1.0) fetches recipients on mount, closed, so a member's Notifications gets a 403.
+  /\/dm\/api\/core\/user-groups\/\?include_users=true/,
 ];
 
 function collect(page: Page): string[] {
   const errors: string[] = [];
   page.on("console", (message) => {
-    if (message.type() === "error" && !IGNORED.some((re) => re.test(message.text()))) {
+    const seen = `${message.text()} ${message.location().url}`; // a failed request's URL is in its location
+    if (message.type() === "error" && !IGNORED.some((re) => re.test(seen))) {
       errors.push(message.text());
     }
   });

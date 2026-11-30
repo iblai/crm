@@ -25,6 +25,7 @@ import { useSession } from "@/hooks/use-session";
 import { useCreatePersonMutation } from "@/lib/crm/api";
 import { useCrmEnums } from "@/lib/crm/i18n";
 import type { LifecycleStage, Person } from "@/lib/crm/types";
+import { truncate } from "@/lib/crm/format";
 
 /**
  * Create a person. Opened from the People list ("New person", `?new=1`) and
@@ -84,7 +85,7 @@ export function PersonDialog({
         lifecycle_stage: lifecycle,
         owner: owner ?? null,
       }).unwrap();
-      toast.success(t("dialog.added", { name: person.name }));
+      toast.success(t("dialog.added", { name: truncate(person.name) }));
       onOpenChange(false);
       onCreated?.(person);
       if (navigateOnCreate) router.push(href(`/people/${person.id}`));
@@ -114,6 +115,7 @@ export function PersonDialog({
             </Label>
             <Input
               id="person-name"
+              maxLength={255}
               ref={nameRef}
               value={name}
               onChange={(e) => setName(e.target.value)}
@@ -126,6 +128,7 @@ export function PersonDialog({
             <Label htmlFor="person-email">{tc("email")}</Label>
             <Input
               id="person-email"
+              maxLength={254}
               type="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
@@ -137,6 +140,7 @@ export function PersonDialog({
             <Label htmlFor="person-title">{t("fields.jobTitle")}</Label>
             <Input
               id="person-title"
+              maxLength={255}
               value={jobTitle}
               onChange={(e) => setJobTitle(e.target.value)}
               placeholder={t("dialog.jobTitlePlaceholder")}

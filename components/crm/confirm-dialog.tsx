@@ -25,6 +25,7 @@ export function ConfirmDialog({
   destructive = false,
   loading = false,
   onConfirm,
+  finalFocus,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -35,11 +36,13 @@ export function ConfirmDialog({
   destructive?: boolean;
   loading?: boolean;
   onConfirm: () => void | Promise<void>;
+  /** What takes the focus on close; `null` returns it to what opened the dialog. */
+  finalFocus?: () => HTMLElement | null;
 }) {
   const tc = useTranslations("common");
   return (
     <AlertDialog open={open} onOpenChange={onOpenChange}>
-      <AlertDialogContent size="sm">
+      <AlertDialogContent size="sm" finalFocus={finalFocus}>
         <AlertDialogHeader>
           <AlertDialogTitle>{title}</AlertDialogTitle>
           {description ? <AlertDialogDescription>{description}</AlertDialogDescription> : null}

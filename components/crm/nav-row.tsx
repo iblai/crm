@@ -48,7 +48,7 @@ export function NavRow({
           aria-label={label}
           aria-current={active ? "page" : undefined}
           className={cn(
-            "text-foreground inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-[8px] transition-colors outline-none hover:bg-[#f0f0f0] focus-visible:ring-2 focus-visible:ring-[#c4c4c8] focus-visible:ring-offset-2 focus-visible:ring-offset-[#fafafa]",
+            "text-foreground inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-[8px] transition-colors outline-none hover:bg-[#f0f0f0] focus-visible:ring-2 focus-visible:ring-[#5f5f61] focus-visible:ring-offset-2 focus-visible:ring-offset-[#fafafa]",
             active && "bg-[#eef6fc]",
           )}
         >
@@ -64,7 +64,7 @@ export function NavRow({
       onClick={go}
       aria-current={active ? "page" : undefined}
       className={cn(
-        "flex h-9 w-full min-w-0 cursor-pointer items-center gap-2 rounded-md px-2 text-left text-[14px] font-normal transition-colors outline-none focus-visible:ring-2 focus-visible:ring-[#cfe8fa] focus-visible:ring-offset-2 focus-visible:ring-offset-[#fafafa]",
+        "flex h-9 w-full min-w-0 cursor-pointer items-center gap-2 rounded-md px-2 text-left text-[14px] font-normal transition-colors outline-none focus-visible:ring-2 focus-visible:ring-[#5f5f61] focus-visible:ring-offset-2 focus-visible:ring-offset-[#fafafa]",
         active ? "bg-[#eef6fc] text-[#1e40af]" : "text-[#5f5f61] hover:bg-[#f4f4f4]",
       )}
     >

@@ -78,3 +78,33 @@ test.describe("Journey 11: Home Dashboard — Admin", () => {
     await expect(home.main.getByRole("button", { name: "Create a deal" })).toBeVisible();
   });
 });
+
+test.describe("Journey 11: Home Dashboard — touch pass", () => {
+  test("dash-06: every About button on the home carries its help as an accessible description", async ({
+    shell,
+    page,
+  }) => {
+    await shell.goto("");
+    const about = page.getByRole("button", { name: /^About / });
+    await expect.poll(() => about.count(), { timeout: 30_000 }).toBeGreaterThanOrEqual(6);
+    for (const button of await about.all()) {
+      await button.hover();
+      await expect(button).toHaveAccessibleDescription(/\S/);
+    }
+  });
+});
+
+test.describe("Journey 11: Home Dashboard — 1280 px", () => {
+  test("dash-07: at 1280 px every stat label shows in full", async ({ home, page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await home.goto();
+    for (const name of home.stats) {
+      const label = home.stat(name).locator("xpath=preceding-sibling::span[1]");
+      await expect(label).toBeVisible({ timeout: 30_000 });
+      const fits = await label.evaluate(
+        (el) => el.scrollWidth <= el.clientWidth + 1 && el.scrollHeight <= el.clientHeight + 1,
+      );
+      expect(fits, `${String(name)} is not cut`).toBe(true);
+    }
+  });
+});

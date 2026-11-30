@@ -44,7 +44,7 @@ import {
   useGetPersonQuery,
   useUpdatePersonMutation,
 } from "@/lib/crm/api";
-import { formatDateTime, formatRelative } from "@/lib/crm/format";
+import { formatDateTime, formatRelative, truncate } from "@/lib/crm/format";
 import { useCrmEnums } from "@/lib/crm/i18n";
 import type { LifecycleStage, PersonInput } from "@/lib/crm/types";
 
@@ -96,6 +96,7 @@ export default function PersonDetailPage() {
       await updatePerson({ id, body }).unwrap();
     } catch (err) {
       toastApiError(err, tf("saveError"));
+      return false;
     }
   };
 
@@ -116,7 +117,8 @@ export default function PersonDetailPage() {
     );
   }
 
-  if (error) {
+  // A failed refetch (offline) keeps the record on screen; reconnecting reloads it.
+  if (error && !person) {
     return (
       <div className="flex min-h-0 flex-1 flex-col p-4 md:p-6">
         <LoadError error={error} />
@@ -151,17 +153,16 @@ export default function PersonDetailPage() {
               <div className="text-lg font-semibold text-gray-900">
                 <InlineText
                   value={person.name}
-                  onSave={(v) => (v.trim() ? save({ name: v.trim() }) : undefined)}
+                  maxLength={255}
+                  required
+                  label={tc("name")}
+                  onSave={(v) => save({ name: v.trim() })}
                   placeholder={t("detail.unnamed")}
                 />
               </div>
               <div className="mt-1 flex flex-wrap items-center gap-2">
-                <InlineSelect
-                  value={person.lifecycle_stage ?? "lead"}
-                  options={lifecycleOptions}
-                  onSave={(v) => save({ lifecycle_stage: (v || "lead") as LifecycleStage })}
-                  renderValue={(v) => <LifecycleBadge stage={v as LifecycleStage} />}
-                />
+                {/* Edited in Details; the header only shows it. */}
+                <LifecycleBadge stage={person.lifecycle_stage ?? "lead"} />
                 {person.platform_user ? (
                   <Tooltip>
                     <TooltipTrigger
@@ -254,10 +255,12 @@ export default function PersonDetailPage() {
               <FieldRow label={tc("email")}>
                 <InlineText
                   value={person.primary_email}
+                  maxLength={254}
                   type="email"
+                  label={tc("email")}
                   onSave={(v) => save({ primary_email: v.trim() })}
                   placeholder={t("detail.addEmail")}
-                  render={(v) => (
+                  link={(v) => (
                     <a
                       href={`mailto:${encodeURIComponent(v)}`}
                       onClick={(e) => e.stopPropagation()}
@@ -285,6 +288,7 @@ export default function PersonDetailPage() {
               <FieldRow label={t("fields.jobTitle")}>
                 <InlineText
                   value={person.job_title}
+                  maxLength={255}
                   onSave={(v) => save({ job_title: v.trim() })}
                   placeholder={t("detail.addJobTitle")}
                 />
@@ -329,6 +333,7 @@ export default function PersonDetailPage() {
               <FieldRow label={t("detail.externalId")} hint={t("detail.externalIdHint")}>
                 <InlineText
                   value={person.unique_id}
+                  maxLength={128}
                   onSave={(v) => save({ unique_id: v.trim() })}
                   placeholder={t("detail.addExternalId")}
                 />
@@ -399,7 +404,7 @@ export default function PersonDetailPage() {
           try {
             await deletePerson(person.id).unwrap();
             setConfirmDelete(false);
-            toast.success(tc("deletedToast", { name: person.name }));
+            toast.success(tc("deletedToast", { name: truncate(person.name) }));
             router.push(href("/people"));
           } catch (err) {
             toastApiError(err, t("detail.deleteError"));

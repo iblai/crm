@@ -5,8 +5,8 @@
  * is not a read, which the seam turns into the upgrade dialog. Filters, search,
  * ordering and paging follow the DM's list parameters (`lib/crm/types.ts`).
  */
-import type { Deal, Paginated, PipelineStage } from "../types";
-import { buildSample, type Sample, type SampleVisitor } from "./data";
+import type { Deal, Paginated, PipelineStage, PlatformMember } from "../types";
+import { buildSample, sampleMembers, type Sample, type SampleVisitor } from "./data";
 
 export const NOT_FOUND = Symbol("sample-not-found");
 
@@ -326,6 +326,14 @@ export function sampleResponse(
   if ((m = path.match(/^\/persons\/([^/]+)\/$/)))
     return found(s.people.find((p) => p.id === m![1]));
   if (path === "/search/") return search(s, params);
+  if (path === "/members/") {
+    const q = String(params?.query ?? "").toLowerCase();
+    const named = (m: PlatformMember) => `${m.name ?? ""} ${m.username ?? ""}`.toLowerCase();
+    return paginate(
+      sampleMembers(visitor).filter((m) => named(m).includes(q)),
+      params,
+    );
+  }
   if (path === "/overview/") return overview(s, params, now);
   if (path === "/organizations/")
     return list(rows(s.organizations), params, SPECS.organizations, "name", now);

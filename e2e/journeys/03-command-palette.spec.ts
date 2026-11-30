@@ -78,3 +78,15 @@ test.describe("Journey 3: Command Palette — Admin", () => {
     await expect(shell.heading("Activities")).toBeVisible({ timeout: 60_000 });
   });
 });
+
+test.describe("Journey 3: Command Palette — touch pass", () => {
+  test("pal-08: closing the palette puts the focus back on Search", async ({ shell, page }) => {
+    await shell.goto("");
+    const search = shell.sidebar.getByRole("button", { name: "Search", exact: true });
+    await search.click();
+    await expect(shell.paletteInput).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(shell.paletteInput).toBeHidden();
+    await expect(search).toBeFocused();
+  });
+});

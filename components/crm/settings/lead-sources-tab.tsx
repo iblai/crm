@@ -38,7 +38,7 @@ import {
   useListLeadSourcesQuery,
   useUpdateLeadSourceMutation,
 } from "@/lib/crm/api";
-import { formatDate } from "@/lib/crm/format";
+import { formatDate, truncate } from "@/lib/crm/format";
 import type { LeadSource } from "@/lib/crm/types";
 
 export function LeadSourcesTab() {
@@ -125,13 +125,16 @@ function LeadSourceRow({ source }: { source: LeadSource }) {
       <TableCell className="min-w-48 py-1.5 text-sm font-medium text-gray-900">
         <InlineText
           value={source.name}
+          maxLength={128}
+          required
+          label={tc("name")}
           placeholder={t("sources.namePlaceholder")}
           onSave={async (v) => {
-            if (!v.trim()) return;
             try {
               await update({ id: source.id, body: { name: v.trim() } }).unwrap();
             } catch (err) {
               toastSettingsError(err);
+              return false;
             }
           }}
         />
@@ -215,7 +218,7 @@ function LeadSourceDialog({
     if (invalid) return;
     try {
       const created = await create({ name: name.trim(), code: code.trim() }).unwrap();
-      toast.success(t("sources.created", { name: created.name }));
+      toast.success(t("sources.created", { name: truncate(created.name) }));
       onOpenChange(false);
     } catch (err) {
       toastSettingsError(err);
@@ -235,6 +238,7 @@ function LeadSourceDialog({
             <Label htmlFor="source-name">{tc("name")}</Label>
             <Input
               id="source-name"
+              maxLength={128}
               value={name}
               onChange={(e) => {
                 setName(e.target.value);
@@ -255,6 +259,7 @@ function LeadSourceDialog({
             <Label htmlFor="source-code">{t("code")}</Label>
             <Input
               id="source-code"
+              maxLength={64}
               value={code}
               onChange={(e) => {
                 setCodeTouched(true);

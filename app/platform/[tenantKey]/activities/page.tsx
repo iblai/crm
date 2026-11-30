@@ -2,7 +2,7 @@
 
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { CalendarCheck2, ChevronDown, ChevronRight, Plus } from "lucide-react";
+import { AlertTriangle, CalendarCheck2, ChevronDown, ChevronRight, Plus } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { Spinner } from "@iblai/iblai-js/web-containers";
 import { Button } from "@/components/ui/button";
@@ -19,13 +19,7 @@ import { InfoTip } from "@/components/crm/info-tip";
 import { ActivityDialog } from "@/components/crm/activities/activity-dialog";
 import { useBreadcrumbs } from "@/components/crm/breadcrumbs";
 import { useSession } from "@/hooks/use-session";
-import {
-  groupActivities,
-  isAutoStageNote,
-  RANGE_OPTIONS,
-  rangeParams,
-  type Range,
-} from "@/lib/crm/activities";
+import { groupActivities, RANGE_OPTIONS, rangeParams, type Range } from "@/lib/crm/activities";
 import { useListActivitiesQuery } from "@/lib/crm/api";
 import { useCrmEnums } from "@/lib/crm/i18n";
 import type { Activity, ActivityListParams, ActivityType } from "@/lib/crm/types";
@@ -98,7 +92,11 @@ function ActivitiesView() {
     };
   }, [page, scope, status, type, range, userId]);
 
-  const { data, isLoading, isFetching, error } = useListActivitiesQuery(params);
+  // Without the session's user id "Mine" would silently list everyone's.
+  const meUnknown = scope === "mine" && userId == null;
+  const { data, isLoading, isFetching, error } = useListActivitiesQuery(params, {
+    skip: meUnknown,
+  });
   const rows = useMemo(() => data?.results ?? [], [data]);
   const groups = useMemo(() => groupActivities(rows), [rows]);
   const hasRows = rows.length > 0;
@@ -262,7 +260,13 @@ function ActivitiesView() {
 
       <div className="flex min-h-0 flex-1 flex-col overflow-auto">
         <div className="flex-1 p-4 md:p-6">
-          {isLoading ? (
+          {meUnknown ? (
+            <EmptyState
+              icon={<AlertTriangle strokeWidth={1.75} />}
+              title={tc("errorLoadTitle")}
+              description={t("list.mineUnknown")}
+            />
+          ) : isLoading ? (
             <ListSkeleton />
           ) : error ? (
             <LoadError error={error} />
@@ -304,7 +308,14 @@ function ActivitiesView() {
                   {showDone ? (
                     <ul className="space-y-2">
                       {groups.done.map((a) => (
-                        <RowShell key={a.id} activity={a} onEdit={openEdit} />
+                        <ActivityRow
+                          key={a.id}
+                          activity={a}
+                          showDealLink
+                          showPersonLink
+                          showOrganizationLink
+                          onEdit={() => openEdit(a)}
+                        />
                       ))}
                     </ul>
                   ) : null}
@@ -369,35 +380,17 @@ function Section({
       </h2>
       <ul className="space-y-2">
         {items.map((a) => (
-          <RowShell key={a.id} activity={a} onEdit={onEdit} />
+          <ActivityRow
+            key={a.id}
+            activity={a}
+            showDealLink
+            showPersonLink
+            showOrganizationLink
+            onEdit={() => onEdit(a)}
+          />
         ))}
       </ul>
     </section>
-  );
-}
-
-/** ActivityRow + a click target that opens the edit dialog. */
-function RowShell({
-  activity,
-  onEdit,
-}: {
-  activity: Activity;
-  onEdit: (activity: Activity) => void;
-}) {
-  const tc = useTranslations("common");
-  return (
-    <div className="group/row relative">
-      <ActivityRow activity={activity} showDealLink showPersonLink showOrganizationLink />
-      {isAutoStageNote(activity) ? null : (
-        <button
-          type="button"
-          onClick={() => onEdit(activity)}
-          className="absolute top-2 right-20 rounded-md px-2 py-0.5 text-[11px] font-medium text-[#0058cc] opacity-0 transition-opacity group-hover/row:opacity-100 hover:bg-[#eef6fc] focus-visible:opacity-100 pointer-coarse:opacity-100"
-        >
-          {tc("edit")}
-        </button>
-      )}
-    </div>
   );
 }
 

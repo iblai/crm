@@ -1,9 +1,9 @@
 {
   "version": 2,
-  "lastUpdated": "2026-11-26",
+  "lastUpdated": "2026-11-29",
   "summary": {
-    "totalCheckpoints": 135,
-    "coveredCheckpoints": 135,
+    "totalCheckpoints": 177,
+    "coveredCheckpoints": 177,
     "pendingCheckpoints": 0,
     "deprecatedCheckpoints": 0,
     "percent": 100,
@@ -26,7 +26,9 @@
         "lib/iblai/auth-utils.ts",
         "lib/iblai/auth-redirect.ts",
         "lib/iblai/tenant.ts",
-        "components/notice-card.tsx"
+        "components/notice-card.tsx",
+        "app/sso-login-complete/page.tsx",
+        "lib/iblai/sso-redirect.ts"
       ],
       "checkpoints": [
         {
@@ -82,6 +84,11 @@
         {
           "id": "auth-11",
           "description": "back from the $0 checkout on the community organization's session, the SDK moves the admin to their own",
+          "status": "covered"
+        },
+        {
+          "id": "auth-12",
+          "description": "the sign-in landing with nothing in its URL leads to the error page",
           "status": "covered"
         }
       ]
@@ -154,6 +161,11 @@
           "id": "nav-10",
           "description": "Organizations opens the sign-in app's chooser in its own tab and this tab stays put",
           "status": "covered"
+        },
+        {
+          "id": "nav-11",
+          "description": "the browser tab names the page, the record and the not-found page",
+          "status": "covered"
         }
       ]
     },
@@ -196,6 +208,11 @@
         {
           "id": "pal-07",
           "description": "typing a page’s name and Enter opens that page",
+          "status": "covered"
+        },
+        {
+          "id": "pal-08",
+          "description": "closing the palette puts the focus back on Search",
           "status": "covered"
         }
       ]
@@ -291,6 +308,51 @@
           "id": "ppl-12",
           "description": "admin deletes the person and the list no longer finds them",
           "status": "covered"
+        },
+        {
+          "id": "ppl-14",
+          "description": "New person keeps Create disabled without a name and refuses a malformed email, sending nothing",
+          "status": "covered"
+        },
+        {
+          "id": "ppl-15",
+          "description": "a double click on Create person makes one person",
+          "status": "covered"
+        },
+        {
+          "id": "ppl-16",
+          "description": "New person's Name stops at the server's 255-character limit",
+          "status": "covered"
+        },
+        {
+          "id": "ppl-17",
+          "description": "a person’s email is a link of its own, and Edit Email opens the editor",
+          "status": "covered"
+        },
+        {
+          "id": "ppl-18",
+          "description": "a long name keeps the delete question’s buttons on screen",
+          "status": "covered"
+        },
+        {
+          "id": "ppl-19",
+          "description": "one Enter in an inline editor saves once",
+          "status": "covered"
+        },
+        {
+          "id": "ppl-20",
+          "description": "a refused save keeps the editor and its text, and names the field in the user’s words",
+          "status": "covered"
+        },
+        {
+          "id": "ppl-21",
+          "description": "Lifecycle is one named select, in Details; the header only shows the stage",
+          "status": "covered"
+        },
+        {
+          "id": "ppl-22",
+          "description": "an open editor is named after its field, and Escape, Enter and Tab keep the focus on the page",
+          "status": "covered"
         }
       ]
     },
@@ -340,6 +402,11 @@
         {
           "id": "org-07",
           "description": "admin deletes the organization",
+          "status": "covered"
+        },
+        {
+          "id": "org-08",
+          "description": "an organization’s name is a link: Tab reaches it, Enter opens the organization",
           "status": "covered"
         }
       ]
@@ -418,6 +485,46 @@
           "id": "deal-09",
           "description": "admin deletes the deal",
           "status": "covered"
+        },
+        {
+          "id": "deal-12",
+          "description": "Mark won asks first, naming the deal, and Cancel keeps it open",
+          "status": "covered"
+        },
+        {
+          "id": "deal-13",
+          "description": "a deal’s title in the Table layout is a link: Tab reaches it, Enter opens the deal",
+          "status": "covered"
+        },
+        {
+          "id": "deal-14",
+          "description": "a deal title stops at 255 characters, and a toast that repeats it stays short",
+          "status": "covered"
+        },
+        {
+          "id": "deal-16",
+          "description": "on the deal page, a click on a formatted value opens its editor",
+          "status": "covered"
+        },
+        {
+          "id": "deal-17",
+          "description": "every select in the deal page’s Details has a name",
+          "status": "covered"
+        },
+        {
+          "id": "deal-18",
+          "description": "New deal drops the stage when the pipeline picked has none open",
+          "status": "covered"
+        },
+        {
+          "id": "deal-19",
+          "description": "the board of a pipeline without stages says so, not “No deals yet”",
+          "status": "covered"
+        },
+        {
+          "id": "deal-20",
+          "description": "a stage’s “N more deals” lists that stage’s deals in the table",
+          "status": "covered"
         }
       ]
     },
@@ -475,6 +582,21 @@
         {
           "id": "act-09",
           "description": "admin deletes the task",
+          "status": "covered"
+        },
+        {
+          "id": "act-10",
+          "description": "without the session’s user id, Mine says so instead of listing everyone’s",
+          "status": "covered"
+        },
+        {
+          "id": "act-11",
+          "description": "deleting an activity hands the focus to the next one, not the page",
+          "status": "covered"
+        },
+        {
+          "id": "act-12",
+          "description": "the Activities sections are lists of items, each row an item of its list",
           "status": "covered"
         }
       ]
@@ -555,6 +677,11 @@
           "id": "view-06",
           "description": "admin deletes the view",
           "status": "covered"
+        },
+        {
+          "id": "view-07",
+          "description": "Delete view asks first, naming the view, and Cancel keeps it",
+          "status": "covered"
         }
       ]
     },
@@ -605,6 +732,21 @@
           "id": "set-07",
           "description": "About shows the organization key and the CRM roles, and Manage roles opens Management",
           "status": "covered"
+        },
+        {
+          "id": "set-08",
+          "description": "deleting a stage or the pipeline asks first, and Cancel keeps both",
+          "status": "covered"
+        },
+        {
+          "id": "set-09",
+          "description": "the default pipeline, where new deals land, offers no Delete",
+          "status": "covered"
+        },
+        {
+          "id": "set-10",
+          "description": "a pipeline takes one Won stage: the second is refused in Add stage",
+          "status": "covered"
         }
       ]
     },
@@ -649,6 +791,16 @@
           "id": "dash-05",
           "description": "an organization without records gets the onboarding card",
           "status": "covered"
+        },
+        {
+          "id": "dash-06",
+          "description": "every About button on the home carries its help as an accessible description",
+          "status": "covered"
+        },
+        {
+          "id": "dash-07",
+          "description": "at 1280 px every stat label shows in full",
+          "status": "covered"
         }
       ]
     },
@@ -667,6 +819,21 @@
           "id": "notif-02",
           "description": "the bell's dropdown links to the inbox",
           "status": "covered"
+        },
+        {
+          "id": "notif-03",
+          "description": "Create new notification opens the builder, and Escape closes it with nothing sent",
+          "status": "covered"
+        },
+        {
+          "id": "notif-04",
+          "description": "in User mode the admin’s Notifications shows the Inbox only, with no Alerts tab and no send tools",
+          "status": "covered"
+        },
+        {
+          "id": "notif-05",
+          "description": "switching to User mode while on Alerts leaves the Inbox only",
+          "status": "covered"
         }
       ]
     },
@@ -677,7 +844,8 @@
       "sourceFiles": [
         "app/platform/[tenantKey]/layout.tsx",
         "components/crm/admin-mode-switch.tsx",
-        "lib/crm/permissions.ts"
+        "lib/crm/permissions.ts",
+        "hooks/use-members.ts"
       ],
       "checkpoints": [
         {
@@ -708,6 +876,16 @@
         {
           "id": "mem-06",
           "description": "⌘K's Settings item bounces the member home",
+          "status": "covered"
+        },
+        {
+          "id": "mem-07",
+          "description": "a member sees each person’s owner by name, with no 403 and no console error",
+          "status": "covered"
+        },
+        {
+          "id": "mem-08",
+          "description": "a member’s Notifications shows the Inbox only, with no Alerts tab and no send tools",
           "status": "covered"
         }
       ]
@@ -764,6 +942,11 @@
           "id": "mob-07",
           "description": "the sheet carries the Admin mode switch and no language select",
           "status": "covered"
+        },
+        {
+          "id": "mob-08",
+          "description": "tapping an About button shows its help",
+          "status": "covered"
         }
       ]
     },
@@ -778,7 +961,9 @@
         "components/crm/empty-state.tsx",
         "components/crm/load-error.tsx",
         "lib/crm/api.ts",
-        "lib/crm/errors.ts"
+        "lib/crm/errors.ts",
+        "app/not-found.tsx",
+        "components/crm/error-view.tsx"
       ],
       "checkpoints": [
         {
@@ -799,6 +984,21 @@
         {
           "id": "err-04",
           "description": "a failing list and a refused write surface their messages",
+          "status": "covered"
+        },
+        {
+          "id": "err-05",
+          "description": "an unknown route shows the app’s own not-found page, with Go home and no sign-out",
+          "status": "covered"
+        },
+        {
+          "id": "err-06",
+          "description": "a save that fails offline keeps the record on screen",
+          "status": "covered"
+        },
+        {
+          "id": "err-07",
+          "description": "what failed to load offline loads again once the connection is back",
           "status": "covered"
         }
       ]
@@ -848,6 +1048,21 @@
         {
           "id": "a11y-01",
           "description": "every page has no serious or critical axe violations",
+          "status": "covered"
+        },
+        {
+          "id": "a11y-02",
+          "description": "a People row holds a link to its person",
+          "status": "covered"
+        },
+        {
+          "id": "a11y-03",
+          "description": "dialog fields are named by their labels, never by the help beside them",
+          "status": "covered"
+        },
+        {
+          "id": "a11y-04",
+          "description": "a sidebar row’s focus ring has 3:1 contrast with the sidebar",
           "status": "covered"
         }
       ]

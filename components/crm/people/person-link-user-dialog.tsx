@@ -22,6 +22,7 @@ import { useMemberLabel, useMembers } from "@/hooks/use-members";
 import { useSession } from "@/hooks/use-session";
 import { errorMessage, errorStatus, useLinkPersonUserMutation } from "@/lib/crm/api";
 import type { Person } from "@/lib/crm/types";
+import { truncate } from "@/lib/crm/format";
 
 /**
  * Link a person to an existing platform account. Picks from the org's member
@@ -66,7 +67,7 @@ export function PersonLinkUserDialog({
         return;
       }
       onOpenChange(false);
-      toast.success(t("linkUser.linked", { name: person.name, id: String(userId) }));
+      toast.success(t("linkUser.linked", { name: truncate(person.name), id: String(userId) }));
     } catch (err) {
       // Two 403s: no UserPlatformLink (not a member) and no write permission.
       if (errorStatus(err) === 403 && /UserPlatformLink/.test(errorMessage(err, "")))

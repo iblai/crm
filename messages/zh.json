@@ -65,7 +65,8 @@
       "paginationLabel": "活动",
       "rangeLabel": "日期范围",
       "scopeLabel": "负责人范围",
-      "statusLabel": "状态"
+      "statusLabel": "状态",
+      "mineUnknown": "此会话无法确认您的身份，因此“我的”无法列出您的活动。请选择“所有人”，或重新登录。"
     },
     "location": "地点 / 链接",
     "locationPlaceholder": "Zoom、办公室、电话…",
@@ -134,6 +135,7 @@
     "clearFilters": "清除筛选",
     "clearSearch": "清除搜索",
     "clickToEdit": "点击编辑",
+    "editField": "编辑{field}",
     "confirm": "确认",
     "create": "创建",
     "created": "创建时间",
@@ -175,7 +177,8 @@
     "yes": "是",
     "errorLoadTitle": "无法加载",
     "errorProtectedByDeals": "{count, plural, other {仍有 # 个商机引用此记录。}}",
-    "errorNetwork": "无法连接到服务器。"
+    "errorNetwork": "无法连接到服务器。",
+    "required": "此项不能为空。"
   },
   "organizations": {
     "actions": {
@@ -374,7 +377,8 @@
       "probabilityLabel": "{probability}% 的含义",
       "stageLabel": "{stage} 阶段",
       "totalHint": "此阶段商机的总金额",
-      "noPipeline": "还没有销售流程。管理员可以在设置中创建。"
+      "noPipeline": "还没有销售流程。管理员可以在设置中创建。",
+      "showAllHint": "查看{stage}中的全部商机"
     },
     "card": {
       "moveHint": "无需拖动即可移至其他阶段",
@@ -440,7 +444,8 @@
       "stageHint": "商机从这里开始；之后在看板上移动",
       "submit": "创建商机",
       "titlePlaceholder": "企业版许可证 — 25 个席位",
-      "valueHint": "商机的价值，计入销售流程总额"
+      "valueHint": "商机的价值，计入销售流程总额",
+      "noStages": "此销售流程没有可用于新建商机的进行中阶段。"
     },
     "fields": {
       "closedAt": "关闭时间",
@@ -1024,7 +1029,9 @@
     "unsaved": "未保存的更改",
     "updateView": "更新视图",
     "updated": "视图“{name}”已更新",
-    "yes": "是"
+    "yes": "是",
+    "deleteTitle": "删除视图“{name}”？",
+    "deleteDescription": "只删除这个已保存的视图，记录会保留。"
   },
   "houseJourneys": {
     "preview": {
@@ -1048,5 +1055,14 @@
       "body": "您正在查看示例数据：虚构的联系人、组织和商机。您自己的平台从空白开始，由您管理。",
       "create": "创建您的平台"
     }
+  },
+  "fieldErrors": {
+    "invalidEmail": "请输入有效的电子邮件地址。",
+    "invalidUrl": "请输入有效的网址。",
+    "taken": "已在此平台上使用。",
+    "tooLong": "最多 {max} 个字符。",
+    "required": "此项不能为空。",
+    "number": "请输入数字。",
+    "stagePipeline": "请选择所选销售流程中的阶段。"
   }
 }

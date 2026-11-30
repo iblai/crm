@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import type { ReactNode } from "react";
+import { useDocumentTitle } from "@/components/crm/breadcrumbs";
 import { cn } from "@/lib/utils";
 
 /** The outlined button of a notice card. */
@@ -23,8 +24,9 @@ export function NoticeCard({
   body: string;
   children?: ReactNode;
 }) {
+  useDocumentTitle(title);
   return (
-    <div className="flex min-h-screen items-center justify-center bg-[var(--sidebar-bg,#fafbfc)] p-8">
+    <main className="flex min-h-screen items-center justify-center bg-[var(--sidebar-bg,#fafbfc)] p-8">
       <div className="w-full max-w-md rounded-xl border border-[var(--border-color)] bg-white p-8 text-center shadow-sm">
         <Image
           src="/images/iblai-logo.png"
@@ -44,6 +46,6 @@ export function NoticeCard({
         <p className="text-muted-foreground mt-2 text-sm">{body}</p>
         {children ? <div className="mt-6 flex justify-center gap-3">{children}</div> : null}
       </div>
-    </div>
+    </main>
   );
 }

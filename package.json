@@ -40,6 +40,7 @@
     "i18n:check": "node scripts/validate-i18n.mjs",
     "release": "release-it",
     "test:e2e:all": "playwright test --config e2e/playwright.config.ts",
+    "test:e2e:login": "node e2e/login.mjs",
     "e2e:accounts": "node e2e/create-accounts.mjs",
     "e2e:coverage": "node e2e/scripts/check-journey-coverage.mjs --all"
   },
@@ -61,7 +62,7 @@
     "date-fns": "^4.1.0",
     "livekit-client": "^2.22.3",
     "lucide-react": "^1.48.0",
-    "next": "16.3.8",
+    "next": "16.4.6",
     "next-intl": "^4.14.9",
     "react": "19.3.0",
     "react-dom": "19.3.0",

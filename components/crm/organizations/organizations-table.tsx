@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -74,16 +75,18 @@ export function OrganizationsTable({
                 <tr
                   key={o.id}
                   onClick={() => router.push(href(`/organizations/${o.id}`))}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter") router.push(href(`/organizations/${o.id}`));
-                  }}
-                  tabIndex={0}
-                  className="cursor-pointer transition-colors outline-none hover:bg-gray-50 focus-visible:bg-gray-50"
+                  className="cursor-pointer transition-colors hover:bg-gray-50"
                 >
                   <td className={td}>
                     <div className="flex items-center gap-2.5">
                       <EntityAvatar name={o.name} seed={o.id} kind="organization" />
-                      <span className="truncate font-medium text-gray-900">{o.name}</span>
+                      <Link
+                        href={href(`/organizations/${o.id}`)}
+                        onClick={(e) => e.stopPropagation()}
+                        className="focus-visible:ring-ring/50 truncate rounded-sm font-medium text-gray-900 outline-none focus-visible:ring-[3px]"
+                      >
+                        {o.name}
+                      </Link>
                     </div>
                   </td>
                   <td className={cn(td, location ? "text-gray-700" : "text-muted-foreground")}>

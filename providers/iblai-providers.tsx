@@ -38,6 +38,7 @@ import { useTranslations } from "next-intl";
 import { Toaster, toast } from "sonner";
 import { RadixPointerEventsGuard } from "@/components/radix-pointer-events-guard";
 import { LoadingScreen } from "@/components/loading-screen";
+import { ErrorWordsInstaller } from "@/components/crm/error-words-installer";
 
 import { iblaiStore } from "@/store/iblai-store";
 import { LocalStorageService } from "@/lib/iblai/storage-service";
@@ -150,9 +151,17 @@ function Providers({ children }: { children: ReactNode }) {
   const [isInitialized] = useState(() => {
     if (typeof window === "undefined") return false;
     try {
-      initializeDataLayer(config.dmUrl(), config.lmsUrl(), config.legacyLmsUrl(), storageService, {
-        401: () => redirectToAuthSpa(undefined, undefined, true),
-      });
+      initializeDataLayer(
+        config.dmUrl(),
+        config.lmsUrl(),
+        config.legacyLmsUrl(),
+        storageService,
+        { 401: () => redirectToAuthSpa(undefined, undefined, true) },
+        undefined,
+        undefined,
+        // LMS calls (the Profile save) go through the DM's edX proxy: sign-ins carry no edX JWT.
+        { edxProxy: true },
+      );
     } catch (e) {
       console.error("[ibl.ai] initializeDataLayer failed:", e);
     }
@@ -226,6 +235,7 @@ function Providers({ children }: { children: ReactNode }) {
   return (
     <>
       <RadixPointerEventsGuard />
+      <ErrorWordsInstaller />
       <Toaster position="bottom-right" richColors closeButton />
       <AuthProvider
         skip={isPublicRoute}

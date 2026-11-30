@@ -1,6 +1,6 @@
 # ibl.ai/crm E2E coverage — user journey checklist
 
-> Last updated: 2026-11-26 | 135 checkpoints (135 covered, 0 pending, 0 deprecated) | 19 journeys | 100% covered | Auth: admin + member storageState
+> Last updated: 2026-11-29 | 177 checkpoints (177 covered, 0 pending, 0 deprecated) | 19 journeys | 100% covered | Auth: admin + member storageState
 
 ## How this works
 
@@ -22,7 +22,7 @@ member holding the CRM User role); every record they create is `E2E`-prefixed an
 
 ---
 
-## Journey 1: Authentication (11 checkpoints) — `journeys/01-authentication.spec.ts`
+## Journey 1: Authentication (12 checkpoints) — `journeys/01-authentication.spec.ts`
 
 **Source files:** `app/page.tsx`, `app/join/page.tsx`, `app/error/[code]/page.tsx`, `app/mobile-sso-login/page.tsx`, `app/api/auth-redirect/route.ts`, `providers/iblai-providers.tsx`, `lib/iblai/auth-utils.ts`, `lib/iblai/auth-redirect.ts`, `lib/iblai/tenant.ts`, `components/notice-card.tsx`
 
@@ -37,10 +37,11 @@ member holding the CRM User role); every record they create is `E2E`-prefixed an
 - [x] auth-09 a malformed or missing native sign-in payload lands on the 400 page
 - [x] auth-10 /join's Create your organization opens the $0 checkout that returns to this app
 - [x] auth-11 back from the $0 checkout on the community organization's session, the SDK moves the admin to their own
+- [x] auth-12 the sign-in landing with nothing in its URL leads to the error page
 
 ---
 
-## Journey 2: Shell and Navigation (10 checkpoints) — `journeys/02-shell-navigation.spec.ts`
+## Journey 2: Shell and Navigation (11 checkpoints) — `journeys/02-shell-navigation.spec.ts`
 
 **Source files:** `app/platform/[tenantKey]/layout.tsx`, `components/crm/app-sidebar.tsx`, `components/crm/nav-row.tsx`, `components/crm/top-bar.tsx`, `components/crm/breadcrumbs.tsx`, `components/crm/user-menu.tsx`, `components/crm/admin-mode.tsx`, `components/crm/admin-mode-switch.tsx`, `components/crm/account-sheet.tsx`, `components/crm/page-header.tsx`, `components/language-preference-sync.tsx`, `lib/locale-cookie.ts`
 
@@ -54,10 +55,11 @@ member holding the CRM User role); every record they create is `E2E`-prefixed an
 - [x] nav-08 the footer's Secrets, API and Advanced open the organization settings on their page and Support links out
 - [x] nav-09 the top bar holds the Admin mode switch, the bell and the profile in the OS's order, 64 px tall, without overflow
 - [x] nav-10 Organizations opens the sign-in app's chooser in its own tab and this tab stays put
+- [x] nav-11 the browser tab names the page, the record and the not-found page
 
 ---
 
-## Journey 3: Command Palette (7 checkpoints) — `journeys/03-command-palette.spec.ts`
+## Journey 3: Command Palette (8 checkpoints) — `journeys/03-command-palette.spec.ts`
 
 **Source files:** `components/crm/command-palette.tsx`
 
@@ -68,10 +70,11 @@ member holding the CRM User role); every record they create is `E2E`-prefixed an
 - [x] pal-05 a query that matches nothing says so and lists nothing
 - [x] pal-06 Escape closes the palette
 - [x] pal-07 typing a page’s name and Enter opens that page
+- [x] pal-08 closing the palette puts the focus back on Search
 
 ---
 
-## Journey 4: People (13 checkpoints) — `journeys/04-people.spec.ts`
+## Journey 4: People (22 checkpoints) — `journeys/04-people.spec.ts`
 
 **Source files:** `app/platform/[tenantKey]/people/page.tsx`, `app/platform/[tenantKey]/people/[id]/page.tsx`, `components/crm/people/people-table.tsx`, `components/crm/people/person-dialog.tsx`, `components/crm/people/person-invite-dialog.tsx`, `components/crm/people/person-link-user-dialog.tsx`, `components/crm/people/person-merge-dialog.tsx`, `components/crm/people/deals-mini-table.tsx`, `components/crm/people/crm-error.ts`, `components/crm/inline-field.tsx`, `components/crm/history-tab.tsx`, `components/crm/favorite-button.tsx`, `components/crm/favorites-section.tsx`, `components/crm/tag-picker.tsx`, `components/crm/tag-chip.tsx`, `components/crm/pagination-bar.tsx`, `components/crm/confirm-dialog.tsx`, `components/crm/badges.tsx`, `components/crm/entity-avatar.tsx`, `components/crm/owner-select.tsx`
 
@@ -88,10 +91,19 @@ member holding the CRM User role); every record they create is `E2E`-prefixed an
 - [x] ppl-10 a person with a deal cannot be deleted until the deal goes
 - [x] ppl-11 the pagination bar counts the matching people
 - [x] ppl-12 admin deletes the person and the list no longer finds them
+- [x] ppl-14 New person keeps Create disabled without a name and refuses a malformed email, sending nothing
+- [x] ppl-15 a double click on Create person makes one person
+- [x] ppl-16 New person's Name stops at the server's 255-character limit
+- [x] ppl-17 a person’s email is a link of its own, and Edit Email opens the editor
+- [x] ppl-18 a long name keeps the delete question’s buttons on screen
+- [x] ppl-19 one Enter in an inline editor saves once
+- [x] ppl-20 a refused save keeps the editor and its text, and names the field in the user’s words
+- [x] ppl-21 Lifecycle is one named select, in Details; the header only shows the stage
+- [x] ppl-22 an open editor is named after its field, and Escape, Enter and Tab keep the focus on the page
 
 ---
 
-## Journey 5: Organizations (7 checkpoints) — `journeys/05-organizations.spec.ts`
+## Journey 5: Organizations (8 checkpoints) — `journeys/05-organizations.spec.ts`
 
 **Source files:** `app/platform/[tenantKey]/organizations/page.tsx`, `app/platform/[tenantKey]/organizations/[id]/page.tsx`, `components/crm/organizations/organization-dialog.tsx`, `components/crm/organizations/organizations-table.tsx`, `components/crm/activity-timeline.tsx`, `components/crm/search-picker.tsx`
 
@@ -102,10 +114,11 @@ member holding the CRM User role); every record they create is `E2E`-prefixed an
 - [x] org-05 the street is edited inline
 - [x] org-06 the Deals tab opens a deal for the organization's contact and lists it
 - [x] org-07 admin deletes the organization
+- [x] org-08 an organization’s name is a link: Tab reaches it, Enter opens the organization
 
 ---
 
-## Journey 6: Deals (11 checkpoints) — `journeys/06-deals.spec.ts`
+## Journey 6: Deals (19 checkpoints) — `journeys/06-deals.spec.ts`
 
 **Source files:** `app/platform/[tenantKey]/deals/page.tsx`, `app/platform/[tenantKey]/deals/[id]/page.tsx`, `components/crm/deals/deal-dialog.tsx`, `components/crm/deals/deal-board.tsx`, `components/crm/deals/deal-card.tsx`, `components/crm/deals/deals-table.tsx`, `components/crm/deals/lost-dialog.tsx`, `components/crm/deals/stage-stepper.tsx`, `components/crm/deals/owner-avatar.tsx`, `components/crm/deals/owner-filter.tsx`, `components/crm/deals/use-lookups.ts`, `lib/crm/deals.ts`, `components/crm/search-picker.tsx`
 
@@ -120,10 +133,18 @@ member holding the CRM User role); every record they create is `E2E`-prefixed an
 - [x] deal-10 on the board, Lost asks why and a reopen or Won asks first; nothing moves before
 - [x] deal-11 the deal page changes the person and, while open, the pipeline
 - [x] deal-09 admin deletes the deal
+- [x] deal-12 Mark won asks first, naming the deal, and Cancel keeps it open
+- [x] deal-13 a deal’s title in the Table layout is a link: Tab reaches it, Enter opens the deal
+- [x] deal-14 a deal title stops at 255 characters, and a toast that repeats it stays short
+- [x] deal-16 on the deal page, a click on a formatted value opens its editor
+- [x] deal-17 every select in the deal page’s Details has a name
+- [x] deal-18 New deal drops the stage when the pipeline picked has none open
+- [x] deal-19 the board of a pipeline without stages says so, not “No deals yet”
+- [x] deal-20 a stage’s “N more deals” lists that stage’s deals in the table
 
 ---
 
-## Journey 7: Activities (9 checkpoints) — `journeys/07-activities.spec.ts`
+## Journey 7: Activities (12 checkpoints) — `journeys/07-activities.spec.ts`
 
 **Source files:** `app/platform/[tenantKey]/activities/page.tsx`, `components/crm/activities/activity-dialog.tsx`, `components/crm/activity-icon.tsx`, `lib/crm/activities.ts`
 
@@ -136,6 +157,9 @@ member holding the CRM User role); every record they create is `E2E`-prefixed an
 - [x] act-07 the row's Edit button renames the task
 - [x] act-08 Mark as done moves the task to the Done section
 - [x] act-09 admin deletes the task
+- [x] act-10 without the session’s user id, Mine says so instead of listing everyone’s
+- [x] act-11 deleting an activity hands the focus to the next one, not the page
+- [x] act-12 the Activities sections are lists of items, each row an item of its list
 
 ---
 
@@ -151,7 +175,7 @@ member holding the CRM User role); every record they create is `E2E`-prefixed an
 
 ---
 
-## Journey 9: Saved Views (6 checkpoints) — `journeys/09-saved-views.spec.ts`
+## Journey 9: Saved Views (7 checkpoints) — `journeys/09-saved-views.spec.ts`
 
 **Source files:** `components/crm/view-bar.tsx`, `components/crm/simple-select.tsx`, `lib/crm/views.ts`
 
@@ -161,10 +185,11 @@ member holding the CRM User role); every record they create is `E2E`-prefixed an
 - [x] view-04 the Columns picker hides the job title column
 - [x] view-05 Clear filters drops the filter chips
 - [x] view-06 admin deletes the view
+- [x] view-07 Delete view asks first, naming the view, and Cancel keeps it
 
 ---
 
-## Journey 10: Settings (7 checkpoints) — `journeys/10-settings.spec.ts`
+## Journey 10: Settings (10 checkpoints) — `journeys/10-settings.spec.ts`
 
 **Source files:** `app/platform/[tenantKey]/settings/page.tsx`, `components/crm/settings/pipelines-tab.tsx`, `components/crm/settings/lead-sources-tab.tsx`, `components/crm/settings/about-tab.tsx`, `components/crm/settings/utils.ts`, `lib/crm/permissions.ts`
 
@@ -175,10 +200,13 @@ member holding the CRM User role); every record they create is `E2E`-prefixed an
 - [x] set-05 admin deletes the pipeline
 - [x] set-06 admin creates and deletes a lead source
 - [x] set-07 About shows the organization key and the CRM roles, and Manage roles opens Management
+- [x] set-08 deleting a stage or the pipeline asks first, and Cancel keeps both
+- [x] set-09 the default pipeline, where new deals land, offers no Delete
+- [x] set-10 a pipeline takes one Won stage: the second is refused in Add stage
 
 ---
 
-## Journey 11: Home Dashboard (5 checkpoints) — `journeys/11-dashboard.spec.ts`
+## Journey 11: Home Dashboard (7 checkpoints) — `journeys/11-dashboard.spec.ts`
 
 **Source files:** `app/platform/[tenantKey]/page.tsx`, `components/crm/dashboard/deals-by-stage-chart.tsx`, `components/crm/dashboard/onboarding-card.tsx`, `components/crm/dashboard/panel.tsx`, `components/crm/dashboard/recent-lists.tsx`, `components/crm/dashboard/up-next-list.tsx`, `components/crm/dashboard/use-dashboard-data.ts`, `components/crm/dashboard/won-lost-chart.tsx`, `components/crm/stat-card.tsx`, `components/crm/info-tip.tsx`
 
@@ -187,19 +215,24 @@ member holding the CRM User role); every record they create is `E2E`-prefixed an
 - [x] dash-03 the header actions open the deal, activity and person dialogs
 - [x] dash-04 the panels render with their links
 - [x] dash-05 an organization without records gets the onboarding card
+- [x] dash-06 every About button on the home carries its help as an accessible description
+- [x] dash-07 at 1280 px every stat label shows in full
 
 ---
 
-## Journey 12: Notifications (2 checkpoints) — `journeys/12-notifications.spec.ts`
+## Journey 12: Notifications (3 checkpoints) — `journeys/12-notifications.spec.ts`
 
 **Source files:** `app/platform/[tenantKey]/notifications/[[...id]]/page.tsx`
 
 - [x] notif-01 the footer's Notifications opens the inbox page with the SDK panel
 - [x] notif-02 the bell's dropdown links to the inbox
+- [x] notif-03 Create new notification opens the builder, and Escape closes it with nothing sent
+- [x] notif-04 in User mode the admin’s Notifications shows the Inbox only, with no Alerts tab and no send tools
+- [x] notif-05 switching to User mode while on Alerts leaves the Inbox only
 
 ---
 
-## Journey 13: Member View (6 checkpoints) — `journeys/13-member-view.spec.ts`
+## Journey 13: Member View (7 checkpoints) — `journeys/13-member-view.spec.ts`
 
 **Source files:** `app/platform/[tenantKey]/layout.tsx`, `components/crm/admin-mode-switch.tsx`, `lib/crm/permissions.ts`
 
@@ -209,10 +242,12 @@ member holding the CRM User role); every record they create is `E2E`-prefixed an
 - [x] mem-04 member creates and deletes a person
 - [x] mem-05 the member's profile menu has no Account item
 - [x] mem-06 ⌘K's Settings item bounces the member home
+- [x] mem-07 a member sees each person’s owner by name, with no 403 and no console error
+- [x] mem-08 a member’s Notifications shows the Inbox only, with no Alerts tab and no send tools
 
 ---
 
-## Journey 14: Mobile View (7 checkpoints) — `journeys/14-mobile-view.spec.ts`
+## Journey 14: Mobile View (8 checkpoints) — `journeys/14-mobile-view.spec.ts`
 
 **Source files:** `app/platform/[tenantKey]/page.tsx`, `app/platform/[tenantKey]/people/page.tsx`, `app/platform/[tenantKey]/organizations/page.tsx`, `app/platform/[tenantKey]/deals/page.tsx`, `app/platform/[tenantKey]/activities/page.tsx`, `app/platform/[tenantKey]/tags/page.tsx`, `app/platform/[tenantKey]/settings/page.tsx`, `app/platform/[tenantKey]/notifications/[[...id]]/page.tsx`, `components/crm/app-sidebar.tsx`, `components/crm/top-bar.tsx`, `components/crm/organizations/organization-dialog.tsx`
 
@@ -223,10 +258,11 @@ member holding the CRM User role); every record they create is `E2E`-prefixed an
 - [x] mob-05 a tall dialog scrolls to its submit button on a short screen
 - [x] mob-06 the home page scrolls as one document under a touch on its header
 - [x] mob-07 the sheet carries the Admin mode switch and no language select
+- [x] mob-08 tapping an About button shows its help
 
 ---
 
-## Journey 15: Error States (4 checkpoints) — `journeys/15-error-states.spec.ts`
+## Journey 15: Error States (7 checkpoints) — `journeys/15-error-states.spec.ts`
 
 **Source files:** `app/platform/[tenantKey]/people/[id]/page.tsx`, `app/platform/[tenantKey]/organizations/[id]/page.tsx`, `app/platform/[tenantKey]/deals/[id]/page.tsx`, `components/crm/empty-state.tsx`, `components/crm/load-error.tsx`, `lib/crm/api.ts`, `lib/crm/errors.ts`
 
@@ -234,6 +270,9 @@ member holding the CRM User role); every record they create is `E2E`-prefixed an
 - [x] err-02 an unknown organization shows the not-found state
 - [x] err-03 an unknown deal shows Deal not found
 - [x] err-04 a failing list and a refused write surface their messages
+- [x] err-05 an unknown route shows the app’s own not-found page, with Go home and no sign-out
+- [x] err-06 a save that fails offline keeps the record on screen
+- [x] err-07 what failed to load offline loads again once the connection is back
 
 ---
 
@@ -246,11 +285,14 @@ member holding the CRM User role); every record they create is `E2E`-prefixed an
 
 ---
 
-## Journey 17: Accessibility (1 checkpoints) — `journeys/17-accessibility-wcag.spec.ts`
+## Journey 17: Accessibility (4 checkpoints) — `journeys/17-accessibility-wcag.spec.ts`
 
 **Source files:** `app/platform/[tenantKey]/page.tsx`, `app/platform/[tenantKey]/people/page.tsx`, `app/platform/[tenantKey]/organizations/page.tsx`, `app/platform/[tenantKey]/deals/page.tsx`, `app/platform/[tenantKey]/activities/page.tsx`, `app/platform/[tenantKey]/tags/page.tsx`, `app/platform/[tenantKey]/settings/page.tsx`, `app/platform/[tenantKey]/notifications/[[...id]]/page.tsx`
 
 - [x] a11y-01 every page has no serious or critical axe violations
+- [x] a11y-02 a People row holds a link to its person
+- [x] a11y-03 dialog fields are named by their labels, never by the help beside them
+- [x] a11y-04 a sidebar row’s focus ring has 3:1 contrast with the sidebar
 
 ---
 

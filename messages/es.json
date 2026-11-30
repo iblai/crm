@@ -65,7 +65,8 @@
       "paginationLabel": "{count, plural, one {actividad} other {actividades}}",
       "rangeLabel": "Rango de fechas",
       "scopeLabel": "Ámbito del responsable",
-      "statusLabel": "Estado"
+      "statusLabel": "Estado",
+      "mineUnknown": "Esta sesión no indica quién eres, así que Mías no puede mostrar tus actividades. Elige Todo el equipo o vuelve a iniciar sesión."
     },
     "location": "Lugar / enlace",
     "locationPlaceholder": "Zoom, oficina, teléfono…",
@@ -134,6 +135,7 @@
     "clearFilters": "Limpiar filtros",
     "clearSearch": "Limpiar búsqueda",
     "clickToEdit": "Clic para editar",
+    "editField": "Editar {field}",
     "confirm": "Confirmar",
     "create": "Crear",
     "created": "Creado",
@@ -175,7 +177,8 @@
     "yes": "Sí",
     "errorLoadTitle": "No se pudo cargar",
     "errorProtectedByDeals": "{count, plural, one {# negocio todavía hace referencia} other {# negocios todavía hacen referencia}} a este registro.",
-    "errorNetwork": "Sin conexión con el servidor."
+    "errorNetwork": "Sin conexión con el servidor.",
+    "required": "No puede quedar vacío."
   },
   "organizations": {
     "actions": {
@@ -374,7 +377,8 @@
       "probabilityLabel": "Qué significa {probability}%",
       "stageLabel": "Etapa {stage}",
       "totalHint": "Valor total de los negocios en esta etapa",
-      "noPipeline": "Aún no hay ningún pipeline. Un administrador puede crear uno en Configuración."
+      "noPipeline": "Aún no hay ningún pipeline. Un administrador puede crear uno en Configuración.",
+      "showAllHint": "Ver todos los negocios de {stage}"
     },
     "card": {
       "moveHint": "Mover a otra etapa sin arrastrar",
@@ -440,7 +444,8 @@
       "stageHint": "Los negocios empiezan aquí; muévelos desde el tablero",
       "submit": "Crear negocio",
       "titlePlaceholder": "Licencia empresarial — 25 puestos",
-      "valueHint": "Lo que vale el negocio; suma a los totales del pipeline"
+      "valueHint": "Lo que vale el negocio; suma a los totales del pipeline",
+      "noStages": "Este pipeline no tiene ninguna etapa abierta en la que empezar un negocio."
     },
     "fields": {
       "closedAt": "Cerrado el",
@@ -1024,7 +1029,9 @@
     "unsaved": "Cambios sin guardar",
     "updateView": "Actualizar vista",
     "updated": "Vista «{name}» actualizada",
-    "yes": "Sí"
+    "yes": "Sí",
+    "deleteTitle": "¿Eliminar la vista «{name}»?",
+    "deleteDescription": "Solo se elimina la vista guardada; los registros se quedan."
   },
   "houseJourneys": {
     "preview": {
@@ -1048,5 +1055,14 @@
       "body": "Estás viendo datos de muestra: personas, organizaciones y negocios ficticios. Tu propia plataforma empieza vacía y es tuya para dirigirla.",
       "create": "Crear tu plataforma"
     }
+  },
+  "fieldErrors": {
+    "invalidEmail": "Introduce una dirección de correo electrónico válida.",
+    "invalidUrl": "Introduce una URL válida.",
+    "taken": "Ya está en uso en esta plataforma.",
+    "tooLong": "Usa como máximo {max} caracteres.",
+    "required": "No puede quedar vacío.",
+    "number": "Introduce un número.",
+    "stagePipeline": "Elige una etapa del pipeline seleccionado."
   }
 }

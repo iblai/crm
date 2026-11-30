@@ -28,6 +28,7 @@ import { errorMessage, useCreateDealMutation, useGetPersonQuery } from "@/lib/cr
 import type { Deal } from "@/lib/crm/types";
 import config from "@/lib/iblai/config";
 import { cn } from "@/lib/utils";
+import { truncate } from "@/lib/crm/format";
 
 const CURRENCIES = [
   "USD",
@@ -120,10 +121,10 @@ export function DealDialog({
   const pipeline = lookups.pipelineById.get(Number(pipelineId));
   const stages = useMemo(() => openStages(pipeline), [pipeline]);
 
-  // Keep the stage inside the selected pipeline.
+  // Keep the stage inside the selected pipeline; one without stages leaves none.
   useEffect(() => {
-    if (stages.length === 0) return;
-    if (!stages.some((s) => String(s.id) === stageId)) setStageId(String(stages[0].id));
+    if (!stages.some((s) => String(s.id) === stageId))
+      setStageId(stages[0] ? String(stages[0].id) : "");
   }, [stages, stageId]);
 
   // A deep-linked person brings their organization along.
@@ -156,7 +157,7 @@ export function DealDialog({
         owner: owner ?? null,
         description: description.trim() || undefined,
       }).unwrap();
-      toast.success(t("toast.created", { title: deal.title }));
+      toast.success(t("toast.created", { title: truncate(deal.title) }));
       onOpenChange(false);
       onCreated?.(deal);
       router.push(href(`/deals/${deal.id}`));
@@ -183,6 +184,7 @@ export function DealDialog({
             <Label htmlFor="deal-title">{t("fields.title")}</Label>
             <Input
               id="deal-title"
+              maxLength={255}
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               placeholder={t("dialog.titlePlaceholder")}
@@ -191,10 +193,10 @@ export function DealDialog({
           </div>
 
           <div className="grid gap-1.5 sm:col-span-2">
-            <Label className="flex items-center gap-1">
-              {t("fields.person")}
+            <div className="flex items-center gap-1">
+              <Label>{t("fields.person")}</Label>
               <InfoTip label={about("person")}>{t("dialog.personHint")}</InfoTip>
-            </Label>
+            </div>
             <SearchPicker
               kind="person"
               value={personId || null}
@@ -220,35 +222,40 @@ export function DealDialog({
           </div>
 
           <div className="grid gap-1.5">
-            <Label className="flex items-center gap-1">
-              {t("fields.pipeline")}
+            <div className="flex items-center gap-1">
+              <Label>{t("fields.pipeline")}</Label>
               <InfoTip label={about("pipeline")}>{t("dialog.pipelineHint")}</InfoTip>
-            </Label>
+            </div>
             <SimpleSelect
               value={pipelineId}
               onChange={setPipelineId}
               options={lookups.pipelines.map((p) => ({ value: String(p.id), label: p.name }))}
               placeholder={t("fields.pipeline")}
+              aria-label={t("fields.pipeline")}
             />
           </div>
           <div className="grid gap-1.5">
-            <Label className="flex items-center gap-1">
-              {t("fields.stage")}
+            <div className="flex items-center gap-1">
+              <Label>{t("fields.stage")}</Label>
               <InfoTip label={about("stage")}>{t("dialog.stageHint")}</InfoTip>
-            </Label>
+            </div>
             <SimpleSelect
               value={stageId}
               onChange={setStageId}
               options={stages.map((s) => ({ value: String(s.id), label: s.name }))}
               placeholder={t("fields.stage")}
+              aria-label={t("fields.stage")}
             />
+            {pipeline && stages.length === 0 ? (
+              <p className="text-muted-foreground text-xs">{t("dialog.noStages")}</p>
+            ) : null}
           </div>
 
           <div className="grid gap-1.5">
-            <Label htmlFor="deal-value" className="flex items-center gap-1">
-              {t("fields.value")}
+            <div className="flex items-center gap-1">
+              <Label htmlFor="deal-value">{t("fields.value")}</Label>
               <InfoTip label={about("value")}>{t("dialog.valueHint")}</InfoTip>
-            </Label>
+            </div>
             <Input
               id="deal-value"
               type="number"
@@ -261,18 +268,23 @@ export function DealDialog({
             />
           </div>
           <div className="grid gap-1.5">
-            <Label className="flex items-center gap-1">
-              {t("fields.currency")}
+            <div className="flex items-center gap-1">
+              <Label>{t("fields.currency")}</Label>
               <InfoTip label={about("currency")}>{t("dialog.currencyHint")}</InfoTip>
-            </Label>
-            <SimpleSelect value={currency} onChange={setCurrency} options={currencyOptions} />
+            </div>
+            <SimpleSelect
+              value={currency}
+              onChange={setCurrency}
+              options={currencyOptions}
+              aria-label={t("fields.currency")}
+            />
           </div>
 
           <div className="grid gap-1.5">
-            <Label className="flex items-center gap-1">
-              {t("fields.source")}
+            <div className="flex items-center gap-1">
+              <Label>{t("fields.source")}</Label>
               <InfoTip label={about("source")}>{t("dialog.sourceHint")}</InfoTip>
-            </Label>
+            </div>
             <SimpleSelect
               value={sourceId}
               onChange={setSourceId}
@@ -280,13 +292,14 @@ export function DealDialog({
               allowEmpty
               emptyLabel={t("fields.noSource")}
               placeholder={t("fields.noSource")}
+              aria-label={t("fields.source")}
             />
           </div>
           <div className="grid gap-1.5">
-            <Label htmlFor="deal-close" className="flex items-center gap-1">
-              {t("fields.expectedClose")}
+            <div className="flex items-center gap-1">
+              <Label htmlFor="deal-close">{t("fields.expectedClose")}</Label>
               <InfoTip label={about("expectedClose")}>{t("dialog.expectedCloseHint")}</InfoTip>
-            </Label>
+            </div>
             <Input
               id="deal-close"
               type="date"

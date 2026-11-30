@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useLocale, useTranslations, type Messages } from "next-intl";
 import {
@@ -111,7 +112,13 @@ export function DealsTable({
                         )}
                       >
                         {h === "title" ? (
-                          <span className="block truncate">{deal.title}</span>
+                          <Link
+                            href={href(`/deals/${deal.id}`)}
+                            onClick={(e) => e.stopPropagation()}
+                            className="focus-visible:ring-ring/50 block truncate rounded-sm outline-none focus-visible:ring-[3px]"
+                          >
+                            {deal.title}
+                          </Link>
                         ) : h === "stage" ? (
                           <span
                             className={cn(

@@ -6,9 +6,12 @@
  * pagination bar, delete. Serial: every test works on the person ppl-01
  * creates (and the duplicate ppl-07 adds).
  */
+import type { Page } from "@playwright/test";
 import { test, expect } from "../fixtures/crm-test";
+import type { Dialogs } from "../page-objects/dialogs.page";
+import type { ListPage } from "../page-objects/list.page";
 import { dealTitle, personName, tagName } from "../fixtures/test-data";
-import { confirmDialog, esc } from "../utils/app";
+import { confirm, confirmDialog, esc } from "../utils/app";
 
 test.describe.configure({ mode: "serial" });
 
@@ -218,5 +221,244 @@ test.describe("Journey 4: People — Admin", () => {
     await record.deleteRecord("Delete person");
     await expect(shell.toast(`${duplicate} deleted`)).toBeVisible({ timeout: 20_000 });
     expect(confirmDialog(page)).toBeDefined();
+  });
+});
+
+test.describe("Journey 4: People — form edges", () => {
+  test("ppl-14: New person keeps Create disabled without a name and refuses a malformed email, sending nothing", async ({
+    lists,
+    dialogs,
+    page,
+  }) => {
+    const people = lists("people");
+    await people.goto();
+    let posts = 0;
+    await page.route(/\/api\/crm\/persons\/$/, (route) => {
+      if (route.request().method() === "POST") posts++;
+      return route.continue();
+    });
+    await people.newButton.click();
+    const d = dialogs.person;
+    await expect(d).toBeVisible();
+    const create = d.getByRole("button", { name: "Create person" });
+    await expect(create).toBeDisabled();
+    await d.getByRole("textbox", { name: /^Name/ }).fill(personName());
+    await expect(create).toBeEnabled();
+    const emailBox = d.getByRole("textbox", { name: "Email" });
+    await emailBox.fill("not-an-email");
+    await create.click();
+    await expect(d).toBeVisible();
+    expect(await emailBox.evaluate((el: HTMLInputElement) => el.validity.typeMismatch)).toBe(true);
+    expect(posts).toBe(0);
+    await d.getByRole("button", { name: "Cancel" }).click();
+    await expect(d).toBeHidden();
+  });
+
+  test("ppl-15: a double click on Create person makes one person", async ({
+    lists,
+    dialogs,
+    page,
+    record,
+    shell,
+  }) => {
+    const twice = personName();
+    const people = lists("people");
+    await people.goto();
+    let posts = 0;
+    await page.route(/\/api\/crm\/persons\/$/, (route) => {
+      if (route.request().method() === "POST") posts++;
+      return route.continue();
+    });
+    await people.newButton.click();
+    await dialogs.person.getByRole("textbox", { name: /^Name/ }).fill(twice);
+    await dialogs.person.getByRole("button", { name: "Create person" }).dblclick();
+    await page.waitForURL(/\/people\/[0-9a-f-]{36}$/, { timeout: 30_000 });
+    expect(posts).toBe(1);
+    await people.goto();
+    await people.searchFor(twice);
+    await expect(people.row(twice)).toHaveCount(1, { timeout: 30_000 });
+    await people.open(twice);
+    await record.deleteRecord("Delete person");
+    await expect(shell.toast(`${twice} deleted`)).toBeVisible({ timeout: 20_000 });
+  });
+  test("ppl-16: New person's Name stops at the server's 255-character limit", async ({
+    lists,
+    dialogs,
+  }) => {
+    const people = lists("people");
+    await people.goto();
+    await people.newButton.click();
+    await expect(dialogs.person.getByRole("textbox", { name: /^Name/ })).toHaveAttribute(
+      "maxlength",
+      "255",
+    );
+  });
+
+  test("ppl-17: a person's email is a link of its own, and Edit Email opens the editor", async ({
+    lists,
+    dialogs,
+    page,
+    record,
+    shell,
+  }) => {
+    const who = personName();
+    const address = `${who.toLowerCase().replace(/[^a-z0-9]+/g, "-")}@example.com`;
+    const people = lists("people");
+    await people.goto();
+    await people.newButton.click();
+    await dialogs.createPerson({ name: who, email: address });
+    await page.waitForURL(/\/people\/[0-9a-f-]{36}$/, { timeout: 30_000 });
+    const link = page.getByRole("link", { name: address });
+    await expect(link).toHaveAttribute("href", `mailto:${encodeURIComponent(address)}`);
+    await expect(link.locator("xpath=ancestor::button")).toHaveCount(0);
+    const edit = page.getByRole("button", { name: "Edit Email" });
+    const target = await edit.boundingBox();
+    expect(
+      Math.min(target?.width ?? 0, target?.height ?? 0),
+      "Edit Email is a 24 px target",
+    ).toBeGreaterThanOrEqual(24);
+    await edit.click();
+    await expect(page.locator('input[type="email"]')).toHaveValue(address);
+    await page.keyboard.press("Escape");
+    await expect(link).toBeVisible();
+    await record.deleteRecord("Delete person");
+    await expect(shell.toast(`${who} deleted`)).toBeVisible({ timeout: 20_000 });
+  });
+});
+
+test.describe("Journey 4: People — inline editing", () => {
+  /** A fresh person's record; the test deletes it. */
+  async function newPerson(
+    { lists, dialogs, page }: { lists: (kind: "people") => ListPage; dialogs: Dialogs; page: Page },
+    who = personName(),
+  ) {
+    const people = lists("people");
+    await people.goto();
+    await people.newButton.click();
+    await dialogs.createPerson({ name: who });
+    await page.waitForURL(/\/people\/[0-9a-f-]{36}$/, { timeout: 30_000 });
+    return who;
+  }
+  /** Counts the person PATCHes sent from now on. */
+  async function patches(page: Page) {
+    const sent = { count: 0 };
+    await page.route(/\/api\/crm\/persons\/[0-9a-f-]{36}\/$/, (route) => {
+      if (route.request().method() === "PATCH") sent.count++;
+      return route.continue();
+    });
+    return sent;
+  }
+
+  test("ppl-18: a long name keeps the delete question’s buttons on screen", async ({
+    lists,
+    dialogs,
+    page,
+    record,
+    shell,
+  }) => {
+    await newPerson({ lists, dialogs, page }, `${personName()}-${"x".repeat(200)}`);
+    await record.menu("Delete person");
+    const sure = page.getByRole("alertdialog");
+    await expect(sure).toBeVisible();
+    const width = page.viewportSize()?.width ?? 0;
+    for (const name of ["Cancel", "Delete person"]) {
+      const box = await sure.getByRole("button", { name, exact: true }).boundingBox();
+      expect(!!box && box.x >= 0 && box.x + box.width <= width, `${name} on screen`).toBe(true);
+    }
+    await confirm(page, "Delete person");
+    await expect(shell.toast(/ deleted$/)).toBeVisible({ timeout: 20_000 });
+  });
+
+  test("ppl-19: one Enter in an inline editor saves once", async ({
+    lists,
+    dialogs,
+    page,
+    record,
+  }) => {
+    await newPerson({ lists, dialogs, page });
+    const sent = await patches(page);
+    await record.editField("Job title", "Saved once");
+    expect(sent.count, "PATCHes for one Enter").toBe(1);
+    await page.unrouteAll({ behavior: "ignoreErrors" });
+    await record.deleteRecord("Delete person");
+  });
+
+  test("ppl-20: a refused save keeps the editor and its text, and names the field in the user’s words", async ({
+    lists,
+    dialogs,
+    page,
+    record,
+    shell,
+  }) => {
+    const who = await newPerson({ lists, dialogs, page });
+    await page.route(/\/api\/crm\/persons\/[0-9a-f-]{36}\/$/, (route) =>
+      route.request().method() === "PATCH"
+        ? route.fulfill({ status: 400, json: { primary_email: ["Enter a valid email address."] } })
+        : route.continue(),
+    );
+    const email = record.field("Email");
+    await email.locator("dd").getByRole("button").first().click();
+    const box = email.getByRole("textbox");
+    await box.fill("someone@");
+    await box.press("Enter");
+    await expect(shell.toast(/Email: Enter a valid email address\./)).toBeVisible({
+      timeout: 20_000,
+    });
+    await expect(shell.toast(/primary_email/)).toHaveCount(0);
+    await expect(box).toHaveValue("someone@");
+    await page.keyboard.press("Escape");
+    await page.unrouteAll({ behavior: "ignoreErrors" });
+    // An emptied name is refused on the spot: nothing is sent, the editor stays.
+    const sent = await patches(page);
+    await record.title(who).click();
+    const name = record.main.getByRole("textbox", { name: "Name" });
+    await name.fill("");
+    await name.press("Enter");
+    await expect(record.main.getByText("This can’t be empty.")).toBeVisible();
+    await expect(name).toBeVisible();
+    expect(sent.count).toBe(0);
+    await page.keyboard.press("Escape");
+    await page.unrouteAll({ behavior: "ignoreErrors" });
+    await record.deleteRecord("Delete person");
+  });
+
+  test("ppl-21: Lifecycle is one named select, in Details; the header only shows the stage", async ({
+    lists,
+    dialogs,
+    page,
+    record,
+  }) => {
+    await newPerson({ lists, dialogs, page });
+    const lifecycle = record.main.getByRole("combobox", { name: "Lifecycle", exact: true });
+    await expect(lifecycle).toHaveCount(1);
+    await expect(record.field("Lifecycle").getByRole("combobox")).toHaveAccessibleName("Lifecycle");
+    await record.deleteRecord("Delete person");
+  });
+
+  test("ppl-22: an open editor is named after its field, and Escape, Enter and Tab keep the focus on the page", async ({
+    lists,
+    dialogs,
+    page,
+    record,
+  }) => {
+    await newPerson({ lists, dialogs, page });
+    const job = record.field("Job title");
+    const read = job.locator("dd").getByRole("button").first();
+    const box = job.getByRole("textbox", { name: "Job title" });
+    await read.click();
+    await expect(box).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(read).toBeFocused();
+    await read.press("Enter");
+    await box.fill("Kept");
+    await box.press("Enter");
+    await expect(read).toContainText("Kept");
+    await expect(read).toBeFocused();
+    await read.press("Enter");
+    await box.fill("Moved on");
+    await page.keyboard.press("Tab");
+    await expect(read).toContainText("Moved on");
+    expect(await page.evaluate(() => document.activeElement?.tagName)).not.toBe("BODY");
+    await record.deleteRecord("Delete person");
   });
 });

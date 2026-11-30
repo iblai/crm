@@ -21,6 +21,7 @@ import { TAG_PALETTE } from "@/components/crm/tags/tag-color-picker";
 import { errorMessage, useCreateTagMutation, useListTagsQuery } from "@/lib/crm/api";
 import type { TagChip as TagChipType } from "@/lib/crm/types";
 import { cn } from "@/lib/utils";
+import { truncate } from "@/lib/crm/format";
 
 /**
  * Tag chips for a record plus a picker to attach existing tags or create a
@@ -69,7 +70,7 @@ export function TagPicker({
       const tag = await createTag({ name, color }).unwrap();
       await onAttach(tag.id);
       setQuery("");
-      toast.success(tf("tags.created", { name: tag.name }));
+      toast.success(tf("tags.created", { name: truncate(tag.name) }));
     } catch (err) {
       toast.error(errorMessage(err, tc("errorGeneric")));
     }

@@ -1,6 +1,14 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import {
@@ -41,13 +49,19 @@ export function useCommandPalette() {
 /** ⌘K: server search across people, organizations and deals, plus navigation and "New …" actions. */
 export function CommandPaletteProvider({ children }: { children: ReactNode }) {
   const [isOpen, setIsOpen] = useState(false);
-  const open = useCallback(() => setIsOpen(true), []);
+  // Opened from state, not a Trigger: Base UI has nothing to hand the focus back to.
+  const opener = useRef<HTMLElement | null>(null);
+  const open = useCallback(() => {
+    rememberFocus(opener);
+    setIsOpen(true);
+  }, []);
   const close = useCallback(() => setIsOpen(false), []);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
+        rememberFocus(opener);
         setIsOpen((v) => !v);
       }
     };
@@ -58,17 +72,30 @@ export function CommandPaletteProvider({ children }: { children: ReactNode }) {
   return (
     <PaletteContext.Provider value={{ open, close }}>
       {children}
-      <CommandPalette open={isOpen} onOpenChange={setIsOpen} />
+      <CommandPalette
+        open={isOpen}
+        onOpenChange={setIsOpen}
+        finalFocus={() => (opener.current?.isConnected ? opener.current : null)}
+      />
     </PaletteContext.Provider>
   );
+}
+
+/** Keeps what has the focus, unless it is the page or inside a dialog (the palette itself). */
+function rememberFocus(ref: { current: HTMLElement | null }) {
+  const el = document.activeElement;
+  if (el instanceof HTMLElement && el !== document.body && !el.closest('[role="dialog"]'))
+    ref.current = el;
 }
 
 function CommandPalette({
   open,
   onOpenChange,
+  finalFocus,
 }: {
   open: boolean;
   onOpenChange: (o: boolean) => void;
+  finalFocus: () => HTMLElement | null;
 }) {
   const t = useTranslations("palette");
   const tn = useTranslations("nav");
@@ -119,6 +146,7 @@ function CommandPalette({
       onOpenChange={onOpenChange}
       title={tc("search")}
       description={t("description")}
+      finalFocus={finalFocus}
     >
       <Command shouldFilter={false} className="rounded-xl">
         <CommandInput

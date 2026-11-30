@@ -65,7 +65,8 @@
       "paginationLabel": "{count, plural, one {activity} other {activities}}",
       "rangeLabel": "Date range",
       "scopeLabel": "Owner scope",
-      "statusLabel": "Status"
+      "statusLabel": "Status",
+      "mineUnknown": "This session doesn’t say who you are, so Mine can’t list your activities. Choose Everyone, or sign in again."
     },
     "location": "Location / link",
     "locationPlaceholder": "Zoom, office, phone…",
@@ -134,6 +135,7 @@
     "clearFilters": "Clear filters",
     "clearSearch": "Clear search",
     "clickToEdit": "Click to edit",
+    "editField": "Edit {field}",
     "confirm": "Confirm",
     "create": "Create",
     "created": "Created",
@@ -175,7 +177,8 @@
     "yes": "Yes",
     "errorLoadTitle": "Couldn’t load this",
     "errorProtectedByDeals": "{count, plural, one {# deal still references} other {# deals still reference}} this record.",
-    "errorNetwork": "No connection to the server."
+    "errorNetwork": "No connection to the server.",
+    "required": "This can’t be empty."
   },
   "organizations": {
     "actions": {
@@ -374,7 +377,8 @@
       "probabilityLabel": "What {probability}% means",
       "stageLabel": "{stage} stage",
       "totalHint": "Total value of the deals in this stage",
-      "noPipeline": "No pipeline yet. An admin can create one in Settings."
+      "noPipeline": "No pipeline yet. An admin can create one in Settings.",
+      "showAllHint": "List every deal in {stage}"
     },
     "card": {
       "moveHint": "Move to another stage without dragging",
@@ -440,7 +444,8 @@
       "stageHint": "Deals start here; move them from the board",
       "submit": "Create deal",
       "titlePlaceholder": "Enterprise licence — 25 seats",
-      "valueHint": "What the deal is worth; it feeds the pipeline totals"
+      "valueHint": "What the deal is worth; it feeds the pipeline totals",
+      "noStages": "This pipeline has no open stage to start a deal in."
     },
     "fields": {
       "closedAt": "Closed at",
@@ -1024,7 +1029,9 @@
     "unsaved": "Unsaved changes",
     "updateView": "Update view",
     "updated": "View “{name}” updated",
-    "yes": "Yes"
+    "yes": "Yes",
+    "deleteTitle": "Delete the view “{name}”?",
+    "deleteDescription": "Only the saved view goes; the records stay."
   },
   "houseJourneys": {
     "preview": {
@@ -1048,5 +1055,14 @@
       "body": "You’re looking at sample data: fictional people, organizations and deals. Your own platform starts empty and is yours to run.",
       "create": "Create Your Platform"
     }
+  },
+  "fieldErrors": {
+    "invalidEmail": "Enter a valid email address.",
+    "invalidUrl": "Enter a valid URL.",
+    "taken": "Already in use on this platform.",
+    "tooLong": "Use {max} characters at most.",
+    "required": "This can’t be empty.",
+    "number": "Enter a number.",
+    "stagePipeline": "Pick a stage of the chosen pipeline."
   }
 }

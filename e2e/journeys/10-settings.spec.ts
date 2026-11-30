@@ -116,3 +116,84 @@ test.describe("Journey 10: Settings — Admin", () => {
     await page.keyboard.press("Escape");
   });
 });
+
+test.describe("Journey 10: Settings — touch pass", () => {
+  test("set-08: deleting a stage or the pipeline asks first, and Cancel keeps both", async ({
+    shell,
+    page,
+    settings,
+    dialogs,
+  }) => {
+    await shell.goto("/settings");
+    const stages = page.getByRole("button", { name: /^Delete stage / });
+    await expect(stages.first()).toBeVisible({ timeout: 30_000 });
+    const before = await stages.count();
+    await stages.first().click();
+    const stage = page.getByRole("alertdialog", { name: /^Delete stage/ });
+    await expect(stage).toContainText("have to be moved before it can go");
+    await stage.getByRole("button", { name: "Cancel" }).click();
+    await expect(stage).toBeHidden();
+    await expect(stages).toHaveCount(before);
+    // The default pipeline has no Delete (set-09): a new one shows the question.
+    const name = pipelineName();
+    await settings.newPipeline.click();
+    await dialogs.createPipeline(name);
+    await expect(shell.toast(`Pipeline “${name}” created`)).toBeVisible({ timeout: 20_000 });
+    await settings.selectPipeline(name);
+    await settings.deletePipeline.click();
+    const pipeline = page.getByRole("alertdialog", { name: /^Delete “/ });
+    await expect(pipeline).toContainText("Every stage of this pipeline goes with it");
+    await pipeline.getByRole("button", { name: "Cancel" }).click();
+    await expect(pipeline).toBeHidden();
+    await settings.removePipeline();
+    await expect(shell.toast("Pipeline deleted")).toBeVisible({ timeout: 20_000 });
+  });
+
+  test("set-09: the default pipeline, where new deals land, offers no Delete", async ({
+    shell,
+    settings,
+  }) => {
+    await shell.goto("/settings");
+    await expect(settings.main.getByText("Default pipeline", { exact: true })).toBeVisible({
+      timeout: 30_000,
+    });
+    await expect(settings.deletePipeline).toHaveCount(0);
+  });
+
+  test("set-10: a pipeline takes one Won stage: the second is refused in Add stage", async ({
+    shell,
+    page,
+    settings,
+    dialogs,
+  }) => {
+    const name = pipelineName();
+    await shell.goto("/settings");
+    await settings.newPipeline.click();
+    await dialogs.createPipeline(name);
+    await expect(shell.toast(`Pipeline “${name}” created`)).toBeVisible({ timeout: 20_000 });
+    try {
+      await settings.selectPipeline(name);
+      await settings.addStage.click();
+      await dialogs.addStage("Closed", "Won");
+      await expect(shell.toast("Stage added")).toBeVisible({ timeout: 20_000 });
+      await settings.addStage.click();
+      await dialogs.stage.getByRole("combobox", { name: "Stage outcome" }).click();
+      await expect(page.getByRole("option", { name: "Won" })).toHaveAttribute(
+        "aria-disabled",
+        "true",
+      );
+      await expect(page.getByRole("option", { name: "Lost" })).not.toHaveAttribute(
+        "aria-disabled",
+        "true",
+      );
+      await page.keyboard.press("Escape");
+      await dialogs.stage.getByRole("button", { name: "Cancel" }).click();
+    } finally {
+      // A reload closes whatever an early failure left open.
+      await page.reload();
+      await settings.selectPipeline(name);
+      await settings.removePipeline();
+      await expect(shell.toast("Pipeline deleted")).toBeVisible({ timeout: 20_000 });
+    }
+  });
+});

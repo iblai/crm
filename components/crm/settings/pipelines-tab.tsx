@@ -64,20 +64,21 @@ import {
   useReorderStagesMutation,
   useUpdateStageMutation,
 } from "@/lib/crm/api";
-import { sortStages } from "@/lib/crm/format";
+import { sortStages, truncate } from "@/lib/crm/format";
 import { useCrmEnums } from "@/lib/crm/i18n";
 import type { Pipeline, PipelineInput, PipelineStage, PipelineStageInput } from "@/lib/crm/types";
 import { cn } from "@/lib/utils";
 
 type Terminal = "flight" | "won" | "lost";
 
-function useTerminalOptions() {
+/** `taken`: outcomes another stage already holds — Mark won/lost needs one stage each. */
+function useTerminalOptions(taken: Terminal[]) {
   const t = useTranslations("settings");
   const { dealStatus } = useCrmEnums();
   return [
     { value: "flight", label: t("pipelines.inFlight") },
-    { value: "won", label: dealStatus("won") },
-    { value: "lost", label: dealStatus("lost") },
+    { value: "won", label: dealStatus("won"), disabled: taken.includes("won") },
+    { value: "lost", label: dealStatus("lost"), disabled: taken.includes("lost") },
   ];
 }
 
@@ -243,6 +244,7 @@ function PipelineEditor({
       await update({ id: pipeline.id, body }).unwrap();
     } catch (err) {
       toastSettingsError(err);
+      return false;
     }
   };
 
@@ -254,7 +256,10 @@ function PipelineEditor({
             <div className="max-w-md text-lg font-semibold text-gray-900">
               <InlineText
                 value={pipeline.name}
-                onSave={(v) => (v.trim() ? patch({ name: v.trim() }) : undefined)}
+                maxLength={255}
+                required
+                label={t("pipelines.namePlaceholder")}
+                onSave={(v) => patch({ name: v.trim() })}
                 placeholder={t("pipelines.namePlaceholder")}
               />
             </div>
@@ -284,7 +289,9 @@ function PipelineEditor({
                           if (currentDefault) await swapDefault(update, currentDefault, pipeline);
                           else
                             await update({ id: pipeline.id, body: { is_default: true } }).unwrap();
-                          toast.success(t("pipelines.madeDefault", { name: pipeline.name }));
+                          toast.success(
+                            t("pipelines.madeDefault", { name: truncate(pipeline.name) }),
+                          );
                         } catch (err) {
                           toastSettingsError(err);
                         } finally {
@@ -299,21 +306,24 @@ function PipelineEditor({
                 <TooltipContent side="bottom">{t("pipelines.makeDefaultHint")}</TooltipContent>
               </Tooltip>
             ) : null}
-            <Tooltip>
-              <TooltipTrigger
-                render={
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    className="text-gray-500 hover:text-rose-600"
-                    onClick={() => setConfirm(true)}
-                  />
-                }
-              >
-                <Trash2 data-icon="inline-start" /> {tc("delete")}
-              </TooltipTrigger>
-              <TooltipContent side="bottom">{t("pipelines.deleteHint")}</TooltipContent>
-            </Tooltip>
+            {/* New deals land in the default pipeline: another must take its place first. */}
+            {!pipeline.is_default ? (
+              <Tooltip>
+                <TooltipTrigger
+                  render={
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="text-gray-500 hover:text-rose-600"
+                      onClick={() => setConfirm(true)}
+                    />
+                  }
+                >
+                  <Trash2 data-icon="inline-start" /> {tc("delete")}
+                </TooltipTrigger>
+                <TooltipContent side="bottom">{t("pipelines.deleteHint")}</TooltipContent>
+              </Tooltip>
+            ) : null}
           </div>
         </div>
 
@@ -454,7 +464,12 @@ function StagesEditor({ pipeline }: { pipeline: Pipeline }) {
           <SortableContext items={order.map((s) => s.id)} strategy={verticalListSortingStrategy}>
             <ul className="divide-y divide-gray-100">
               {order.map((stage) => (
-                <StageRow key={stage.id} stage={stage} pipelineId={pipeline.id} />
+                <StageRow
+                  key={stage.id}
+                  stage={stage}
+                  pipelineId={pipeline.id}
+                  taken={order.filter((s) => s.id !== stage.id).map(terminalOf)}
+                />
               ))}
             </ul>
           </SortableContext>
@@ -466,18 +481,27 @@ function StagesEditor({ pipeline }: { pipeline: Pipeline }) {
         onOpenChange={setAdding}
         pipelineId={pipeline.id}
         nextSortOrder={order.length ? Math.max(...order.map((s) => s.sort_order ?? 0)) + 1 : 0}
+        taken={order.map(terminalOf)}
       />
     </div>
   );
 }
 
-function StageRow({ stage, pipelineId }: { stage: PipelineStage; pipelineId: number }) {
+function StageRow({
+  stage,
+  pipelineId,
+  taken,
+}: {
+  stage: PipelineStage;
+  pipelineId: number;
+  taken: Terminal[];
+}) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: stage.id,
   });
   const t = useTranslations("settings");
   const toastSettingsError = useToastSettingsError();
-  const terminalOptions = useTerminalOptions();
+  const terminalOptions = useTerminalOptions(taken);
   const [updateStage] = useUpdateStageMutation();
   const [removeStage, { isLoading: removing }] = useDeleteStageMutation();
   const [confirm, setConfirm] = useState(false);
@@ -489,6 +513,7 @@ function StageRow({ stage, pipelineId }: { stage: PipelineStage; pipelineId: num
       await updateStage({ pipeline: pipelineId, id: stage.id, body }).unwrap();
     } catch (err) {
       toastSettingsError(err);
+      return false;
     }
   };
 
@@ -521,7 +546,10 @@ function StageRow({ stage, pipelineId }: { stage: PipelineStage; pipelineId: num
       <div className="min-w-40 flex-1 text-sm font-medium text-gray-900">
         <InlineText
           value={stage.name}
-          onSave={(v) => (v.trim() ? patch({ name: v.trim() }) : undefined)}
+          maxLength={255}
+          required
+          label={t("stages.namePlaceholder")}
+          onSave={(v) => patch({ name: v.trim() })}
           placeholder={t("stages.namePlaceholder")}
         />
       </div>
@@ -670,7 +698,7 @@ function PipelineDialog({
       toastSettingsError(err);
       return;
     }
-    toast.success(t("pipelines.created", { name: pipeline.name }));
+    toast.success(t("pipelines.created", { name: truncate(pipeline.name) }));
     onCreated?.(pipeline.id);
     onOpenChange(false);
     if (isDefault && currentDefault) {
@@ -695,6 +723,7 @@ function PipelineDialog({
             <Label htmlFor="pipeline-name">{tc("name")}</Label>
             <Input
               id="pipeline-name"
+              maxLength={255}
               value={name}
               onChange={(e) => {
                 setName(e.target.value);
@@ -709,6 +738,7 @@ function PipelineDialog({
             <Label htmlFor="pipeline-code">{t("code")}</Label>
             <Input
               id="pipeline-code"
+              maxLength={64}
               value={code}
               onChange={(e) => {
                 setCodeTouched(true);
@@ -721,13 +751,12 @@ function PipelineDialog({
             <p className="text-muted-foreground text-[11px]">{t("codeHint")}</p>
           </div>
           <div className="grid gap-1.5">
-            <Label
-              htmlFor="pipeline-rotten"
-              className="text-muted-foreground flex items-center gap-1 text-xs"
-            >
-              {t("pipelines.rottenAfterDays")}
+            <div className="flex items-center gap-1">
+              <Label htmlFor="pipeline-rotten" className="text-muted-foreground text-xs">
+                {t("pipelines.rottenAfterDays")}
+              </Label>
               <InfoTip label={t("pipelines.rottenLabel")}>{t("pipelines.rottenTip")}</InfoTip>
-            </Label>
+            </div>
             <Input
               id="pipeline-rotten"
               type="number"
@@ -771,16 +800,18 @@ function AddStageDialog({
   onOpenChange,
   pipelineId,
   nextSortOrder,
+  taken,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   pipelineId: number;
   nextSortOrder: number;
+  taken: Terminal[];
 }) {
   const t = useTranslations("settings");
   const tc = useTranslations("common");
   const toastSettingsError = useToastSettingsError();
-  const terminalOptions = useTerminalOptions();
+  const terminalOptions = useTerminalOptions(taken);
   const [create, { isLoading }] = useCreateStageMutation();
   const [name, setName] = useState("");
   const [code, setCode] = useState("");
@@ -835,6 +866,7 @@ function AddStageDialog({
             <Label htmlFor="stage-name">{tc("name")}</Label>
             <Input
               id="stage-name"
+              maxLength={255}
               value={name}
               onChange={(e) => {
                 setName(e.target.value);
@@ -849,6 +881,7 @@ function AddStageDialog({
             <Label htmlFor="stage-code">{t("code")}</Label>
             <Input
               id="stage-code"
+              maxLength={64}
               value={code}
               onChange={(e) => {
                 setCodeTouched(true);

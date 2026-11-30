@@ -1,5 +1,5 @@
 import { expect, type Locator, type Page } from "@playwright/test";
-import { esc, main, pickOption } from "../utils/app";
+import { confirm, esc, main, pickOption } from "../utils/app";
 import type { Shell } from "./shell.page";
 
 export type ListKind = "people" | "organizations" | "deals" | "tags";
@@ -118,6 +118,7 @@ export class ListPage {
   async deleteView(name: string) {
     await this.picker(name).click();
     await this.shell.menuItem("Delete view").click();
+    await confirm(this.page, "Delete view");
   }
 
   // ── the deals board ────────────────────────────────────────────────────────

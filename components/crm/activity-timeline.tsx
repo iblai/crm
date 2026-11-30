@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { format } from "date-fns";
 import { Check, CalendarClock, Circle, MapPin, MoreHorizontal, Plus, Trash2 } from "lucide-react";
@@ -159,11 +159,14 @@ export function ActivityRow({
   showDealLink,
   showPersonLink,
   showOrganizationLink,
+  onEdit,
 }: {
   activity: Activity;
   showDealLink?: boolean;
   showPersonLink?: boolean;
   showOrganizationLink?: boolean;
+  /** An Edit button on the row (the Activities page). */
+  onEdit?: () => void;
 }) {
   const t = useTranslations("activities");
   const tc = useTranslations("common");
@@ -173,6 +176,8 @@ export function ActivityRow({
   const [update] = useUpdateActivityMutation();
   const [remove, { isLoading: removing }] = useDeleteActivityMutation();
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const rowRef = useRef<HTMLLIElement>(null);
+  const neighbour = useRef<HTMLElement | null>(null);
   const at = activity.schedule_from;
   // The stage-change note the DM writes itself: read-only.
   const isAutoNote = isAutoStageNote(activity);
@@ -201,8 +206,10 @@ export function ActivityRow({
 
   return (
     <li
+      ref={rowRef}
+      data-activity-row
       className={cn(
-        "relative flex gap-3 rounded-lg border border-[var(--border-color,#e5e7eb)] bg-white p-3 shadow-[0_1px_2px_rgba(16,24,40,0.03)]",
+        "group/row relative flex gap-3 rounded-lg border border-[var(--border-color,#e5e7eb)] bg-white p-3 shadow-[0_1px_2px_rgba(16,24,40,0.03)]",
         activity.is_done && "bg-gray-50/60",
       )}
     >
@@ -276,6 +283,15 @@ export function ActivityRow({
           ) : null}
         </div>
       </div>
+      {onEdit && !isAutoNote ? (
+        <button
+          type="button"
+          onClick={onEdit}
+          className="absolute top-2 right-20 rounded-md px-2 py-0.5 text-[11px] font-medium text-[#0058cc] opacity-0 transition-opacity group-hover/row:opacity-100 hover:bg-[#eef6fc] focus-visible:opacity-100 pointer-coarse:opacity-100"
+        >
+          {tc("edit")}
+        </button>
+      ) : null}
       {isAutoNote ? null : (
         <div className="flex shrink-0 items-start gap-1">
           <Tooltip>
@@ -332,9 +348,15 @@ export function ActivityRow({
         confirmLabel={tc("delete")}
         destructive
         loading={removing}
+        // The row leaves with the menu that opened this: a neighbour takes the focus.
+        finalFocus={() => neighbour.current}
         onConfirm={async () => {
           try {
             await remove(activity.id).unwrap();
+            const rows = [...document.querySelectorAll<HTMLElement>("[data-activity-row]")];
+            const at = rowRef.current ? rows.indexOf(rowRef.current) : -1;
+            neighbour.current =
+              (rows[at + 1] ?? rows[at - 1])?.querySelector<HTMLElement>("a[href], button") ?? null;
             setConfirmDelete(false);
             toast.success(t("toast.deleted"));
           } catch (err) {
@@ -421,6 +443,7 @@ export function ActivityComposer({
         </Tooltip>
         <Input
           value={title}
+          maxLength={255}
           onChange={(e) => setTitle(e.target.value)}
           onFocus={() => setExpanded(true)}
           onKeyDown={(e) => {
@@ -455,13 +478,12 @@ export function ActivityComposer({
             />
           </div>
           <div className="grid gap-1.5">
-            <Label
-              htmlFor="activity-schedule"
-              className="text-muted-foreground flex items-center gap-1 text-xs"
-            >
-              {t("composer.when")}
+            <div className="flex items-center gap-1">
+              <Label htmlFor="activity-schedule" className="text-muted-foreground text-xs">
+                {t("composer.when")}
+              </Label>
               <InfoTip label={t("composer.whenAbout")}>{t("composer.whenHint")}</InfoTip>
-            </Label>
+            </div>
             <Input
               id="activity-schedule"
               type="datetime-local"
@@ -475,6 +497,7 @@ export function ActivityComposer({
             <Label htmlFor="activity-location">{t("location")}</Label>
             <Input
               id="activity-location"
+              maxLength={255}
               value={location}
               onChange={(e) => setLocation(e.target.value)}
               placeholder={t("locationPlaceholder")}

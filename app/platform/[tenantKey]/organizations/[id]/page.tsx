@@ -41,7 +41,7 @@ import {
   useListPersonsQuery,
   useUpdateOrganizationMutation,
 } from "@/lib/crm/api";
-import { formatDateTime, formatRelative } from "@/lib/crm/format";
+import { formatDateTime, formatRelative, truncate } from "@/lib/crm/format";
 import type { Address, OrganizationInput } from "@/lib/crm/types";
 
 const CARD =
@@ -94,6 +94,7 @@ export default function OrganizationDetailPage() {
       await updateOrganization({ id, body }).unwrap();
     } catch (err) {
       toastApiError(err, tf("saveError"));
+      return false;
     }
   };
 
@@ -102,7 +103,7 @@ export default function OrganizationDetailPage() {
     const next: Address = { ...organization?.address };
     if (value.trim()) next[key] = value.trim();
     else delete next[key];
-    await save({ address: next });
+    return save({ address: next });
   };
 
   if (errorStatus(error) === 404) {
@@ -122,7 +123,8 @@ export default function OrganizationDetailPage() {
     );
   }
 
-  if (error) {
+  // A failed refetch (offline) keeps the record on screen; reconnecting reloads it.
+  if (error && !organization) {
     return (
       <div className="flex min-h-0 flex-1 flex-col p-4 md:p-6">
         <LoadError error={error} />
@@ -161,7 +163,10 @@ export default function OrganizationDetailPage() {
               <div className="text-lg font-semibold text-gray-900">
                 <InlineText
                   value={organization.name}
-                  onSave={(v) => (v.trim() ? save({ name: v.trim() }) : undefined)}
+                  maxLength={255}
+                  required
+                  label={tc("name")}
+                  onSave={(v) => save({ name: v.trim() })}
                   placeholder={t("detail.unnamed")}
                 />
               </div>
@@ -345,7 +350,7 @@ export default function OrganizationDetailPage() {
           try {
             await deleteOrganization(organization.id).unwrap();
             setConfirmDelete(false);
-            toast.success(tc("deletedToast", { name: organization.name }));
+            toast.success(tc("deletedToast", { name: truncate(organization.name) }));
             router.push(href("/organizations"));
           } catch (err) {
             toastApiError(err, t("detail.deleteError"));

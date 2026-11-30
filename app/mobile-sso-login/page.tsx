@@ -4,7 +4,7 @@ import { Suspense, useEffect } from "react";
 import { useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { LoadingScreen } from "@/components/loading-screen";
-import { resolveSsoRedirectPath } from "@/lib/iblai/sso-redirect";
+import { parseSsoData, resolveSsoRedirectPath } from "@/lib/iblai/sso-redirect";
 
 export const dynamic = "force-dynamic";
 
@@ -19,14 +19,9 @@ function MobileSsoLoginContent() {
   const searchParams = useSearchParams();
 
   useEffect(() => {
-    let parsed: Record<string, string> | null = null;
-    try {
-      parsed = JSON.parse(searchParams.get("data") ?? "");
-    } catch {
-      // A missing or malformed payload is the 400 below.
-    }
-    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
-      window.location.href = "/error/400";
+    const parsed = parseSsoData(searchParams.get("data"));
+    if (!parsed) {
+      window.location.replace("/error/400");
       return;
     }
     Object.entries(parsed).forEach(([key, value]) => {

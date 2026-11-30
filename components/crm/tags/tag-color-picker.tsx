@@ -78,6 +78,7 @@ export function TagColorSwatches({
         <Label htmlFor="tag-hex">{t("colorPicker.customHex")}</Label>
         <Input
           id="tag-hex"
+          maxLength={7}
           value={hex}
           onChange={(e) => {
             const v = e.target.value;

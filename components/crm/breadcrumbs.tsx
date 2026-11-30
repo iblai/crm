@@ -50,6 +50,29 @@ const SECTION_KEYS = {
 const isSection = (seg: string): seg is keyof typeof SECTION_KEYS =>
   Object.hasOwn(SECTION_KEYS, seg);
 
+// The latest page's tab title: Next's metadata writes its default back after a client
+// navigation, so one observer of <head> puts the page's title back.
+let wanted = "";
+let headWatch: MutationObserver | undefined;
+const holdTitle = () => {
+  if (wanted && document.title !== wanted) document.title = wanted;
+};
+
+/** Names the browser tab after the page, under the root layout's template. */
+export function useDocumentTitle(title: ReactNode) {
+  const full = typeof title === "string" && title ? `${title} · ibl.ai/crm` : "";
+  useEffect(() => {
+    if (!full) return;
+    wanted = full;
+    holdTitle();
+    headWatch ??= new MutationObserver(holdTitle);
+    headWatch.observe(document.head, { childList: true, subtree: true, characterData: true });
+    return () => {
+      if (wanted === full) wanted = "";
+    };
+  }, [full]);
+}
+
 export function Breadcrumbs() {
   const t = useTranslations();
   const { crumbs } = useContext(CrumbContext);
@@ -79,6 +102,7 @@ export function Breadcrumbs() {
     },
     ...derived,
   ];
+  useDocumentTitle(items.findLast((c) => typeof c.label === "string" && c.label)?.label);
 
   return (
     <nav

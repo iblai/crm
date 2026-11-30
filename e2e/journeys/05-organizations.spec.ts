@@ -110,3 +110,19 @@ test.describe("Journey 5: Organizations — Admin", () => {
     await page.waitForURL(/\/organizations$/, { timeout: 30_000 });
   });
 });
+
+test.describe("Journey 5: Organizations — touch pass", () => {
+  test("org-08: an organization's name is a link: Tab reaches it, Enter opens the organization", async ({
+    lists,
+    page,
+  }) => {
+    const orgs = lists("organizations");
+    await orgs.goto();
+    const link = orgs.rows.nth(1).locator('a[href*="/organizations/"]');
+    await expect(link).toHaveCount(1, { timeout: 30_000 });
+    await link.focus();
+    await expect(link).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(page).toHaveURL(/\/organizations\/[0-9a-f-]{36}$/, { timeout: 30_000 });
+  });
+});

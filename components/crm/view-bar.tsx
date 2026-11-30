@@ -29,6 +29,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { ConfirmDialog } from "@/components/crm/confirm-dialog";
 import { OwnerSelect } from "@/components/crm/owner-select";
 import { SearchPicker } from "@/components/crm/search-picker";
 import { SimpleSelect, type SelectOption } from "@/components/crm/simple-select";
@@ -51,6 +52,7 @@ import {
   type ViewDraft,
 } from "@/lib/crm/views";
 import { cn } from "@/lib/utils";
+import { truncate } from "@/lib/crm/format";
 
 /** A `fields.<object>.<id>` label; `views.test.ts` proves every view field has one. */
 type FieldLabelKey = {
@@ -91,7 +93,8 @@ export function ViewBar({
   const { data: views, error: viewsError } = useListSavedViewsQuery({ object_type: objectType });
   const [createView, { isLoading: creating }] = useCreateSavedViewMutation();
   const [updateView, { isLoading: updating }] = useUpdateSavedViewMutation();
-  const [deleteView] = useDeleteSavedViewMutation();
+  const [deleteView, { isLoading: deleting }] = useDeleteSavedViewMutation();
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const saved = views?.results.find((v) => v.id === draft.id);
   const dirty = isDirty(draft, saved, defaultDraft);
   const fields = VIEW_FIELDS[objectType];
@@ -117,7 +120,7 @@ export function ViewBar({
       setNaming(false);
       setName("");
       onSelectView(view);
-      toast.success(t("saved", { name: view.name }));
+      toast.success(t("saved", { name: truncate(view.name) }));
     } catch (err) {
       toast.error(errorMessage(err, tc("errorGeneric")));
     }
@@ -128,7 +131,7 @@ export function ViewBar({
     try {
       const view = await updateView({ id: saved.id, body: payload }).unwrap();
       onSelectView(view);
-      toast.success(t("updated", { name: view.name }));
+      toast.success(t("updated", { name: truncate(view.name) }));
     } catch (err) {
       toast.error(errorMessage(err, tc("errorGeneric")));
     }
@@ -138,8 +141,9 @@ export function ViewBar({
     if (!saved) return;
     try {
       await deleteView(saved.id).unwrap();
+      setConfirmDelete(false);
       onSelectView(null);
-      toast.success(t("deleted", { name: saved.name }));
+      toast.success(t("deleted", { name: truncate(saved.name) }));
     } catch (err) {
       toast.error(errorMessage(err, tc("errorGeneric")));
     }
@@ -201,7 +205,7 @@ export function ViewBar({
             {saved ? (
               <DropdownMenuItem
                 variant="destructive"
-                onClick={() => void remove()}
+                onClick={() => setConfirmDelete(true)}
                 className="gap-2"
               >
                 <Trash2 className="size-4" strokeWidth={1.75} /> {t("deleteView")}
@@ -209,6 +213,16 @@ export function ViewBar({
             ) : null}
           </DropdownMenuContent>
         </DropdownMenu>
+        <ConfirmDialog
+          open={confirmDelete && !!saved}
+          onOpenChange={setConfirmDelete}
+          title={t("deleteTitle", { name: saved?.name ?? "" })}
+          description={t("deleteDescription")}
+          confirmLabel={t("deleteView")}
+          destructive
+          loading={deleting}
+          onConfirm={remove}
+        />
 
         {canKanban ? (
           <div className="flex rounded-md border border-[var(--border-color,#e5e7eb)] bg-white p-0.5">
@@ -400,6 +414,7 @@ export function ViewBar({
           <Input
             autoFocus
             value={name}
+            maxLength={120}
             onChange={(event) => setName(event.target.value)}
             placeholder={t("namePlaceholder")}
             className="h-8 max-w-xs text-sm"

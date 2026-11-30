@@ -204,13 +204,12 @@ export function ActivityDialog({
 
         <div className="grid gap-3.5 px-4 pb-4 sm:grid-cols-2">
           <div className="grid gap-1.5">
-            <Label
-              htmlFor="activity-type"
-              className="text-muted-foreground flex items-center gap-1 text-xs"
-            >
-              {t("dialog.type")}
+            <div className="flex items-center gap-1">
+              <Label htmlFor="activity-type" className="text-muted-foreground text-xs">
+                {t("dialog.type")}
+              </Label>
               <InfoTip label={t("dialog.typeAbout")}>{t("typeHint")}</InfoTip>
-            </Label>
+            </div>
             <SimpleSelect
               value={draft.type}
               onChange={(v) => set("type", v as ActivityType)}
@@ -221,13 +220,12 @@ export function ActivityDialog({
           </div>
 
           <div className="grid gap-1.5">
-            <Label
-              htmlFor="activity-owner"
-              className="text-muted-foreground flex items-center gap-1 text-xs"
-            >
-              {tc("owner")}
+            <div className="flex items-center gap-1">
+              <Label htmlFor="activity-owner" className="text-muted-foreground text-xs">
+                {tc("owner")}
+              </Label>
               <InfoTip label={t("dialog.ownerAbout")}>{t("dialog.ownerHint")}</InfoTip>
-            </Label>
+            </div>
             <OwnerSelect value={draft.owner} onChange={(v) => set("owner", v)} size="sm" />
           </div>
 
@@ -235,6 +233,7 @@ export function ActivityDialog({
             <Label htmlFor="activity-title">{t("dialog.titleLabel")}</Label>
             <Input
               id="activity-title"
+              maxLength={255}
               ref={titleRef}
               value={draft.title}
               onChange={(e) => set("title", e.target.value)}
@@ -308,13 +307,12 @@ export function ActivityDialog({
           )}
 
           <div className="grid gap-1.5">
-            <Label
-              htmlFor="activity-from"
-              className="text-muted-foreground flex items-center gap-1 text-xs"
-            >
-              {t("dialog.starts")}
+            <div className="flex items-center gap-1">
+              <Label htmlFor="activity-from" className="text-muted-foreground text-xs">
+                {t("dialog.starts")}
+              </Label>
               <InfoTip label={t("dialog.startsAbout")}>{t("dialog.startsHint")}</InfoTip>
-            </Label>
+            </div>
             <Input
               id="activity-from"
               type="datetime-local"
@@ -340,6 +338,7 @@ export function ActivityDialog({
             <Label htmlFor="activity-location">{t("location")}</Label>
             <Input
               id="activity-location"
+              maxLength={255}
               value={draft.location}
               onChange={(e) => set("location", e.target.value)}
               placeholder={t("locationPlaceholder")}

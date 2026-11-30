@@ -92,11 +92,11 @@ export async function confirm(page: Page, label: string) {
 export const toast = (page: Page, text: string | RegExp) =>
   page.locator("[data-sonner-toast]").filter({ hasText: text });
 
-/** A labelled row in a record's field panel (`<dt>label</dt><dd>…</dd>`). */
+/** A labelled row in a record's field panel (`<dt>label</dt><dd>…</dd>`); a help tip's text may follow the label. */
 export function field(page: Page, label: string): Locator {
   return main(page)
     .locator("dl > div")
-    .filter({ has: page.locator("dt", { hasText: new RegExp(`^${esc(label)}$`) }) });
+    .filter({ has: page.locator("dt").getByText(label, { exact: true }) });
 }
 
 /** Pick an option in an open Base UI select / menu listbox. */

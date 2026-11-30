@@ -103,17 +103,19 @@ export function PeopleTable({
                 <tr
                   key={p.id}
                   onClick={() => router.push(href(`/people/${p.id}`))}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter") router.push(href(`/people/${p.id}`));
-                  }}
-                  tabIndex={0}
-                  className="cursor-pointer transition-colors outline-none hover:bg-gray-50 focus-visible:bg-gray-50"
+                  className="cursor-pointer transition-colors hover:bg-gray-50"
                 >
                   <td className={cn(td, "border-b border-gray-100")}>
                     <div className="flex items-center gap-2.5">
                       <EntityAvatar name={p.name} seed={p.id} kind="person" />
                       <div className="min-w-0">
-                        <div className="truncate font-medium text-gray-900">{p.name}</div>
+                        <Link
+                          href={href(`/people/${p.id}`)}
+                          onClick={(e) => e.stopPropagation()}
+                          className="focus-visible:ring-ring/50 block truncate rounded-sm font-medium text-gray-900 outline-none focus-visible:ring-[3px]"
+                        >
+                          {p.name}
+                        </Link>
                         {p.primary_email ? (
                           <div className="text-muted-foreground truncate text-xs">
                             {p.primary_email}

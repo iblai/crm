@@ -23,6 +23,7 @@ import { useToastApiError } from "@/components/crm/people/crm-error";
 import { useDebounced } from "@/hooks/use-debounced";
 import { useListPersonsQuery, useMergePersonsMutation } from "@/lib/crm/api";
 import type { Person } from "@/lib/crm/types";
+import { truncate } from "@/lib/crm/format";
 
 /**
  * Fold duplicate records into this person: their deals, activities and tags
@@ -71,7 +72,7 @@ export function PersonMergeDialog({
       await merge({ primary_id: person.id, duplicate_ids: selected }).unwrap();
       setConfirm(false);
       onOpenChange(false);
-      toast.success(t("merge.merged", { count: selected.length, name: person.name }));
+      toast.success(t("merge.merged", { count: selected.length, name: truncate(person.name) }));
     } catch (err) {
       setConfirm(false);
       toastApiError(err, t("merge.error"));

@@ -19,6 +19,7 @@ import { TagChip } from "@/components/crm/tag-chip";
 import { TagColorSwatches, isValidHex } from "@/components/crm/tags/tag-color-picker";
 import { errorMessage, errorStatus, useCreateTagMutation } from "@/lib/crm/api";
 import type { Tag } from "@/lib/crm/types";
+import { truncate } from "@/lib/crm/format";
 
 /** Create a tag: a name (unique per organization) and a colour. */
 export function TagDialog({
@@ -56,7 +57,7 @@ export function TagDialog({
     if (nameMissing || colorInvalid) return;
     try {
       const tag = await create({ name: name.trim(), color }).unwrap();
-      toast.success(t("dialog.created", { name: tag.name }));
+      toast.success(t("dialog.created", { name: truncate(tag.name) }));
       onCreated?.(tag);
       onOpenChange(false);
     } catch (err) {
@@ -79,6 +80,7 @@ export function TagDialog({
             <Label htmlFor="tag-name">{tc("name")}</Label>
             <Input
               id="tag-name"
+              maxLength={64}
               value={name}
               onChange={(e) => setName(e.target.value)}
               onKeyDown={(e) => {

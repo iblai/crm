@@ -68,6 +68,23 @@ test.describe("Journey 9: Saved Views — Admin", () => {
     await expect(people.main.getByRole("combobox", { name: "Lifecycle" })).toHaveCount(0);
   });
 
+  test("view-07: Delete view asks first, naming the view, and Cancel keeps it", async ({
+    lists,
+    shell,
+    page,
+  }) => {
+    const people = lists("people");
+    await people.goto();
+    await people.selectView(view);
+    await people.picker(view).click();
+    await shell.menuItem("Delete view").click();
+    const sure = page.getByRole("alertdialog", { name: `Delete the view “${view}”?` });
+    await expect(sure).toBeVisible();
+    await sure.getByRole("button", { name: "Cancel" }).click();
+    await expect(sure).toBeHidden();
+    await expect(people.picker(view)).toBeVisible();
+  });
+
   test("view-06: admin deletes the view", async ({ lists, shell }) => {
     const people = lists("people");
     await people.goto();

@@ -247,3 +247,16 @@ describe("sampleResponse — records, history and the derived reads", () => {
       expect(sampleResponse(method, "/persons/", undefined, env)).toBeUndefined();
   });
 });
+
+describe("the sample's members", () => {
+  it("lists the visitor and the fictional colleagues, and filters by name or username", () => {
+    const all = page("/members/");
+    expect(all.count).toBe(4);
+    expect(all.results[0]).toMatchObject({ id: 42, username: "jane", name: "Jane Doe" });
+    expect(page("/members/", { query: "SOF" }).results.map((m) => m.username)).toEqual([
+      "sofia.marin",
+    ]);
+    expect(page("/members/", { query: "jane", page_size: 200 }).count).toBe(1);
+    expect(page("/members/", { query: "nobody" }).results).toEqual([]);
+  });
+});

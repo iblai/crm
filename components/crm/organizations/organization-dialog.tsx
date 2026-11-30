@@ -22,6 +22,7 @@ import { useToastApiError } from "@/components/crm/people/crm-error";
 import { useSession } from "@/hooks/use-session";
 import { useCreateOrganizationMutation } from "@/lib/crm/api";
 import type { Address, Organization } from "@/lib/crm/types";
+import { truncate } from "@/lib/crm/format";
 
 const EMPTY = { street: "", city: "", state: "", postal_code: "", country: "" };
 
@@ -72,7 +73,7 @@ export function OrganizationDialog({
         address: Object.keys(cleaned).length ? cleaned : undefined,
         owner: owner ?? null,
       }).unwrap();
-      toast.success(t("dialog.added", { name: organization.name }));
+      toast.success(t("dialog.added", { name: truncate(organization.name) }));
       onOpenChange(false);
       onCreated?.(organization);
       if (navigateOnCreate) router.push(href(`/organizations/${organization.id}`));
@@ -102,6 +103,7 @@ export function OrganizationDialog({
             </Label>
             <Input
               id="org-name"
+              maxLength={255}
               ref={nameRef}
               value={name}
               onChange={(e) => setName(e.target.value)}

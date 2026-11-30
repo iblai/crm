@@ -133,3 +133,87 @@ test.describe("Journey 7: Activities — Admin", () => {
     await expect(activities.row(edited)).toHaveCount(0);
   });
 });
+
+test.describe("Journey 7: Activities — touch pass", () => {
+  test("act-10: without the session's user id, Mine says so instead of listing everyone's", async ({
+    activities,
+    page,
+  }) => {
+    await page.addInitScript(() => {
+      const raw = localStorage.getItem("userData");
+      if (!raw) return;
+      const user = JSON.parse(raw);
+      delete user.user_id;
+      localStorage.setItem("userData", JSON.stringify(user));
+    });
+    const everyone: string[] = [];
+    page.on("request", (r) => {
+      if (/\/api\/crm\/activities\/\?/.test(r.url()) && !/[?&]owner=/.test(r.url()))
+        everyone.push(r.url());
+    });
+    await activities.goto();
+    await expect(page.getByText(/doesn’t say who you are/)).toBeVisible({ timeout: 30_000 });
+    expect(everyone).toEqual([]);
+  });
+
+  test("act-11: deleting an activity hands the focus to the next one, not the page", async ({
+    lists,
+    dialogs,
+    activities,
+    page,
+    record,
+    shell,
+  }) => {
+    test.setTimeout(180_000);
+    const who = personName();
+    const [first, second] = [activityTitle(), activityTitle()];
+    const people = lists("people");
+    await people.goto();
+    await people.newButton.click();
+    await dialogs.createPerson({ name: who });
+    await page.waitForURL(/\/people\/[0-9a-f-]{36}$/, { timeout: 30_000 });
+    const personUrl = page.url();
+    await activities.goto();
+    for (const title of [first, second]) {
+      await activities.newButton.click();
+      await dialogs.createActivity({ title, person: who, startsAt: tomorrowAtTen() });
+      await expect(activities.row(title)).toBeVisible({ timeout: 30_000 });
+    }
+    await activities.remove(first);
+    await expect(activities.row(first)).toHaveCount(0, { timeout: 20_000 });
+    expect(await page.evaluate(() => !!document.activeElement?.closest("li"))).toBe(true);
+    await activities.remove(second);
+    await expect(shell.toast("Activity deleted").first()).toBeVisible({ timeout: 20_000 });
+    await page.goto(personUrl);
+    await record.deleteRecord("Delete person");
+  });
+
+  test("act-12: the Activities sections are lists of items, each row an item of its list", async ({
+    lists,
+    dialogs,
+    activities,
+    page,
+    record,
+  }) => {
+    test.setTimeout(180_000);
+    const who = personName();
+    const title = activityTitle();
+    const people = lists("people");
+    await people.goto();
+    await people.newButton.click();
+    await dialogs.createPerson({ name: who });
+    await page.waitForURL(/\/people\/[0-9a-f-]{36}$/, { timeout: 30_000 });
+    const personUrl = page.url();
+    await activities.goto();
+    await activities.newButton.click();
+    await dialogs.createActivity({ title, person: who, startsAt: tomorrowAtTen() });
+    await expect(activities.row(title)).toBeVisible({ timeout: 30_000 });
+    // axe's list/listitem rules: a <ul> holds only <li>.
+    await expect(activities.main.locator("ul > :not(li, script, template)")).toHaveCount(0);
+    await activities.edit(title, `${title} edited`);
+    await expect(activities.row(`${title} edited`)).toBeVisible({ timeout: 20_000 });
+    await activities.remove(`${title} edited`);
+    await page.goto(personUrl);
+    await record.deleteRecord("Delete person");
+  });
+});

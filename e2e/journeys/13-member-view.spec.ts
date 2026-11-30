@@ -85,3 +85,42 @@ test.describe("Journey 13: Member View — Non-Admin", () => {
     await expect(shell.heading("Home")).toBeVisible();
   });
 });
+
+test.describe("Journey 13: Member View — touch pass", () => {
+  test("mem-08: a member's Notifications shows the Inbox only, with no Alerts tab and no send tools", async ({
+    memberPage,
+  }) => {
+    const shell = new Shell(memberPage);
+    await shell.goto("/notifications");
+    await expect(memberPage.getByRole("tab", { name: /inbox/i })).toBeVisible({ timeout: 30_000 });
+    await expect(memberPage.getByRole("tab", { name: /alerts/i })).toHaveCount(0);
+    await expect(memberPage.getByRole("button", { name: "Create new notification" })).toHaveCount(
+      0,
+    );
+  });
+
+  test("mem-07: a member sees each person's owner by name, with no 403 and no console error", async ({
+    memberPage,
+  }) => {
+    const errors: string[] = [];
+    memberPage.on("console", (m) => {
+      if (m.type() === "error" && !/\b429\b|gravatar|favicon|\[Report Only\]/i.test(m.text()))
+        errors.push(m.text());
+    });
+    memberPage.on("response", (r) => {
+      if (r.status() === 403) errors.push(`403 ${r.url().split("?")[0]}`);
+    });
+    const shell = new Shell(memberPage);
+    await shell.goto("/people");
+    const headers = memberPage.locator("table thead th");
+    await expect(headers.first()).toBeVisible({ timeout: 30_000 });
+    const column = (await headers.allInnerTexts()).findIndex((h) => /owner/i.test(h));
+    expect(column).toBeGreaterThanOrEqual(0);
+    const owner = memberPage.locator("table tbody tr").first().locator("td").nth(column);
+    await expect
+      .poll(async () => (await owner.innerText()).trim(), { timeout: 30_000 })
+      .not.toBe("");
+    await expect(owner).not.toHaveText(/^User #\d+$/);
+    expect(errors).toEqual([]);
+  });
+});

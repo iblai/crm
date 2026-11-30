@@ -150,9 +150,19 @@ function DealsPageContent() {
   const noPipeline = !lookups.isLoading && !lookups.error && lookups.pipelines.length === 0;
   const boardBusy = boardLoading || lookups.isLoading || (!pipelineId && !noPipeline);
   const loadError = lookups.error ?? (isBoard ? boardError : tableError);
+  // A pipeline without stages is the board's own message, not "no deals yet".
   const isEmpty = isBoard
-    ? !boardBusy && boardCount === 0 && !filtersActive
+    ? !boardBusy && boardCount === 0 && !!board?.stages.length && !filtersActive
     : !tableLoading && (tableDeals?.count ?? 0) === 0 && !filtersActive;
+  const showStage = (stage: number) =>
+    setDraft((d) => ({
+      ...d,
+      type: "table",
+      filters: [
+        ...d.filters.filter((f) => f.field !== "stage"),
+        { field: "stage", op: "is", value: String(stage) },
+      ],
+    }));
 
   return (
     <>
@@ -253,7 +263,7 @@ function DealsPageContent() {
         </div>
       ) : isBoard ? (
         <div className="min-h-0 flex-1 overflow-hidden">
-          <DealBoard board={board} isLoading={boardBusy} />
+          <DealBoard board={board} isLoading={boardBusy} onShowStage={showStage} />
         </div>
       ) : (
         <div className="flex min-h-0 flex-1 flex-col">

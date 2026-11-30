@@ -199,3 +199,27 @@ test.describe("Journey 2: Shell and Navigation — Admin", () => {
     expect(await page.evaluate(() => sessionStorage.getItem("crm_switch_from"))).toBe(org);
   });
 });
+
+test.describe("Journey 2: Shell and Navigation — touch pass", () => {
+  test("nav-11: the browser tab names the page, the record and the not-found page", async ({
+    shell,
+    lists,
+    page,
+  }) => {
+    const org = await shell.goto("/people");
+    await expect(page).toHaveTitle("People · ibl.ai/crm", { timeout: 30_000 });
+    const people = lists("people");
+    const first = people.rows.nth(1).getByRole("link").first();
+    await expect(first).toBeVisible({ timeout: 30_000 });
+    await first.click();
+    await page.waitForURL(/\/people\/[0-9a-f-]{36}$/, { timeout: 30_000 });
+    // "Person" stands in until the record loads.
+    await expect(shell.breadcrumbCurrent()).not.toHaveText("Person", { timeout: 30_000 });
+    const name = (await shell.breadcrumbCurrent().innerText()).trim();
+    await expect(page).toHaveTitle(`${name} · ibl.ai/crm`, { timeout: 30_000 });
+    await shell.navigate("Deals");
+    await expect(page).toHaveTitle("Deals · ibl.ai/crm", { timeout: 30_000 });
+    await page.goto(platformUrl(org, "/no-such-page"));
+    await expect(page).toHaveTitle("Not found · ibl.ai/crm", { timeout: 30_000 });
+  });
+});

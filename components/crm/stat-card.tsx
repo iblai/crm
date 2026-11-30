@@ -43,7 +43,7 @@ export function StatCard({
     >
       <div className="min-w-0">
         <p className="text-muted-foreground flex items-center gap-1 text-xs font-medium tracking-wide uppercase">
-          <span className="truncate">{label}</span>
+          <span className="line-clamp-2 min-w-0">{label}</span>
           {info ? (
             <InfoTip
               label={labelText == null ? t("aboutThisMetric") : t("about", { label: labelText })}

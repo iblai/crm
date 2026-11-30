@@ -45,7 +45,7 @@ export default function TagsPage() {
   const setPage = (next: number) => setPaging({ key: query, page: next });
   const [creating, setCreating] = useState(false);
 
-  const { data, isLoading, error } = useListTagsQuery({
+  const { data, currentData, isLoading, error } = useListTagsQuery({
     page,
     page_size: PAGE_SIZE,
     search: query || undefined,
@@ -98,7 +98,7 @@ export default function TagsPage() {
                 <Skeleton key={i} className="h-28 w-full rounded-xl" />
               ))}
             </div>
-          ) : error ? (
+          ) : error && !currentData ? (
             <LoadError error={error} />
           ) : tags.length === 0 ? (
             <EmptyState
@@ -156,6 +156,7 @@ function TagCard({ tag }: { tag: Tag }) {
       await update({ id: tag.id, body }).unwrap();
     } catch (err) {
       saveError(err);
+      return false;
     }
   };
 
@@ -170,7 +171,10 @@ function TagCard({ tag }: { tag: Tag }) {
         <div className="min-w-0 flex-1">
           <InlineText
             value={tag.name}
-            onSave={(v) => (v.trim() ? patch({ name: v.trim() }) : undefined)}
+            maxLength={64}
+            required
+            label={tc("name")}
+            onSave={(v) => patch({ name: v.trim() })}
             placeholder={t("card.untitled")}
             className="text-sm font-medium text-gray-900"
           />

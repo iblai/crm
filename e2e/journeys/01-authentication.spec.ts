@@ -167,3 +167,12 @@ test.describe("Journey 1: Authentication — Unauthenticated", () => {
     await expect(page.getByText("Please try again.")).toBeVisible();
   });
 });
+
+test.describe("Journey 1: Authentication — touch pass", () => {
+  test("auth-12: the sign-in landing with nothing in its URL leads to the error page", async ({
+    page,
+  }) => {
+    await page.goto(`${APP_HOST}/sso-login-complete`);
+    await expect(page).toHaveURL(/\/error\/400$/, { timeout: 30_000 });
+  });
+});
