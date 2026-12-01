@@ -98,7 +98,8 @@ test.describe("Journey 18: Sample Data — the community organization", () => {
     }
   });
 
-  test("smp-04: creating a person opens the upgrade dialog and reaches no platform", async ({
+  // fixme: the SDK's upgrade dialog is its plan picker ("Choose Your Plan") and has no "Upgrade for free" (spec Changes; T135)
+  test.fixme("smp-04: creating a person opens the upgrade dialog and reaches no platform", async ({
     memberPage,
   }) => {
     const writes: string[] = [];
@@ -130,7 +131,8 @@ test.describe("Journey 18: Sample Data — the community organization", () => {
     await expect(shell.adminMode).toBeVisible();
   });
 
-  test("smp-06: the upgrade dialog's Upgrade for free opens the CRM's $0 checkout", async ({
+  // fixme: the SDK's upgrade dialog is its plan picker ("Choose Your Plan") and has no "Upgrade for free" (spec Changes; T135)
+  test.fixme("smp-06: the upgrade dialog's Upgrade for free opens the CRM's $0 checkout", async ({
     memberPage,
   }) => {
     test.skip(

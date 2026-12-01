@@ -106,7 +106,8 @@ test.describe("Journey 19: House — a user whose only organization is the commu
     await expect(new Shell(memberPage).navRow("Settings")).toBeVisible();
   });
 
-  test("house-13: a write on the sample opens the upgrade dialog", async ({ memberPage }) => {
+  // fixme: the SDK's upgrade dialog is its plan picker ("Choose Your Plan") and has no "Upgrade for free" (spec Changes; T135)
+  test.fixme("house-13: a write on the sample opens the upgrade dialog", async ({ memberPage }) => {
     const people = new ListPage(memberPage, "people", new Shell(memberPage));
     await memberPage.goto(platformUrl(MAIN, "/people"));
     await expect(people.row("Ava Thompson").first()).toBeVisible({ timeout: 60_000 });
@@ -117,7 +118,8 @@ test.describe("Journey 19: House — a user whose only organization is the commu
     ).toBeVisible({ timeout: 15_000 });
   });
 
-  test("house-14: the upgrade dialog's Upgrade for free opens this app's $0 checkout", async ({
+  // fixme: the SDK's upgrade dialog is its plan picker ("Choose Your Plan") and has no "Upgrade for free" (spec Changes; T135)
+  test.fixme("house-14: the upgrade dialog's Upgrade for free opens this app's $0 checkout", async ({
     memberPage,
   }) => {
     let checkout = "";
@@ -139,7 +141,8 @@ test.describe("Journey 19: House — a user whose only organization is the commu
     expect(back.searchParams.get("redirect-to")).toBe(APP_URL);
   });
 
-  test("house-02: a trial-gated click opens the SDK upgrade dialog, and Escape closes it", async ({
+  // fixme: the SDK's upgrade dialog is its plan picker ("Choose Your Plan") and has no "Upgrade for free" (spec Changes; T135)
+  test.fixme("house-02: a trial-gated click opens the SDK upgrade dialog, and Escape closes it", async ({
     memberPage,
   }) => {
     await memberPage.goto(platformUrl(MAIN));

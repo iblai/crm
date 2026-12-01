@@ -1,6 +1,6 @@
 # ibl.ai/crm E2E coverage — user journey checklist
 
-> Last updated: 2026-12-01 | 177 checkpoints (177 covered, 0 pending, 0 deprecated) | 19 journeys | 100% covered | Auth: admin + member storageState
+> Last updated: 2026-12-01 | 177 checkpoints (172 covered, 5 pending, 0 deprecated) | 19 journeys | 97% covered | Auth: admin + member storageState
 
 ## How this works
 
@@ -342,9 +342,9 @@ the end of the run.
 - [x] smp-01 home carries the sample notice and the sample's recent deals
 - [x] smp-02 People lists the sample people and a person's record opens
 - [x] smp-03 Organizations, Deals, Activities and Tags show the sample's rows
-- [x] smp-04 creating a person opens the upgrade dialog and reaches no platform
+- [ ] smp-04 creating a person opens the upgrade dialog and reaches no platform
 - [x] smp-05 the sample is everyone's to administer: the Settings row and the Admin mode switch
-- [x] smp-06 the upgrade dialog's Upgrade for free opens the CRM's $0 checkout
+- [ ] smp-06 the upgrade dialog's Upgrade for free opens the CRM's $0 checkout
 
 ---
 
@@ -355,7 +355,7 @@ the end of the run.
 **Source files:** `app/platform/[tenantKey]/onboarding/[[...agentId]]/page.tsx`, `components/house/first-run-gate.tsx`, `components/house/onboarding-page.tsx`, `components/house/organization-preview.tsx`, `components/house/sample-notice.tsx`, `components/house/upgrade-modal.tsx`, `components/house/credit-badge.tsx`, `components/crm/app-sidebar.tsx`, `components/crm/top-bar.tsx`, `components/crm/account-sheet.tsx`, `lib/iblai/house-journeys.ts`, `providers/iblai-providers.tsx`
 
 - [x] house-01 lands on the community platform inside the shell, with the admin cluster shown
-- [x] house-02 a trial-gated click opens the SDK upgrade dialog, and Escape closes it
+- [ ] house-02 a trial-gated click opens the SDK upgrade dialog, and Escape closes it
 - [x] house-03 the platform is previewed, and Join goes to the auth page's join for it
 - [x] house-04 Create Your Own Platform is ibl.ai's $0 sign-up with this app nested in the return address
 - [x] house-05 a readably keyed platform is not asked its name: the first run is sector, team, done, and the home holds afterwards
@@ -366,8 +366,8 @@ the end of the run.
 - [x] house-10 Management › Onboarding opens for the admin, its agent links based on this app's onboarding route
 - [x] house-11 a named platform whose sector is set gets only the team step and the finish
 - [x] house-12 the community platform shows the sample: the admin rows, a filled People list and the notice
-- [x] house-13 a write on the sample opens the upgrade dialog
-- [x] house-14 the upgrade dialog's Upgrade for free opens this app's $0 checkout
+- [ ] house-13 a write on the sample opens the upgrade dialog
+- [ ] house-14 the upgrade dialog's Upgrade for free opens this app's $0 checkout
 - [x] house-15 still on the community platform while the platform lists their own, the SDK moves them to it
 - [x] house-16 Change Plan opens the plan picker, whose pricing page returns through the sign-in app
 

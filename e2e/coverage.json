@@ -3,10 +3,10 @@
   "lastUpdated": "2026-12-01",
   "summary": {
     "totalCheckpoints": 177,
-    "coveredCheckpoints": 177,
-    "pendingCheckpoints": 0,
+    "coveredCheckpoints": 172,
+    "pendingCheckpoints": 5,
     "deprecatedCheckpoints": 0,
-    "percent": 100,
+    "percent": 97,
     "totalJourneys": 19,
     "activeJourneys": 19
   },
@@ -1200,7 +1200,7 @@
         {
           "id": "smp-04",
           "description": "creating a person opens the upgrade dialog and reaches no platform",
-          "status": "covered"
+          "status": "pending"
         },
         {
           "id": "smp-05",
@@ -1210,7 +1210,7 @@
         {
           "id": "smp-06",
           "description": "the upgrade dialog's Upgrade for free opens the CRM's $0 checkout",
-          "status": "covered"
+          "status": "pending"
         }
       ]
     },
@@ -1246,7 +1246,7 @@
         {
           "id": "house-02",
           "description": "a trial-gated click opens the SDK upgrade dialog, and Escape closes it",
-          "status": "covered"
+          "status": "pending"
         },
         {
           "id": "house-03",
@@ -1301,12 +1301,12 @@
         {
           "id": "house-13",
           "description": "a write on the sample opens the upgrade dialog",
-          "status": "covered"
+          "status": "pending"
         },
         {
           "id": "house-14",
           "description": "the upgrade dialog's Upgrade for free opens this app's $0 checkout",
-          "status": "covered"
+          "status": "pending"
         },
         {
           "id": "house-15",
