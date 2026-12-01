@@ -97,7 +97,7 @@ T022–T033 (the six DM changes, their pull request and the five SDK changes) ar
 T058, T071, T082, T089, T100 and T151–T153, which made or took them: the maintainer decided on
 2026-12-01 that the rebuild changes neither the DM nor the SDK (constitution 2.4.0).
 
-- [ ] T034 Settle R2's open question: if the server `localStorage` polyfill in `next.config.ts` and the dev script's `--no-experimental-webstorage` exist because of the SDK, list them in spec.md's "Waiting on the Platform and the SDK" as workarounds kept while the SDK doesn't change; otherwise record in R2 that they don't
+- [x] T034 Settle R2's open question: if the server `localStorage` polyfill in `next.config.ts` and the dev script's `--no-experimental-webstorage` exist because of the SDK, list them in spec.md's "Waiting on the Platform and the SDK" as workarounds kept while the SDK doesn't change; otherwise record in R2 that they don't
 - [ ] T035 Keep spec.md's "Waiting on the Platform and the SDK" current: add each gap a task finds (T034's, if any), and remove an entry only if a DM or SDK change lands after all and the CRM has taken it (constitution I, II and V)
 
 **Checkpoint**: the gates run locally, in pre-push and in CI, and the PR's journey run is green

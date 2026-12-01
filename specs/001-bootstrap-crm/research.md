@@ -48,9 +48,15 @@ here.
      port darkens its own copy (T057) (spec FR-116).
 
   Gaps 3 to 6 are local workarounds, which stay while the SDK doesn't change (constitution I,
-  2.4.0); the spec lists each, and each goes if a release fixes it after all. Open: whether the
-  server `localStorage` polyfill in `next.config.ts` and the dev script's
-  `--no-experimental-webstorage` exist because of the SDK; if so, they join this list.
+  2.4.0); the spec lists each, and each goes if a release fixes it after all.
+
+  Settled (T034): the server `localStorage` polyfill in `next.config.ts` and the dev script's
+  `--no-experimental-webstorage` are not SDK workarounds. Both come from base's vibe-starter
+  scaffold, were in the first CRM's first commit (5078716), and guard against Node 25 and later,
+  where `localStorage` became a global. The CRM runs Node 22 (`.tool-versions`, CI, the
+  `node:22-alpine` image), which has no such global, so both are inert; and neither the SDK
+  (iblai-js 3.1.0, web-utils 3.0.2, web-containers 2.1.0, data-layer 2.1.0) nor the app reads
+  `localStorage` behind a `typeof localStorage` guard.
 
 - **Rationale**: the CRM's components (sidebar, spinner, notifications, profile dropdown,
   onboarding, upgrade modal, credit balance, `applyCsp`) are untouched in the diff from the
