@@ -22,18 +22,36 @@ here.
   copied app's checks start from a known baseline. Its first change after the copy, before any
   feature refactor, moves the pin to 3.2.0, the latest release (published 2026-11-30 18:06 UTC:
   web-containers 2.2.0, web-utils 3.1.0, data-layer 2.2.0). That change re-runs every journey,
-  like any SDK upgrade (Principle VI). The pin is always exact. Two SDK gaps go through paired
-  SDK checkouts and are taken only with the release that carries them. A third, Chinese in the
-  Profile dialog, no longer matters now that the CRM is English only (R15):
+  like any SDK upgrade (Principle VI). The pin is always exact. Six SDK gaps go through paired
+  SDK checkouts and are taken only with the release that carries them; Chinese in the Profile
+  dialog, once a gap too, no longer matters now that the CRM is English only (R15):
   1. **"Organizations" and "Organization settings".** These are the profile menu's chooser and
      the account dialog. No prop renames them. The only lever is the `messages` override of
      `WebContainersI18nProvider`, which would make the CRM differ from the OS. The fix is a
      catalog change in the SDK, which renames them in the OS too. Until it ships, the two
      SDK-rendered labels read as they do in the OS, and every string the CRM owns says
-     "platform".
+     "platform"; the spec lists the wait (constitution V).
   2. **`checkoutUrl` on `CreditBalance`.** The badge's own plan picker passes none in 3.1.0. The
      SIS rebuild plans this same paired change. The app's own `UpgradePackageModal` already takes
      `checkoutUrl` (smp-06, house-14).
+  3. **The prompt-gallery dialog's teardown** leaves `pointer-events: none`, `inert` and
+     `aria-hidden` behind; the port's `components/radix-pointer-events-guard.tsx` recovers. The
+     fix belongs in web-containers (the dialog opened from `chat-input-form.tsx` at SDK
+     4accc69b0).
+  4. **The voice input under React Strict Mode** wedges on the dev double-mount, so the port
+     turns `reactStrictMode` off. The fix belongs in web-utils' `use-voice-chat.ts`.
+  5. **Session tokens in the console**: web-utils logs them (`providers/auth-provider.tsx`). The
+     port drops any console line carrying a stored token, in every environment, until the fix ships
+     (spec FR-018).
+  6. **The muted grey**: `--muted-foreground` #717985 measures 4.39:1 on white, below AA, in the
+     SDK's `base.css` and in base's `iblai-styles.css`, which `app/iblai-styles.css` copies. The
+     port darkens its own copy (T057) until the paired change (T058) ships in both (spec FR-116).
+
+  Gaps 3 to 6 are local workarounds, allowed only while their paired fixes are open (constitution
+  I); the spec lists each, and each goes with the release that fixes it. Open: whether the server
+  `localStorage` polyfill in `next.config.ts` and the dev script's `--no-experimental-webstorage`
+  exist because of the SDK; if so, they join this list.
+
 - **Rationale**: the CRM's components (sidebar, spinner, notifications, profile dropdown,
   onboarding, upgrade modal, credit balance, `applyCsp`) are untouched in the diff from the
   `iblai-js-v3.1.0` tag (332a7da2c) to SDK main on 2026-11-30 (4d0e98976f, 183 files). So the
@@ -51,22 +69,24 @@ here.
 
 ## R3. Platform gaps
 
-- **Decision**: five changes to existing DM routes, made in a paired DM checkout and released
+- **Decision**: six changes to existing DM routes, made in a paired DM checkout and released
   before the features that need them ([contracts/platform-api.md](contracts/platform-api.md)):
   1. `owner_name` on person, organization, deal and activity rows
   2. `stage_name` and `source_name` on deal rows
   3. `schedule_from__isnull` on activities
   4. `__icontains` text filters on persons (name, email, job title) and deals (title)
   5. `done_at` recorded on every transition to done
+  6. names beside the raw ids in record history
 
   No new route.
 
 - **Rationale**: the audit of DM `origin/v2` at 13d993af1 (2026-11-28, CRM app 1.4.1) found every
-  route the first CRM calls in production. It found these five gaps, each a serializer or filter
+  route the first CRM calls in production. It found five gaps, and planning a sixth, each a serializer or filter
   field on an existing route (Principle II allows that). Without 1 and 2, names would come from
   capped member and pipeline lists, which the constitution forbids. Without 3, the Unscheduled
   section would need browser grouping. Without 4, a chip saying "Email contains" would search
-  every field. Without 5, notes logged as done sort and count wrong.
+  every field. Without 5, notes logged as done sort and count wrong. Without 6, History names
+  values from the same capped lists.
 - **Alternatives considered**: keeping the first CRM's capped lookups (forbidden by Principle
   II); a board currency field and validators for other emails and phones (not needed; R7, R8).
 
@@ -75,8 +95,9 @@ here.
 - **Decision**: a required GitHub Actions job in the CRM's own repository, on every pull
   request (FR-121):
   1. a frozen install, then a production build with the throwaway platform's public settings
-  2. `pnpm start` on `http://localhost:3000`
-  3. Playwright's Chromium, then `pnpm test:e2e` (desktop Chrome and the phone project) as the
+  2. `pnpm start` on `http://localhost:3000`, once proved to serve the standalone build (else
+     `node .next/standalone/server.js`)
+  3. Playwright's Chromium, then `pnpm test:e2e` (desktop Chrome, and journey 14 on the phone project) as the
      saved admin and member
   4. the HTML report and traces uploaded as artifacts
 
@@ -114,9 +135,13 @@ here.
 - **Decision**: adapt the OS's `scripts/check-test-coverage.sh` (os@804efb8a):
   - the v8 provider, which this repo uses, in place of istanbul
   - an empty skip list, keeping only the generic exclusions: tests, `.d.ts`, `e2e/`, `scripts/`,
-    `public/`, and generated `components/ui/`
+    `public/`, generated `components/ui/`, and `vitest.config.ts`
   - `MIN_COVERAGE=95` on every touched `.ts`/`.tsx` file
-  - a **failure, not a pass**, when the base ref cannot be resolved
+  - a **failure, not a pass**, when the base ref cannot be resolved or shares no history with
+    `HEAD`; the base defaults to the branch's upstream, since `revamp` shares none with `main`
+  - `pnpm test:coverage` runs it, so the constitution's named gate is this check
+  - jsdom and Testing Library, at the OS's versions, give `.tsx` tests a DOM; the first CRM tested
+    no component
 
   It runs in CI with `fetch-depth: 0` and `BASE_BRANCH=origin/${{ github.base_ref }}`, and in a
   husky `pre-push`. `vitest.config.ts` includes all app code in coverage (no hand-picked list), so
@@ -124,7 +149,7 @@ here.
 
 - **Pre-push gates** (husky, the OS's minus its OS-only steps):
   - `pnpm typecheck`, `pnpm lint`, `pnpm format:check`, `pnpm copy:check`
-  - `pnpm test`, then `scripts/check-test-coverage.sh`
+  - `pnpm test`, then `pnpm test:coverage`
   - the registry check with `--no-regress`
   - `pnpm build`
   - `cargo test` when shell code changed
@@ -218,9 +243,11 @@ here.
 
 - **Decision**: this directory becomes the repository, with the first CRM's identity: the name
   "ibl.ai/crm" (the native app "CRM"), the Auth SPA app `crm`, the scheme `iblai-crm`, and the
-  identifier `ai.ibl.crm`. Whether it lands as a new major line of iblai/crm or as a new
-  repository is the maintainer's release decision. The plan needs only a GitHub repository with
-  Actions, the CI secrets of R4, and a Vercel project for staging.
+  identifier `ai.ibl.crm`. It lives in iblai/crm, on the `revamp` branch; when it reaches
+  `main` is the maintainer's release decision, and its first release needs a `v*` tag in this
+  history, which carries none of the first CRM's v1.x tags: the version `main` holds when the copy
+  lands (`v1.9.2` today), so the first release is one step above it. The plan needs the CI
+  secrets of R4 and a Vercel project for staging.
 - **Rationale**: the spec's assumption, and it keeps sign-in, deep links and stores unchanged.
 - **Alternatives considered**: a new identity (needs an Auth SPA app entry, a new scheme and new
   store listings for no user benefit).
@@ -228,7 +255,8 @@ here.
 ## R13. The journey registry check
 
 - **Decision**: keep the first CRM's checker: `coverage.json` v2, `prefix-NN:` titles, ids both
-  ways, every spec registered, and `--no-regress`. Add to it:
+  ways, every spec registered, and `--no-regress`, measured against the pull request's base rather
+  than the default branch, which holds the first CRM. Add to it:
   - a `routes` list per journey, checked against the route inventory
   - base's density floor of six checkpoints per 1,000 app lines, which rei set on 2026-10-28 for
     every app
@@ -250,9 +278,9 @@ here.
     refactoring
   - platform states stubbed at the network boundary in journeys
   - accounts made by script
+  - gaps listed in the spec, under "Waiting on the Platform and the SDK" (constitution I, II and V)
 
-  Depart from it in three places:
-  - the CRM keeps `TODOS.md`, as its constitution names it
+  Depart from it in two places:
   - it runs journeys on every PR (R4)
   - it keeps the first CRM's own tool versions (Node 22, Vitest 4, Playwright 1.59) rather than
     the SIS's newer set, since upgrades are separate changes
@@ -278,7 +306,9 @@ here.
   - a literal key used with the translation helpers but missing from `en.json`
   - an empty value
   - "tenant" or "company"
-  - an ASCII apostrophe
+  - an ASCII apostrophe or `...`
+  - copy hard-coded in a component: letters in JSX text, in an `aria-label`, `title`,
+    `placeholder` or `alt` string, or in a `toast(…)` message
 
   Runtime-built keys stay typed with literal unions, so typecheck catches the rest.
 

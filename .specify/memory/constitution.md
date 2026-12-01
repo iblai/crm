@@ -1,21 +1,14 @@
 <!--
 Sync Impact Report
-Version change: 2.0.0 → 2.1.0 (MINOR: three principles gain a bounded exception, each tracked in
-TODOS.md; no principle is removed or redefined)
-Modified principles:
-  I. Looks and Behaves Like the OS: a local workaround for an SDK defect stands only while its
-  paired SDK fix is open, listed in TODOS.md, and goes when the fix ships
-  II. Existing Endpoints Only: on the community platform (`main`) everyone also gets Admin mode
-  and the Settings row over the sample (spec 001 FR-023, FR-101)
-  IV. Customer Records Stay Private: "admin surfaces need admin AND Admin mode" holds on every
-  platform but the community one
-  V. One Vocabulary, in English: the vocabulary binds every string the CRM renders; a word the
-  SDK renders follows the SDK, fixed by a paired SDK change listed in TODOS.md until released
+Version change: 2.2.1 → 2.3.0 (MINOR: the port rule adds a bounded exception to Principle VI
+for the copy and the changes made on it before Principle VI's gates exist)
+Modified principles: none; the Development Workflow's port rule now says those changes are proven
+by the first CRM's own checks and journeys, and every change after the gates passes them
 Added sections: none
 Removed sections: none
 Deferred placeholders: none
-Follow-up: specs/001-bootstrap-crm still cites 2.0.0 and carries /speckit-analyze's C1–C8; the
-next step amends its spec, plan, research, contracts and tasks.
+Follow-up: specs/001-bootstrap-crm/plan.md re-checks its Constitution Check against 2.3.0, and
+tasks.md's Phase 1 says how its changes are proven.
 -->
 
 # CRM Constitution
@@ -30,8 +23,9 @@ the ibl.ai platform, keeps every record in the DM's CRM app, and writes no backe
 - The shell MUST be the SDK's `SidebarProvider` → `PlatformSidebar` + `SidebarInset`. SDK
   components MUST be used as shipped, never copied, forked or rebuilt; an SDK gap is fixed in
   the SDK, in a paired SDK checkout.
-- A local workaround for an SDK defect is allowed only while its paired SDK fix is open:
-  `TODOS.md` lists it, and the workaround MUST be removed when the fix ships.
+- A local workaround for an SDK defect is allowed only while its paired SDK fix is open: it is
+  listed under "Waiting on the Platform and the SDK" in the feature's spec, and the workaround
+  MUST be removed when the fix ships.
 - SDK components MUST sit in a full-width `flex-1 min-h-0` wrapper with no card or border;
   analytics run full-bleed on `#f5f7fb`; the main content area owns the scrollbar at its right
   edge.
@@ -54,9 +48,11 @@ Rationale: the workspace's standing requirement for apps on the SDK
   endpoint of its own, or a new DM route.
 - Changing an existing route's behaviour, permissions, filters, columns or settings is allowed,
   in a paired checkout of the repo that owns it; a compat column or a new configuration key
-  counts as a change. A new route is never written: it is proposed as a bullet in `TODOS.md`.
-- A feature that waits on a platform change MUST stay out of the app. `TODOS.md` lists it with
-  what the app does today, what it needs, and the pull request when one carries it.
+  counts as a change. A new route is never written: it is proposed under "Waiting on the
+  Platform and the SDK" in the feature's spec.
+- A feature that waits on a platform change MUST stay out of the app. It is listed under
+  "Waiting on the Platform and the SDK" in the feature's spec, with what the app does today,
+  what it needs, and the pull request when one carries it.
 - Lists MUST use the DM's search, ordering, filters and pagination; the browser never emulates
   them, and a capped list is never a lookup table.
 - Every page and request MUST be scoped to the platform in the URL (`/platform/[tenantKey]`); a
@@ -98,7 +94,7 @@ Rationale: a CRM that fakes a save loses a deal or a customer's history without 
   UI gate mirrors the DM's permission check and never replaces it.
 - Sign-in, sessions and tokens MUST come from the SDK and the Auth SPA. The CRM MUST NOT mint,
   refresh or store a credential of its own; a credential the platform does not hand over is a
-  gap for `TODOS.md`.
+  gap, listed under "Waiting on the Platform and the SDK" in the feature's spec.
 - The CRM MUST NOT copy customer records into browser storage, logs, analytics, error reports
   or any third-party service.
 - Code, fixtures, tests, screenshots and memory entries MUST NOT hold a real person's data, a
@@ -119,8 +115,9 @@ permissions are the boundary, and the app keeps no second copy to leak.
   what a user signs in to and switches between is a "platform", and nothing says "tenant" or
   "company"; SDK identifiers such as `tenantKey` keep their names. A new word is the
   maintainer's call, never a plan's.
-- A word the SDK renders follows the SDK. When one is wrong, a paired SDK change fixes it,
-  `TODOS.md` lists it until that change is released, and the CRM takes the release.
+- A word the SDK renders follows the SDK. When one is wrong, a paired SDK change fixes it; until
+  that change is released it is listed under "Waiting on the Platform and the SDK" in the
+  feature's spec, and the CRM then takes the release.
 - `pnpm copy:check` MUST fail on a key used but missing, an empty value, a banned word or an
   ASCII apostrophe.
 - Dates, numbers and amounts MUST be formatted with the English locale and the record's
@@ -175,11 +172,20 @@ already knows deals.
 
 - Every feature goes through Spec Kit: `/speckit-specify`, `/speckit-clarify`, `/speckit-plan`,
   `/speckit-tasks`, `/speckit-implement`. Each plan names the existing endpoints it uses and the
-  sample answers it adds; a gap found while planning goes into `TODOS.md`, not into the design.
+  sample answers it adds; a gap found while planning is added under "Waiting on the Platform and
+  the SDK" in the feature's spec, not into the design.
 - A change touches only what its task names, reuses the SDK and existing code before adding
   any, and adds no abstraction its spec does not need.
 - Work that spans repos uses paired checkouts in the workspace, named for the same feature in
   each repo (the SDK, the DM); the CRM ships only on what those repos have in production.
+- The rebuild starts as a copy of the first CRM. The copy, and the changes made on it before
+  Principle VI's gates exist, are proven by the first CRM's own checks and journeys; the gates
+  are built next, and every later change passes them. Behaviour the copy carries that these
+  principles forbid may stay only until the slice that replaces it, and until then the feature's
+  spec lists it under "Changes from the first CRM", or under "Waiting on the Platform and the
+  SDK" when it waits on the platform or the SDK. A feature still waiting on a platform change
+  after its slice stays out of the app (Principle II), and no capped list stands in for the
+  platform meanwhile (Principle III).
 
 ## Governance
 
@@ -197,4 +203,4 @@ already knows deals.
 - Runtime guidance: the workspace `CLAUDE.md` files and the knowledge base
   (`smooth find -p crm <term>`), which holds the first CRM's lessons.
 
-**Version**: 2.1.0 | **Ratified**: 2026-12-01 | **Last Amended**: 2026-12-01
+**Version**: 2.3.0 | **Ratified**: 2026-12-01 | **Last Amended**: 2026-12-01

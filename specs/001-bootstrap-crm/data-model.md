@@ -9,14 +9,14 @@ so an input stops where the platform would refuse ([spec](spec.md) FR-036, FR-04
 
 **Platform** (from the SDK session and the platform's metadata)
 
-| Field                                 | Notes                                                                                                       |
-| ------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| `key`                                 | the address segment in `/platform/[tenantKey]`; the community platform's key is configured (default `main`) |
-| name                                  | public metadata name; an unnamed or hash-like key reads "Platform {short key}"                              |
-| `is_admin`                            | per signed-in user, from the session's platform list                                                        |
-| `show_paywall`, `enable_monetization` | drive the credit badge and the trial-gated footer                                                           |
-| logo                                  | served by the platform's logo route for the key                                                             |
-| onboarding                            | platform metadata `sector`, and the admin's `onboarding {completed, sector, version}` record                |
+| Field                                 | Notes                                                                                                                                                                                                         |
+| ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `key`                                 | the address segment in `/platform/[tenantKey]`; the community platform's key is configured (default `main`); a generated key is the 32-character key the platform makes for a platform created without a name |
+| name                                  | public metadata name; an unnamed platform, or one known only by its generated key, reads "Platform {short key}"                                                                                               |
+| `is_admin`                            | per signed-in user, from the session's platform list                                                                                                                                                          |
+| `show_paywall`, `enable_monetization` | drive the credit badge and the trial-gated footer                                                                                                                                                             |
+| logo                                  | served by the platform's logo route for the key                                                                                                                                                               |
+| onboarding                            | platform metadata `sector`, and the admin's `onboarding {completed, sector, version}` record                                                                                                                  |
 
 **Member**: `user_id`, name, username, and email (only for callers allowed to list users).
 
@@ -169,13 +169,16 @@ list instead (contracts/platform-api.md):
 | Unscheduled | open, no start                                 | newest first           |
 | Done        | done                                           | completed newest first |
 
+Until platform changes 3 and 5 are in production, Unscheduled is hidden and Done is ordered by last
+change (constitution, Development Workflow).
+
 ### Tag, saved view, favorite, history
 
 - **Tag**: `name` (required, ≤ 64, unique on the platform), `color` (`#RRGGBB`, one of twelve
   swatches or a valid custom hex), `created_at`. It attaches to and detaches from people,
   organizations and deals.
 - **Saved view** (personal):
-  - `object_type`: persons, organizations, deals or activities
+  - `object_type`: persons, organizations or deals (the CRM keeps no views on activities)
   - `name`: ≤ 120, unique per user and object type
   - `type`: table, or kanban for deals
   - `columns`: `{id, visible}`
@@ -188,8 +191,8 @@ list instead (contracts/platform-api.md):
 - **Favorite** (personal): exactly one of `person`, `organization` or `deal`, plus the
   platform's `label` and `created_at`. The sidebar shows the newest eight.
 - **History entry**: the actor (or System), an action (`create`, `update`, `delete`, `access`), a
-  timestamp, and the changed fields with old and new values. The newest 200 per record, from
-  the platform.
+  timestamp, and the changed fields with old and new values, owner, stage, source and pipeline
+  values named by the platform (platform change 6). The newest 200 per record, from the platform.
 
 ### Overview (Home)
 
@@ -212,7 +215,7 @@ Built on the device per visitor and UTC day from the visitor's id, username and 
 - 24 people, 8 organizations, 16 deals (11 open, 3 won, 2 lost)
 - 30 activities (15 done), 6 tags, 4 lead sources
 - one default pipeline "Sales" with six stages and a 30-day rotten threshold
-- 3 favorites, 4 saved views, and history for every person, organization and deal
+- 3 favorites, 3 saved views (one per list), and history for every person, organization and deal
 
 Every read the app makes has a sample answer, including unknown ids → not found (FR-100). Every
 write opens the upgrade dialog and sends nothing.

@@ -52,8 +52,9 @@ It lives beside the journeys and is checked on every push and pull request.
    sign-in landings, `/join`, the error and not-found notices, the manifest and the response
    headers.
 4. Every page file appears in some journey's `sourceFiles`.
-5. Against the default branch, the checkpoint total and the journey count never drop
-   (`--no-regress`).
+5. Against the pull request's base (`BASE_BRANCH`; the branch's upstream in pre-push), the
+   checkpoint total and the journey count never drop (`--no-regress`). The default branch holds
+   the first CRM until `revamp` replaces it.
 6. Density: at least six checkpoints per 1,000 lines of app code (rei's floor for every app,
    2026-10-28). The first CRM measures 10.0.
 7. Reach: the code reachable by imports from the visited pages, their layouts and the proxy covers
@@ -63,5 +64,5 @@ It lives beside the journeys and is checked on every push and pull request.
 The check runs inside `pnpm test`, in CI on every push and pull request, and in pre-push
 (research R13).
 
-The spec's 199 checkpoint ids (US1–US18) are the registry's starting content. A new checkpoint
+The spec's 202 checkpoint ids (US1–US18) are the registry's starting content. A new checkpoint
 takes the next free number in its journey.

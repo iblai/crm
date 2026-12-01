@@ -29,15 +29,15 @@ Expected: `/` sends you to the platform's sign-in app, and you come back to
 
 ```bash
 pnpm typecheck && pnpm lint && pnpm format:check && pnpm copy:check \
-  && pnpm test && bash scripts/check-test-coverage.sh && pnpm build
+  && pnpm test && pnpm test:coverage && pnpm build
 ```
 
 Expected:
 
 - every gate passes, and every touched file has ≥ 95 % line coverage
-- the copy check passes on the English catalog: no missing key, empty value, banned word or
-  ASCII apostrophe
-- the registry check inside `pnpm test` reports 19 journeys and 199 checkpoints, every route
+- the copy check passes: no missing key, empty value, banned word, ASCII apostrophe or `...` in
+  the English catalog, and no copy hard-coded in a component
+- the registry check inside `pnpm test` reports 19 journeys and 202 checkpoints, every route
   mapped, density ≥ 6 per 1,000 lines and reach ≥ 95 %
 
 ## 3. Test accounts (once per throwaway platform)
@@ -54,12 +54,12 @@ step 5.
 
 ```bash
 pnpm build && pnpm start &    # serve the production build on :3000
-pnpm test:e2e                 # desktop Chrome and the phone
+pnpm test:e2e                 # desktop Chrome, and journey 14 on the phone
 ```
 
 Expected:
 
-- all 199 checkpoints pass, or are `pending` with a written reason
+- all 202 checkpoints pass, or are `pending` with a written reason
 - no console errors and no serious or critical accessibility violation on any route
 - the sweep reports the `E2E` records it deleted
 
@@ -115,3 +115,7 @@ Expected:
 | Manifest, headers and declared language                         | nav-12, nav-13, nav-14                           |
 | "Platform" vocabulary                                           | nav-15 and the copy check                        |
 | Native links and sign-in on self-hosted platforms               | shell smoke, desktop touch 3–4                   |
+| A platform without a default pipeline is told so                | deal-22                                          |
+| Views found beyond the first page                               | view-10                                          |
+| Every page's edges line up                                      | nav-16                                           |
+| No session token in the console                                 | the staging touch test (§6)                      |
