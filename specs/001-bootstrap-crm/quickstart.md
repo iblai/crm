@@ -11,9 +11,8 @@ prerequisite.
 - A throwaway platform, never `main`, that accepts `http://localhost:3000` as a return origin.
   Get its `iblai.env` from `/iblai-vibe-connect`, run from an empty directory with
   `--origin http://localhost:3000`, and move it into the repository root. Never print it.
-- The platform changes in [contracts/platform-api.md](contracts/platform-api.md) released to that
-  platform. Until one ships, the checkpoints that depend on it stay `pending` with the reason
-  ([contracts/journey-registry.md](contracts/journey-registry.md)).
+- No platform change: the rebuild uses the DM and the SDK as they are in production (2026-12-01),
+  so no checkpoint waits on a release.
 
 ## 1. Run it
 

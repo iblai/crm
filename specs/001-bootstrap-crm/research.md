@@ -22,17 +22,18 @@ here.
   copied app's checks start from a known baseline. Its first change after the copy, before any
   feature refactor, moves the pin to 3.2.0, the latest release (published 2026-11-30 18:06 UTC:
   web-containers 2.2.0, web-utils 3.1.0, data-layer 2.2.0). That change re-runs every journey,
-  like any SDK upgrade (Principle VI). The pin is always exact. Six SDK gaps go through paired
-  SDK checkouts and are taken only with the release that carries them; Chinese in the Profile
-  dialog, once a gap too, no longer matters now that the CRM is English only (R15):
+  like any SDK upgrade (Principle VI). The pin is always exact. Six SDK gaps are listed, and
+  none goes through a paired SDK checkout: the maintainer decided on 2026-12-01 that this rebuild
+  changes no SDK (constitution 2.4.0). Chinese in the Profile dialog, once a gap too, no longer
+  matters now that the CRM is English only (R15):
   1. **"Organizations" and "Organization settings".** These are the profile menu's chooser and
      the account dialog. No prop renames them. The only lever is the `messages` override of
      `WebContainersI18nProvider`, which would make the CRM differ from the OS. The fix is a
-     catalog change in the SDK, which renames them in the OS too. Until it ships, the two
+     catalog change in the SDK, which renames them in the OS too. Without it, the two
      SDK-rendered labels read as they do in the OS, and every string the CRM owns says
-     "platform"; the spec lists the wait (constitution V).
+     "platform"; the spec lists the gap (constitution V).
   2. **`checkoutUrl` on `CreditBalance`.** The badge's own plan picker passes none in 3.1.0. The
-     SIS rebuild plans this same paired change. The app's own `UpgradePackageModal` already takes
+     SIS rebuild plans this same change. The app's own `UpgradePackageModal` already takes
      `checkoutUrl` (smp-06, house-14).
   3. **The prompt-gallery dialog's teardown** leaves `pointer-events: none`, `inert` and
      `aria-hidden` behind; the port's `components/radix-pointer-events-guard.tsx` recovers. The
@@ -41,16 +42,15 @@ here.
   4. **The voice input under React Strict Mode** wedges on the dev double-mount, so the port
      turns `reactStrictMode` off. The fix belongs in web-utils' `use-voice-chat.ts`.
   5. **Session tokens in the console**: web-utils logs them (`providers/auth-provider.tsx`). The
-     port drops any console line carrying a stored token, in every environment, until the fix ships
-     (spec FR-018).
+     port drops any console line carrying a stored token, in every environment (spec FR-018).
   6. **The muted grey**: `--muted-foreground` #717985 measures 4.39:1 on white, below AA, in the
      SDK's `base.css` and in base's `iblai-styles.css`, which `app/iblai-styles.css` copies. The
-     port darkens its own copy (T057) until the paired change (T058) ships in both (spec FR-116).
+     port darkens its own copy (T057) (spec FR-116).
 
-  Gaps 3 to 6 are local workarounds, allowed only while their paired fixes are open (constitution
-  I); the spec lists each, and each goes with the release that fixes it. Open: whether the server
-  `localStorage` polyfill in `next.config.ts` and the dev script's `--no-experimental-webstorage`
-  exist because of the SDK; if so, they join this list.
+  Gaps 3 to 6 are local workarounds, which stay while the SDK doesn't change (constitution I,
+  2.4.0); the spec lists each, and each goes if a release fixes it after all. Open: whether the
+  server `localStorage` polyfill in `next.config.ts` and the dev script's
+  `--no-experimental-webstorage` exist because of the SDK; if so, they join this list.
 
 - **Rationale**: the CRM's components (sidebar, spinner, notifications, profile dropdown,
   onboarding, upgrade modal, credit balance, `applyCsp`) are untouched in the diff from the
@@ -69,8 +69,10 @@ here.
 
 ## R3. Platform gaps
 
-- **Decision**: six changes to existing DM routes, made in a paired DM checkout and released
-  before the features that need them ([contracts/platform-api.md](contracts/platform-api.md)):
+- **Decision** (revised 2026-12-01): six changes to existing DM routes would close the gaps
+  ([contracts/platform-api.md](contracts/platform-api.md)), and none is made: the maintainer decided
+  that this rebuild changes no DM route. Each feature that needs one stays out with FR-043's
+  fallbacks, listed in the spec:
   1. `owner_name` on person, organization, deal and activity rows
   2. `stage_name` and `source_name` on deal rows
   3. `schedule_from__isnull` on activities
@@ -87,8 +89,10 @@ here.
   section would need browser grouping. Without 4, a chip saying "Email contains" would search
   every field. Without 5, notes logged as done sort and count wrong. Without 6, History names
   values from the same capped lists.
-- **Alternatives considered**: keeping the first CRM's capped lookups (forbidden by Principle
-  II); a board currency field and validators for other emails and phones (not needed; R7, R8).
+- **Alternatives considered**: making the six changes in a paired DM checkout (the plan until
+  2026-12-01; the maintainer chose no DM change); keeping the first CRM's capped lookups
+  (forbidden by Principle II); a board currency field and validators for other emails and phones
+  (not needed; R7, R8).
 
 ## R4. The pull-request journey run
 
@@ -137,8 +141,9 @@ here.
   - an empty skip list, keeping only the generic exclusions: tests, `.d.ts`, `e2e/`, `scripts/`,
     `public/`, generated `components/ui/`, and `vitest.config.ts`
   - `MIN_COVERAGE=95` on every touched `.ts`/`.tsx` file
-  - a **failure, not a pass**, when the base ref cannot be resolved or shares no history with
-    `HEAD`; the base defaults to the branch's upstream, since `revamp` shares none with `main`
+  - a **failure, not a pass**, when the base ref is unset, cannot be resolved or shares no history
+    with `HEAD`; there is no default, since `revamp` shares none with `main`: CI passes the pull
+    request's base, and the pre-push hook `<remote>/revamp`
   - `pnpm test:coverage` runs it, so the constitution's named gate is this check
   - jsdom and Testing Library, at the OS's versions, give `.tsx` tests a DOM; the first CRM tested
     no component
@@ -244,10 +249,11 @@ here.
 - **Decision**: this directory becomes the repository, with the first CRM's identity: the name
   "ibl.ai/crm" (the native app "CRM"), the Auth SPA app `crm`, the scheme `iblai-crm`, and the
   identifier `ai.ibl.crm`. It lives in iblai/crm, on the `revamp` branch; when it reaches
-  `main` is the maintainer's release decision, and its first release needs a `v*` tag in this
-  history, which carries none of the first CRM's v1.x tags: the version `main` holds when the copy
-  lands (`v1.9.2` today), so the first release is one step above it. The plan needs the CI
-  secrets of R4 and a Vercel project for staging.
+  `main` is the maintainer's release decision, and it gets there by
+  `git merge -s ours --allow-unrelated-histories` on `revamp` and a fast-forward of `main`, which
+  keeps `revamp`'s tree and makes the first CRM's `v1.9.2` reachable, so the first release is one
+  step above it. No base tag is set: iblai/crm already holds `v1.0.0` to `v1.9.2`. The plan needs
+  the CI secrets of R4 and a Vercel project for staging.
 - **Rationale**: the spec's assumption, and it keeps sign-in, deep links and stores unchanged.
 - **Alternatives considered**: a new identity (needs an Auth SPA app entry, a new scheme and new
   store listings for no user benefit).
@@ -308,7 +314,8 @@ here.
   - "tenant" or "company"
   - an ASCII apostrophe or `...`
   - copy hard-coded in a component: letters in JSX text, in an `aria-label`, `title`,
-    `placeholder` or `alt` string, or in a `toast(…)` message
+    `placeholder` or `alt` string, or in a `toast(…)` message, past a baseline of the port's
+    current offenders that only shrinks and is empty by the end
 
   Runtime-built keys stay typed with literal unions, so typecheck catches the rest.
 

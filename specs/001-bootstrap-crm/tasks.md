@@ -27,27 +27,26 @@ stories US11–US13 beside US3 and US4. Each phase header gives the story's prio
 - **Unit tests**: new ones mirror the source path under `__tests__/`
   (`components/crm/tag-picker.tsx` → `__tests__/components/crm/tag-picker.test.tsx`), and the first
   CRM's flat ones (`__tests__/permissions.test.ts` and the like) keep their paths; `.tsx` tests run
-  in jsdom through `__tests__/utils/render.tsx` (T012). "Unit tests first" means new or extended tests, written
-  before the change, that leave each listed file at ≥ 95 % lines once the change lands.
+  in jsdom through `__tests__/utils/render.tsx` (T012). "Unit tests first" means new or extended
+  tests, written before the change, that leave each listed file at ≥ 95 % lines once the change
+  lands.
 - **Journeys**: one test per checkpoint, titled `<id>: <actor> …`, in `e2e/journeys/NN-*.spec.ts`;
   `e2e/coverage.json` and `e2e/COVERAGE.md` change in the same commit ("register"). Records a
   journey creates are `E2E`-named. A platform state the throwaway platform can't produce is stubbed
   at the network boundary (R14).
 - **Pending**: a checkpoint that waits on a DM or SDK release is `test.fixme` with a `// fixme:`
   reason and `"status": "pending"` until that release reaches the throwaway platform. A carried
-  checkpoint that asserts a name a fallback replaces (mem-07) is pending from the change that adds
-  the fallback.
-- **Waits for T028**: a task marked so reads a field the DM adds; it merges only once T028's
-  release is in production (constitution, Development Workflow), through T151. Until then the
-  feature stays out under the port rule: a name reads its FR-043 fallback, and Unscheduled and the
-  per-field text chips are hidden.
+  checkpoint that asserts a name a fallback replaces is rewritten to the fallback in the change
+  that adds it (mem-07, in T070).
+- **No DM or SDK change** (rei, 2026-12-01; constitution 2.4.0): a feature that needs one stays out
+  for good: a name reads its FR-043 fallback, and there is no Unscheduled section and no per-field
+  text chip for people or deals.
 - **Gaps**: every wait on the DM or the SDK is listed under "Waiting on the Platform and the SDK"
   in spec.md (constitution I, II and V); T035 keeps it current.
+- **Copy baseline**: a task that touches a file listed in `scripts/copy-baseline.json` (T014) moves
+  that file's hard-coded copy into `messages/en.json` and drops its entry; T156 needs it empty.
 - **Done**: a phase is done when the gates of quickstart §2 pass and the pull request's journey run
   (T019) is green and named (Principle VI).
-- **Paired checkouts**: DM tasks run in an iblai-dm-pro checkout for this feature, branched from
-  `origin/v2`, with paths under `web/ibl-dm-core-apps/ibl-dm-crm-app/`. SDK tasks run in an
-  iblai-web-frontend checkout for this feature.
 - **(maintainer)**: the task needs rei: a decision, a credential, a Mac or a device.
 
 ---
@@ -55,61 +54,51 @@ stories US11–US13 beside US3 and US4. Each phase header gives the story's prio
 ## Phase 1: Setup (port the first CRM and prove the baseline)
 
 **Purpose**: the first CRM, file for file, passing its own checks, on the SDK it will ship with.
-Under the port rule (constitution 2.3.0), Phase 1's changes are proven by the first CRM's own
+Under the port rule (constitution 2.4.0), Phase 1's changes are proven by the first CRM's own
 checks and journeys (T002, T006); Phase 2 builds Principle VI's gates, and every later change
 passes them.
 
-- [ ] T001 Copy the first CRM into the repository root: from a clone of iblai/crm, `git archive 76078ab | tar -x -C <repository root>`; the result adds exactly 76078ab's 378 files and changes nothing under `.claude/`, `.specify/` or `specs/`. The copy carries the first CRM's behaviour under the constitution's port rule until each slice replaces it, and its pull request merges only after T031 to T033 have opened their SDK pull requests and T034 has settled the polyfill, opening its SDK pull request if it needs one (R1, R14; constitution I, Development Workflow)
-- [ ] T002 Prove the copy unchanged: `pnpm install --frozen-lockfile --ignore-scripts`, then `pnpm typecheck`, `pnpm lint`, `pnpm format:check`, `pnpm i18n:check`, `pnpm e2e:coverage`, `pnpm test:coverage` and `pnpm build` pass with no edit; keep their output for the pull request (R14)
-- [ ] T003 Set the base `v*` tag the release line starts from: this history, iblai/crm's `revamp` branch from b161501 (a root commit), carries none of the first CRM's v1.x tags, so tag T001's copy commit with the version `main` holds when the copy lands (`v1.9.2` today), and the first release is one step above it. Check how `.github/workflows/release.yml`'s guard finds a tag: if it lists the remote's tags, `main`'s v1.x tags satisfy it while release-it finds none reachable, so make it require one reachable from `HEAD` (`git describe --tags --match 'v*'`). Create the staging Vercel project with `ENABLE_EXPERIMENTAL_COREPACK=1` (R12, FR-125) (maintainer)
+- [x] T001 Copy the first CRM into the repository root: from a clone of iblai/crm, `git archive 76078ab | tar -x -C <repository root>`; the result adds exactly 76078ab's 378 files and changes nothing under `.claude/`, `.specify/` or `specs/`. The copy carries the first CRM's behaviour under the constitution's port rule until each slice replaces it, and its pull request merges only after T034 has settled the polyfill, so that spec.md lists every SDK workaround the copy carries (R1, R14; constitution I, Development Workflow)
+- [x] T002 Prove the copy unchanged: `pnpm install --frozen-lockfile --ignore-scripts`, then `pnpm typecheck`, `pnpm lint`, `pnpm format:check`, `pnpm i18n:check`, `pnpm e2e:coverage`, `pnpm test:coverage` and `pnpm build` pass with no edit; keep their output for the pull request (R14). The whole-tree format check also scans this repository's Spec Kit files, so `.oxfmtrc.json` ignores `.specify/**`, which Spec Kit generates, and the spec documents are formatted with oxfmt
+- [ ] T003 Create the staging Vercel project with `ENABLE_EXPERIMENTAL_COREPACK=1`, and set no base tag: iblai/crm already holds `v1.0.0` to `v1.9.2`, and when `revamp` (root commit b161501) replaces `main`, R12's release decision, it does so by `git merge -s ours --allow-unrelated-histories <remote>/main` on `revamp` and a fast-forward of `main`, which keeps `revamp`'s tree and makes `v1.9.2` reachable, so the first release is one step above it (R12, FR-125) (maintainer)
 - [ ] T004 Create the throwaway platform's `iblai.env` by running `/iblai-vibe-connect --origin http://localhost:3000` from an empty directory, and move it into the repository root without printing it; the platform must accept `http://localhost:3000` as a return origin (quickstart, Prerequisites)
 - [ ] T005 Create the journey accounts with `pnpm e2e:accounts` (`e2e/create-accounts.mjs`): an admin, and a member holding the CRM User role; put the four `PLAYWRIGHT_*` values in the repository's Actions secrets; then, before T006 runs anything on the platform, probe it: its CRM roles are seeded (the member holds CRM User) and a default pipeline exists; record both in the pull request (R4, FR-123; constitution III) (maintainer)
 - [ ] T006 Run the carried journeys on the baseline (`pnpm build && pnpm start`, then `pnpm test:e2e`), first proving that `pnpm start` serves the standalone build (else start `node .next/standalone/server.js`, here and in T019; R4), and mark each failing checkpoint pending in its `e2e/journeys/*.spec.ts`, `e2e/coverage.json` and `e2e/COVERAGE.md`, with the reason; expected: the five sample and house checkpoints that look for "Upgrade for free" (spec Changes; fixed in T135)
 - [ ] T007 Move `@iblai/iblai-js` from 3.1.0 to exactly 3.2.0 in `package.json` and `pnpm-lock.yaml` as a change of its own, re-run every journey, and get T006's pass and pending set back (R2, Principle VI)
 - [ ] T008 Remove `@tauri-apps/api`, `@tauri-apps/plugin-opener` and `@tauri-apps/plugin-os` from `package.json` and `pnpm-lock.yaml`; no app code imports them, and `isTauri()` is `lib/iblai/auth-utils.ts`'s own (plan, Primary Dependencies)
-- [ ] T009 [P] Delete what the rebuild doesn't carry: `docs/` (folded into spec.md and first-crm-reference.md, and contradicting the code in ten places), and the first CRM's agent setup `CLAUDE.md`, `AGENTS.md` and `.mcp.json`, which describe four languages and the old gates
+- [x] T009 [P] Delete what the rebuild doesn't carry: `docs/` (folded into spec.md and first-crm-reference.md, and contradicting the code in ten places), and the first CRM's agent setup `CLAUDE.md`, `AGENTS.md` and `.mcp.json`, which describe four languages and the old gates
 
 ---
 
-## Phase 2: Foundational (gates, test infrastructure, paired changes)
+## Phase 2: Foundational (gates, test infrastructure, the gap list)
 
 **Purpose**: Principle VI's gates exist before the first change they judge.
 
-**⚠️ CRITICAL**: T010–T021 block every story. T022–T035 are the paired changes and their
-bookkeeping: they start now, because a release takes time, and block only the checkpoints and
-tasks that name them.
+**⚠️ CRITICAL**: T010–T021 block every story. T034 and T035 keep the gap list.
 
 ### Gates and test infrastructure
 
 - [ ] T010 Add the unit-test environment the OS uses (os@804efb8a) as exact devDependencies in `package.json`: `jsdom` 26.1.0, `@testing-library/react` 16.3.0, `@testing-library/dom` 10.4.0 and `@testing-library/user-event` 14.6.1; the gate covers `.tsx`, and the first CRM tested no component (R5)
 - [ ] T011 Rewrite `vitest.config.ts`: tests in `__tests__/**/*.test.{ts,tsx}`, jsdom for `.tsx`, v8 coverage over all app code (`app/`, `components/`, `lib/`, `hooks/`, `providers/`, `store/`, `i18n/`, `proxy.ts`, `next.config.ts`) minus tests, `.d.ts` and `components/ui/`, with a `json` reporter for T013; drop the 13-file list and its 85/70 thresholds (R5)
 - [ ] T012 [P] Add `__tests__/utils/render.tsx`: renders with `messages/en.json` through next-intl, a fresh store from `store/iblai-store.ts`, `next/navigation` stubs, and a `fetch` stub that fails the test on any request it wasn't given
-- [ ] T013 [P] Adapt the OS's coverage gate (os@804efb8a) into `scripts/check-test-coverage.sh`: the v8 provider, an empty skip list with only the generic exclusions (tests, `.d.ts`, `e2e/`, `scripts/`, `public/`, `components/ui/`, `vitest.config.ts`), `MIN_COVERAGE=95` on every touched `.ts`/`.tsx`, `BASE_BRANCH` defaulting to the branch's upstream (`@{upstream}`; `revamp` shares no history with `main`), and exit 1 when `BASE_BRANCH` can't be resolved or shares no merge base with `HEAD`, instead of falling back to `HEAD~1` or reading a failed diff as no changed files (R5)
-- [ ] T014 Turn the i18n check into the copy check: move `scripts/validate-i18n.mjs` to `scripts/check-copy.mjs`, checking the one catalog, `messages/en.json`, for a literal key used but missing, an empty value, "tenant", "company" or "companies", and an ASCII apostrophe or `...`; make it also fail on copy hard-coded in a component (letters in JSX text, in an `aria-label`, `title`, `placeholder` or `alt` string, or in a `toast(…)` message, under `app/` and `components/`), and fix what its first run finds at its root, in the file it names; rename the script `copy:check` in `package.json` and update `.github/workflows/ci.yml` and `CONTRIBUTING.md` (R15, FR-110, SC-004)
-- [ ] T015 [P] Extend the registry checker `e2e/scripts/check-journey-coverage.mjs` per contracts/journey-registry.md: every route of the inventory in some journey's `routes` (derived from each `page.tsx`, `route.ts` and `manifest.ts` under `app/`, with `not-found.tsx` as "any unknown path", plus "every response"); every page and route file in some journey's `sourceFiles`, with only layouts exempt; ≥ 6 checkpoints per 1,000 app lines and ≥ 95 % import reach from the visited pages, their layouts and `proxy.ts`, both ported from base's `skills/start/iblai-vibe-scaffold/assets/shared/e2e/coverage.mjs`; keep the two-way ids and the registered specs, and measure `--no-regress` against `BASE_BRANCH` as T013 resolves it, not the default branch (R13)
+- [x] T013 [P] Adapt the OS's coverage gate (os@804efb8a) into `scripts/check-test-coverage.sh`: the v8 provider, an empty skip list with only the generic exclusions (tests, `.d.ts`, `e2e/`, `scripts/`, `public/`, `components/ui/`, `vitest.config.ts`), `MIN_COVERAGE=95` on every touched `.ts`/`.tsx`, and no default base: exit 1 when `BASE_BRANCH` is unset, can't be resolved or shares no merge base with `HEAD` (`revamp` shares no history with `main`), instead of falling back to `HEAD~1` or reading a failed diff as no changed files; CI (T018) and the pre-push hook (T017) pass it (R5)
+- [ ] T014 Turn the i18n check into the copy check: move `scripts/validate-i18n.mjs` to `scripts/check-copy.mjs`, checking the one catalog, `messages/en.json`, for a literal key used but missing, an empty value, "tenant", "company" or "companies", and an ASCII apostrophe or `...`; make it also fail on copy hard-coded in a component (letters in JSX text, in an `aria-label`, `title`, `placeholder` or `alt` string, or in a `toast(…)` message, under `app/` and `components/`), except the offenders its first run records in `scripts/copy-baseline.json`; the check also fails on a baseline entry that no longer offends, so the baseline only shrinks; rename the script `copy:check` in `package.json` and update `.github/workflows/ci.yml` and `CONTRIBUTING.md` (R15, FR-110, SC-004)
+- [ ] T015 [P] Extend the registry checker `e2e/scripts/check-journey-coverage.mjs` per contracts/journey-registry.md: every route of the inventory in some journey's `routes` (derived from each `page.tsx`, `route.ts` and `manifest.ts` under `app/`, with `not-found.tsx` as "any unknown path", plus "every response"); every page and route file in some journey's `sourceFiles`, with only layouts exempt; ≥ 6 checkpoints per 1,000 app lines and ≥ 95 % import reach from the visited pages, their layouts and `proxy.ts`, both ported from base's `skills/start/iblai-vibe-scaffold/assets/shared/e2e/coverage.mjs`; keep the two-way ids and the registered specs, and measure `--no-regress` against the same `BASE_BRANCH` as T013, failing the same way when it is unset, not against the default branch (R13)
 - [ ] T016 Register the routes: add `routes` to every journey in `e2e/coverage.json` and map `app/not-found.tsx`, `app/sso-login-complete/page.tsx` and `app/api/auth-redirect/route.ts` into `sourceFiles` (`/manifest.webmanifest` and "every response" go to journey 2, whose nav-12 and nav-13 arrive in T043); regenerate `e2e/COVERAGE.md`; in `package.json`, make `pnpm test` run the checker with `--all` after Vitest, and `pnpm test:coverage` run `bash scripts/check-test-coverage.sh`, the constitution's named gate
-- [ ] T017 Add the pre-push hook: `husky` 9.1.7 as an exact devDependency with `"prepare": "husky"` in `package.json`, and `.husky/pre-push` running `pnpm typecheck`, `pnpm lint`, `pnpm format:check`, `pnpm copy:check`, `pnpm test`, `pnpm test:coverage`, the registry check with `--no-regress`, `pnpm build`, and `cargo test` in `src-tauri/` when shell files changed (R5)
+- [ ] T017 Add the pre-push hook: `husky` 9.1.7 as an exact devDependency with `"prepare": "husky"` in `package.json`, and `.husky/pre-push`, which sets `BASE_BRANCH="$1/revamp"` (git passes pre-push the remote's name as `$1`; `main` once `revamp` replaces it) and runs `pnpm typecheck`, `pnpm lint`, `pnpm format:check`, `pnpm copy:check`, `pnpm test`, `pnpm test:coverage`, the registry check with `--no-regress`, `pnpm build`, and `cargo test` in `src-tauri/` when shell files changed (R5)
 - [ ] T018 Update `.github/workflows/ci.yml`: `fetch-depth: 0`; `pnpm copy:check`; `pnpm test` (Vitest and the registry check); on pull requests, the registry check with `--no-regress` and `pnpm test:coverage`, both with `BASE_BRANCH=origin/${{ github.base_ref }}`; `pnpm build`; drop the `e2e:coverage` step this replaces (R5, FR-120)
 - [ ] T019 Add `.github/workflows/e2e.yml` on every pull request: a frozen install; a production build with the throwaway platform's public settings (`APP_HOST=http://localhost:3000`, its `NEXT_PUBLIC_*` addresses, `NEXT_PUBLIC_MAIN_TENANT_KEY=main`); `pnpm start` on :3000 (or the standalone server, per T006); Playwright's Chromium; `pnpm test:e2e` (desktop Chrome, and journey 14 on the phone project); the HTML report and traces uploaded; one `concurrency` group without cancel-in-progress; a missing `PLAYWRIGHT_*` secret fails the job, and no credential is printed; actions pinned to commit SHAs like `ci.yml`; the maintainer makes it a required check (R4, FR-121, FR-123)
 - [ ] T020 [P] Remove the configuration nothing reads from `lib/iblai/config.ts` (the `window.__ENV__` override, the `axdUrl` getter, `NEXT_PUBLIC_BASE_WS_URL`, `NEXT_PUBLIC_SUPPORT_EMAIL`, `NEXT_PUBLIC_OS_URL`, `NEXT_PUBLIC_ENABLE_RBAC`), `.env.example` and `iblai.env.example`, with unit tests first in `__tests__/config.test.ts` (spec Changes, "Not carried")
 - [ ] T021 [P] Delete `components/crm/deals/owner-filter.tsx`, and remove its keys and the other unreachable keys from `messages/en.json`; keys built at runtime (`enums.*` and the typed unions) stay (spec Changes, "Not carried")
 
-### Paired platform and SDK changes
+### The gap list
 
-- [ ] T022 DM change 1 (contracts/platform-api.md): `owner_name` (`owner.name or owner.username`) on `crm/serializers/persons.py`, `organizations.py`, `deals.py` and `activities.py`, with `owner` joined in the person and organization querysets (`crm/views/persons.py`, `crm/views/organizations.py`); tests in `crm/tests/test_endpoints_persons.py`, `test_endpoints_organizations.py`, `test_endpoints_deals.py` and `test_endpoints_activities.py`
-- [ ] T023 DM change 2: `stage_name` and `source_name` on `crm/serializers/deals.py`; tests in `crm/tests/test_endpoints_deals.py`
-- [ ] T024 DM change 3: `schedule_from__isnull` on `crm/filters/activities.py`; tests in `crm/tests/test_endpoints_activities.py`
-- [ ] T025 [P] DM change 4: `name__icontains`, `primary_email__icontains` and `job_title__icontains` on `crm/filters/persons.py`, and `title__icontains` on `crm/filters/deals.py`; tests in `crm/tests/test_list_search_ordering.py`
-- [ ] T026 DM change 5: set `done_at` whenever `is_done` becomes true, on create or update, and clear it when false (`crm/serializers/activities.py`, `crm/services/activity.py`); tests in `crm/tests/test_endpoints_activities.py`
-- [ ] T027 DM change 6: names beside the raw ids in record history: each `changes` entry for `owner`, `stage`, `source` and `pipeline` also carries the platform's name for the old and new value (`crm/serializers/history.py`, `HistoryEntrySerializer`); tests in `crm/tests/test_history.py`
-- [ ] T028 Open one DM pull request to `v2` with T022–T027 (changes 1 to 6) and a towncrier fragment `web/ibl-dm-core-apps/ibl-dm-crm-app/changelog.d/<issue>.<type>.md` (the DM's `CLAUDE.md` names the types); no edit to a `CHANGELOG.md`, an app version or `web/dl_manager/version.txt`
-- [ ] T029 [P] SDK: rename the profile menu's "Organizations" chooser and the account dialog's "Organization settings" to platform wording in every catalog under `packages/web-containers/src/i18n/messages/` (all four languages, as the workspace requires), with ≥ 95 % coverage on touched files; open the SDK pull request (R2, gap 1)
-- [ ] T030 [P] SDK: add a `checkoutUrl` prop to `CreditBalance` in `packages/web-containers/src/components/credit-balance.tsx`, passed to its plan picker, with tests; the SIS rebuild plans the same change, so open it once for both (R2, gap 2)
-- [ ] T031 [P] SDK: fix the prompt-gallery dialog's teardown in web-containers so it leaves no `pointer-events: none`, `inert` or `aria-hidden` behind (the dialog opened from `packages/web-containers/src/components/chat-input-form.tsx` at SDK 4accc69b0), with tests; open the SDK pull request (R2, gap 3)
-- [ ] T032 [P] SDK: make web-utils' voice input safe under React Strict Mode's dev double-mount (`packages/web-utils/src/hooks/use-voice-chat.ts` at SDK 4accc69b0), with tests; open the SDK pull request (R2, gap 4)
-- [ ] T033 [P] SDK: stop web-utils logging session tokens: remove every log line that prints one, after checking iblai-js 3.2.0's lines (at 2.50.0 they were `[auth-redirect] local storage …`, `[auth-redirect] dmTokenInLocalStorage` and `[AuthProvider] JWT token`, in `packages/web-utils/src/providers/auth-provider.tsx`), with tests; open the SDK pull request (R2, gap 5)
-- [ ] T034 Settle R2's open question: if the server `localStorage` polyfill in `next.config.ts` and the dev script's `--no-experimental-webstorage` exist because of the SDK, open their SDK fix like T031 to T033 and list it in spec.md's "Waiting on the Platform and the SDK"; otherwise record in R2 that they don't
-- [ ] T035 Keep spec.md's "Waiting on the Platform and the SDK" current: add each pull request as T028, T029, T030, T031 to T033, T034 (if it opens one) and T058 open it, and remove an entry once its release is in production and the CRM has taken it (constitution I, II and V)
+T022–T033 (the six DM changes, their pull request and the five SDK changes) are dropped, with
+T058, T071, T082, T089, T100 and T151–T153, which made or took them: the maintainer decided on
+2026-12-01 that the rebuild changes neither the DM nor the SDK (constitution 2.4.0).
+
+- [ ] T034 Settle R2's open question: if the server `localStorage` polyfill in `next.config.ts` and the dev script's `--no-experimental-webstorage` exist because of the SDK, list them in spec.md's "Waiting on the Platform and the SDK" as workarounds kept while the SDK doesn't change; otherwise record in R2 that they don't
+- [ ] T035 Keep spec.md's "Waiting on the Platform and the SDK" current: add each gap a task finds (T034's, if any), and remove an entry only if a DM or SDK change lands after all and the CRM has taken it (constitution I, II and V)
 
 **Checkpoint**: the gates run locally, in pre-push and in CI, and the PR's journey run is green
 with T006's pending set.
@@ -133,7 +122,7 @@ notices, the sign-in hop with a foreign target, and the landings with broken pay
 - [ ] T038 [P] [US1] Guard the saved-path decode in `lib/iblai/sso-redirect.ts`: a malformed `%` sequence, or a path naming another platform than data-model.md Platform.key of the session, falls back to `/` (FR-012, auth-13)
 - [ ] T039 [P] [US1] Make `components/tenant-redirect.tsx` follow FR-013: the remembered data-model.md Platform.key only while the user still belongs to it and it isn't the community platform, else their first other platform, else the community one, reusing `ownOrg` from `lib/iblai/house-journeys.ts`; drop its stray branch (auth-14)
 - [ ] T040 [P] [US1] Remove the dead `/version` public path from `providers/iblai-providers.tsx` (spec Changes, "Not carried")
-- [ ] T041 [US1] Mute the SDK's session tokens in the console in every environment, not only production: `providers/iblai-providers.tsx` keeps its production mute and also drops any console line that contains a stored session token, whatever its prefix; the mute goes with T033's release (FR-018)
+- [ ] T041 [US1] Mute the SDK's session tokens in the console in every environment, not only production: `providers/iblai-providers.tsx` keeps its production mute and also drops any console line that contains a stored session token, whatever its prefix; the mute stays while the SDK keeps logging tokens (constitution I; FR-018)
 - [ ] T042 [P] [US1] Keep the entry gate in `lib/crm/permissions.ts` on data-model.md CRM permissions: `can_view_crm_*` enters, while `can_write_crm_*` or `can_crm_invite` alone never does; and on data-model.md Device state's switch-back markers (one bounce per trip); cover each branch, a Viewer's and an Inviter's flags among them, in `__tests__/permissions.test.ts` (FR-015)
 
 **Checkpoint**: journey 1 green on the PR run, auth-13 and auth-14 included.
@@ -186,13 +175,12 @@ watched and axe run on each (journeys 16 and 17).
 
 ### Implementation for User Story 18
 
-- [ ] T057 [US18] Darken the light theme's `--muted-foreground` in `app/iblai-styles.css` (#717985, 4.39:1 on white) to the nearest grey with ≥ 4.5:1 on #ffffff and on #f5f7fb; a local workaround, it merges only after T058 has opened its pull requests (constitution I; FR-116)
-- [ ] T058 [P] [US18] Paired change: darken `--muted-foreground` (#717985) at its source, the SDK's `packages/web-containers/src/styles/base.css` and base's `skills/start/iblai-vibe-auth/assets/iblai-styles.css`, to the grey T057 picks, so the OS and the SIS pass contrast too; run base's skill checks before the skill edit ships, and T035 lists both pull requests in spec.md's "Waiting on the Platform and the SDK" (R2, gap 6; FR-116)
+- [ ] T057 [P] [US18] Darken the light theme's `--muted-foreground` in `app/iblai-styles.css` (#717985, 4.39:1 on white) to the nearest grey with ≥ 4.5:1 on #ffffff and on #f5f7fb; a local workaround, kept while the SDK doesn't change and listed in spec.md (constitution I; FR-116)
 - [ ] T059 [P] [US18] Spinner alone in T054's record pages: the skeletons give way to the SDK `Spinner`, captionless and named for screen readers, full height until the main query resolves (R9, FR-114)
 - [ ] T060 [P] [US18] Spinner alone in T055's lists and Settings tabs, the same way (R9, FR-114)
 - [ ] T061 [P] [US18] Spinner alone in the regions that load on their own, Home's panels and T056's record tabs and merge dialog: each shows it inside its own fixed-height frame, and a refetch keeps the old content marked `aria-busy` (R9, FR-114)
 - [ ] T062 [P] [US18] The sign-in landings `app/sso-login-complete/page.tsx` and `app/mobile-sso-login/page.tsx` show the spinner alone, "Completing sign-in…" becoming its accessible name; drop the caption and the unused overlay from `components/loading-screen.tsx` (spec Changes)
-- [ ] T063 [P] [US18] Take the dialog's screen-reader "Close" in `components/ui/dialog.tsx` from `messages/en.json` (FR-110)
+- [ ] T063 [P] [US18] Take the dialog's screen-reader "Close" in `components/ui/dialog.tsx` from `messages/en.json`, dropping its copy-baseline entry (FR-110)
 - [ ] T064 [US18] Run journeys 16 and 17 and fix each console error and violation at its root, in the file it names, with unit tests first for every file touched (FR-116, FR-117)
 
 **Checkpoint**: journeys 16 and 17 green on every route; slice 1 ends here.
@@ -209,24 +197,23 @@ record, and the edits in History (journey 4).
 
 ### Tests for User Story 3
 
-- [ ] T065 [US3] Write ppl-23 (over a hundred tags: the tag picker and the Tags filter find one beyond the first hundred through the platform's search), ppl-24 (Enter twice in the timeline composer logs one activity) and ppl-25 (more deals, activities or members than one page holds: the Deals tab and the timeline page through every record, and every owner is named) in `e2e/journeys/04-people.spec.ts`; register them; ppl-25 stays pending until T028's release
+- [ ] T065 [US3] Write ppl-23 (over a hundred tags: the tag picker and the Tags filter find one beyond the first hundred through the platform's search), ppl-24 (Enter twice in the timeline composer logs one activity) and ppl-25 (more deals, activities or members than one page holds: the Deals tab and the timeline page through every record, and every owner reads "User #id", none named from a capped list) in `e2e/journeys/04-people.spec.ts`; register them
 - [ ] T066 [P] [US3] Unit tests first for `lib/crm/api.ts`, `lib/crm/sample/respond.ts`, `lib/crm/sample/data.ts`, `hooks/use-members.ts`, `components/crm/owner-select.tsx`, `components/crm/people/person-link-user-dialog.tsx`, `components/crm/tag-picker.tsx`, `components/crm/view-bar.tsx`, `components/crm/favorites-section.tsx` and `components/crm/people/person-dialog.tsx`, extending T054–T056's tests for the person page, the people table, the timeline, History and the Deals tab
 
 ### Implementation for User Story 3
 
-- [ ] T067 [P] [US3] Name fields in `lib/crm/types.ts`: `owner_name` on Person, Organization, Deal and Activity, `stage_name` and `source_name` on Deal, and the names the history route returns beside its raw ids (contracts/platform-api.md #1, #2, #6); an absent name reads "User #id", "Stage #id", "Source #id" or "Pipeline #id", and an empty owner "Unassigned" (FR-043)
+- [ ] T067 [P] [US3] One fallback for the names the platform doesn't supply, in `lib/crm/types.ts`: an owner, stage, source or pipeline reads "User #id", "Stage #id", "Source #id" or "Pipeline #id", and an empty owner "Unassigned" (FR-043)
 - [ ] T068 [US3] Page the lookups in `lib/crm/api.ts`: members by `query` with paging (no 200 cap), tags by `search`, favorites with `page_size=8`, a record's deals, and its timeline's Open and History sections as separate paged queries (FR-043–FR-045, FR-064, FR-094)
-- [ ] T069 [P] [US3] Answer T068's reads and the name fields in the sample, including the names in its history entries, and default its lists to the platform's 50 per page, in `lib/crm/sample/respond.ts` and `lib/crm/sample/data.ts` (contracts/platform-api.md, "Sample answers"; FR-100)
-- [ ] T070 [US3] Pick members by search and drop the capped name lists now (the port rule): `hooks/use-members.ts` searches `members/?query=` and keeps no first-200 list, `components/crm/owner-select.tsx` and `components/crm/people/person-link-user-dialog.tsx` use it, each option showing data-model.md Member.name and Member.username, and Member.email only when the platform returns it, and every other place that named owners, stages, sources or pipelines from a capped list (`components/crm/history-tab.tsx`, `components/crm/deals/owner-avatar.tsx`, `app/platform/[tenantKey]/deals/page.tsx`, `app/platform/[tenantKey]/deals/[id]/page.tsx`) shows "User #id", "Stage #id", "Source #id" or "Pipeline #id" until T071 and T100 add names after T028's release; mem-07 goes pending in the same change (Conventions, Pending), with unit tests first for every file touched (data-model.md Person.owner, Person.platform_user, Member.user_id; FR-038, FR-043)
-- [ ] T071 [US3] Name owners from `owner_name` in `components/crm/people/people-table.tsx` and `app/platform/[tenantKey]/people/[id]/page.tsx`; History in `components/crm/history-tab.tsx` names owner, stage, source and pipeline values from the names the history route returns (T027); and the record Deals tab in `components/crm/people/deals-mini-table.tsx` shows each deal's `stage_name`, over data-model.md History entry (FR-043, FR-044, mem-07) (waits for T028)
+- [ ] T069 [P] [US3] Answer T068's reads in the sample, and default its lists to the platform's 50 per page, in `lib/crm/sample/respond.ts` and `lib/crm/sample/data.ts` (contracts/platform-api.md, "Sample answers"; FR-100)
+- [ ] T070 [US3] Pick members by search and drop the capped name lists now (the port rule): `hooks/use-members.ts` searches `members/?query=` and keeps no first-200 list, `components/crm/owner-select.tsx` and `components/crm/people/person-link-user-dialog.tsx` use it, each option showing data-model.md Member.name and Member.username, and Member.email only when the platform returns it, and every other place that named owners, stages, sources or pipelines from a capped list (`components/crm/people/people-table.tsx`, `app/platform/[tenantKey]/people/[id]/page.tsx`, `components/crm/organizations/organizations-table.tsx`, `app/platform/[tenantKey]/organizations/[id]/page.tsx`, `components/crm/history-tab.tsx`, `components/crm/deals/owner-avatar.tsx`, `app/platform/[tenantKey]/deals/page.tsx`, `app/platform/[tenantKey]/deals/[id]/page.tsx`) shows "User #id", "Stage #id", "Source #id" or "Pipeline #id" (FR-043, with no DM change); mem-07's owner assertion becomes "User #id" in the same change, with unit tests first for every file touched (data-model.md Person.owner, Person.platform_user, Member.user_id; FR-038, FR-043)
 - [ ] T072 [P] [US3] Tags by search: `components/crm/tag-picker.tsx` searches `tags/?search=` as the user types and offers "Create “name”" when no tag has that exact name, its field stopping at data-model.md Tag.name's limit; the Tags filter chip in `components/crm/view-bar.tsx` searches the same way (FR-045, ppl-23)
-- [ ] T073 [P] [US3] Page the record tabs: `components/crm/people/deals-mini-table.tsx` pages the record's deals with the platform's count, showing data-model.md Deal.status, Deal.lead_value in Deal.currency and Deal.expected_close_date, and the stage as "Stage #id" with no pipeline list until T071 names it; `components/crm/activity-timeline.tsx` shows Open and History as two paged platform queries (FR-044, FR-064)
+- [ ] T073 [P] [US3] Page the record tabs: `components/crm/people/deals-mini-table.tsx` pages the record's deals with the platform's count, showing data-model.md Deal.status, Deal.lead_value in Deal.currency and Deal.expected_close_date, and the stage as "Stage #id" with no pipeline list (FR-043); `components/crm/activity-timeline.tsx` shows Open and History as two paged platform queries (FR-044, FR-064)
 - [ ] T074 [US3] One activity per composer submission in `components/crm/activity-timeline.tsx`: Enter does nothing while a create is in flight, and a note is logged done (data-model.md Activity.type, Activity.is_done; FR-064, ppl-24)
 - [ ] T075 [US3] Other emails and phones on `app/platform/[tenantKey]/people/[id]/page.tsx`: an entry another tool wrote as a label and a value shows as "label: value", and edits write plain values, comma-separated (data-model.md Person.emails, Person.contact_numbers; R7)
 - [ ] T076 [P] [US3] Favorites: `components/crm/favorites-section.tsx` lists the newest eight from `favorites/?page_size=8`, hides when there are none and shows one star flyout on the rail, each favorite holding one of data-model.md Favorite's person, organization or deal (FR-094)
 - [ ] T077 [US3] Keep the person rules the port carries in `components/crm/people/person-dialog.tsx` and the record's inline editors: data-model.md Person.name, Person.primary_email, Person.job_title, Person.unique_id, Person.lifecycle_stage, Person.organization, Person.owner and Person.tags; Person.active and Person.platform_user drive the Linked and Inactive badges; Person.created_at and Person.updated_at stay read-only (FR-034–FR-036)
 
-**Checkpoint**: journey 4 green (ppl-25 pending until T151); with Phases 3–5 this is the MVP.
+**Checkpoint**: journey 4 green; with Phases 3–5 this is the MVP.
 
 ---
 
@@ -246,7 +233,6 @@ the street, open a deal for its contact, star it and delete it (journey 5).
 
 - [ ] T080 [US4] Columns for Organizations: pass the list's columns to the Columns control of `components/crm/view-bar.tsx` from `app/platform/[tenantKey]/organizations/page.tsx` and honour them in `components/crm/organizations/organizations-table.tsx`, every column but Name hideable (FR-040, Principle VII)
 - [ ] T081 [P] [US4] Page the People tab in `app/platform/[tenantKey]/organizations/[id]/page.tsx` with the platform's count, showing no count until it arrives (FR-042, org-10)
-- [ ] T082 [US4] Name owners from `owner_name` in `components/crm/organizations/organizations-table.tsx` and `app/platform/[tenantKey]/organizations/[id]/page.tsx` (data-model.md Organization.owner; FR-043) (waits for T028)
 - [ ] T083 [US4] Keep the organization rules the port carries in `components/crm/organizations/organization-dialog.tsx` and the record's inline editors: data-model.md Organization.name (a clash reads "Already in use on this platform"), Organization.address (a blank removes the key), Organization.tags, and Organization.created_at and Organization.updated_at read-only (FR-041, FR-042)
 
 **Checkpoint**: journey 5 green, org-09 and org-10 included.
@@ -275,14 +261,13 @@ the street, open a deal for its contact, star it and delete it (journey 5).
 **Independent Test**: spec US12. On People, sort, filter by lifecycle, hide a column, save a view,
 switch to All and back, then delete it (journey 9).
 
-- [ ] T087 [US12] Write view-08 (on Organizations and on Deals, a view saved with a filter and a sort restores both), view-09 (a text chip sends one request after a 300 ms pause, and its results match only its field) and view-10 (with more saved views than one page holds, typing a view's name finds it through the platform's search) in `e2e/journeys/09-saved-views.spec.ts`; register them; view-09 stays pending until T028's release
+- [ ] T087 [US12] Write view-08 (on Organizations and on Deals, a view saved with a filter and a sort restores both), view-09 (the Organizations Name chip sends one request after a 300 ms pause, and its results match names only) and view-10 (with more saved views than one page holds, typing a view's name finds it through the platform's search) in `e2e/journeys/09-saved-views.spec.ts`; register them
 - [ ] T088 [P] [US12] Unit tests first for `lib/crm/views.ts` in `__tests__/views.test.ts`, extending T066's tests for `components/crm/view-bar.tsx` and `lib/crm/sample/respond.ts`
-- [ ] T089 [US12] Text chips: `components/crm/view-bar.tsx` applies a text chip 300 ms after typing stops, and `lib/crm/views.ts` sends people's Name, Email and Job title as `name__icontains`, `primary_email__icontains` and `job_title__icontains`, and deals' Title as `title__icontains`; organizations keep `name`; this brings back the chips T090 hides (FR-093, contracts/platform-api.md #4) (waits for T028)
-- [ ] T090 [US12] The owner chip's empty choice reads "Any owner" and sends no filter, and until T028's release is in production the per-field text chips for people and deals (Name, Email, Job title, Title) are hidden while search stays (the port rule), in `components/crm/view-bar.tsx` and `messages/en.json` (FR-093)
+- [ ] T090 [US12] The owner chip's empty choice reads "Any owner" and sends no filter; the per-field text chips for people and deals (Name, Email, Job title, Title) go while search stays (FR-033, FR-054); and the Organizations Name chip applies 300 ms after typing stops; in `components/crm/view-bar.tsx`, `lib/crm/views.ts` and `messages/en.json` (FR-093, view-09)
 - [ ] T091 [US12] Page and search the views picker in `components/crm/view-bar.tsx` from `views/` instead of the first hundred, keeping data-model.md Saved view.object_type, Saved view.name, Saved view.type, Saved view.columns, Saved view.filters, Saved view.sorts and Saved view.group_by; a stored filter the list no longer supports is dropped on load (FR-092)
-- [ ] T092 [P] [US12] Answer the `__icontains` filters and the paged, searched views list in `lib/crm/sample/respond.ts`, and drop the sample's Activities view from `lib/crm/sample/data.ts` (FR-092, FR-100)
+- [ ] T092 [P] [US12] Answer the paged, searched views list in `lib/crm/sample/respond.ts`, and drop the sample's Activities view from `lib/crm/sample/data.ts` (FR-092, FR-100)
 
-**Checkpoint**: journey 9 green (view-09 pending until T151).
+**Checkpoint**: journey 9 green.
 
 ---
 
@@ -317,13 +302,12 @@ reopen and delete it from its page, with History recording every stage (journey 
 
 - [ ] T098 [P] [US5] One move rule for drag, Move to… and the stage pills in `lib/crm/deals.ts`, following data-model.md Deal's state transitions, which set Deal.status, Deal.closed_at and Deal.lost_reason (FR-053)
 - [ ] T099 [US5] Refused moves roll back: `components/crm/deals/deal-board.tsx` returns the card to its stage and shows why, and the Won, Lost (`components/crm/deals/lost-dialog.tsx`) and reopen questions stay open when the platform refuses, on the board and on `app/platform/[tenantKey]/deals/[id]/page.tsx` (FR-053, deal-21)
-- [ ] T100 [US5] Names from the deal rows: `components/crm/deals/deal-card.tsx`, `deals-table.tsx`, `owner-avatar.tsx`, `deal-dialog.tsx` and `app/platform/[tenantKey]/deals/[id]/page.tsx` show `owner_name`, `stage_name` and `source_name` in place of the fallbacks T070 and T106 put there (FR-043, FR-052) (waits for T028)
 - [ ] T101 [US5] Board totals in one currency: each column's total in the overview's `deals.currency`, else `NEXT_PUBLIC_DEFAULT_CURRENCY`, as an unconverted sum, in `components/crm/deals/deal-board.tsx` (R8, FR-051)
 - [ ] T102 [P] [US5] The Pipeline select on `app/platform/[tenantKey]/deals/page.tsx` starts on data-model.md Pipeline.is_default, drops a stage filter from another pipeline on change, and never shows another pipeline's deals while loading; the layout is kept under data-model.md Device state's deals layout while no view is selected (FR-050)
 - [ ] T103 [P] [US5] The stage pills in `components/crm/deals/stage-stepper.tsx` stop marking Won as done for a deal in a Lost stage placed after it (data-model.md Stage.is_won, Stage.is_lost; FR-056)
 - [ ] T104 [US5] New deal in `components/crm/deals/deal-dialog.tsx` refuses a negative value (data-model.md Deal.lead_value), and keeps Deal.title, Deal.person (bringing its organization), Deal.organization, Deal.pipeline, Deal.stage (no open stage: Create stays disabled, saying why), Deal.currency, Deal.source, Deal.expected_close_date, Deal.owner, Deal.description and Deal.tags (FR-055, deal-18)
 - [ ] T105 [US5] Correct the deal copy in `messages/en.json`: search covers the title and the description; staleness follows any change (data-model.md Deal.is_stale); reopening clears the closed date; a new deal can start in any open stage (spec Changes)
-- [ ] T106 [US5] Read pipelines from the platform: the deal page fetches its pipeline by id (`pipelines/{id}/`) for its name and stage pills, the Pipeline and Source selects on `app/platform/[tenantKey]/deals/page.tsx` and in `components/crm/deals/deal-dialog.tsx` page `pipelines/` and `lead-sources/`, and `components/crm/deals/use-lookups.ts` keeps no first-100 list, so a stage outside the loaded pipeline, or a source, reads "Stage #id" or "Source #id" until T100; each new read gets its sample answer (constitution II; spec Changes)
+- [ ] T106 [US5] Read pipelines from the platform: the deal page fetches its pipeline by id (`pipelines/{id}/`) for its name and stage pills, the Pipeline and Source selects on `app/platform/[tenantKey]/deals/page.tsx` and in `components/crm/deals/deal-dialog.tsx` page `pipelines/` and `lead-sources/`, and `components/crm/deals/use-lookups.ts` keeps no first-100 list, so a stage outside the loaded pipeline, or a source, reads "Stage #id" or "Source #id" (FR-043); each new read gets its sample answer (constitution II; spec Changes)
 - [ ] T107 [US5] With no default pipeline, Deals and New deal say so and pick none: replace the fallback to the first pipeline in `components/crm/deals/use-lookups.ts` (data-model.md Pipeline.is_default; FR-057, deal-22)
 
 **Checkpoint**: journey 6 green, deal-21 included.
@@ -338,14 +322,14 @@ reopen and delete it from its page, with History recording every stage (journey 
 scope, filter by status and range, see it on Home's Up next, edit it, mark it done and delete it
 (journey 7).
 
-- [ ] T108 [US6] Write act-13 (more activities than one page holds: each section shows the platform's most urgent first, with its own count and paging) in `e2e/journeys/07-activities.spec.ts`; register it; it stays pending until T028's release
+- [ ] T108 [US6] Write act-13 (more activities than one page holds: each section shows the platform's most urgent first, Done the last changed, with its own count and paging) in `e2e/journeys/07-activities.spec.ts`; register it
 - [ ] T109 [P] [US6] Unit tests first for `lib/crm/activities.ts` in `__tests__/activities.test.ts` and `components/crm/activities/activity-dialog.tsx`, extending T055's and T066's tests for `app/platform/[tenantKey]/activities/page.tsx`, `lib/crm/api.ts` and `lib/crm/sample/respond.ts`
-- [ ] T110 [US6] The section queries in `lib/crm/activities.ts` and `lib/crm/api.ts`, as contracts/platform-api.md "How the app asks" gives them: Overdue, Today, Upcoming and Done, the user's local day sent in UTC, each with its own count and paging; until T028's release is in production, Unscheduled stays hidden and Done is ordered by last change, and T151 adds both back (data-model.md Activity.schedule_from, Activity.is_done, Activity.done_at; FR-060, R6)
-- [ ] T111 [US6] `app/platform/[tenantKey]/activities/page.tsx` renders one paged section per query, hides empty ones, keeps Done collapsed until opened or chosen, and returns to the first page on every filter change; owners read "User #id" until T151 names them from `owner_name` (FR-043, FR-060–FR-062)
+- [ ] T110 [US6] The section queries in `lib/crm/activities.ts` and `lib/crm/api.ts`, as contracts/platform-api.md "How the app asks" gives them: Overdue, Today, Upcoming and Done (by last change, `ordering=-updated_at`), the user's local day sent in UTC, each with its own count and paging, and no Unscheduled section (data-model.md Activity.schedule_from, Activity.is_done, Activity.done_at; FR-060, R6)
+- [ ] T111 [US6] `app/platform/[tenantKey]/activities/page.tsx` renders one paged section per query, hides empty ones, keeps Done collapsed until opened or chosen, and returns to the first page on every filter change; owners read "User #id" (FR-043, FR-060–FR-062)
 - [ ] T112 [P] [US6] The activity dialog in `components/crm/activities/activity-dialog.tsx`: a note is logged done, Ends can't come before Starts, deals are found by search and refused when they belong to another person, and each submission sends one request, over data-model.md Activity.type, Activity.title, Activity.comment, Activity.person, Activity.deal, Activity.organization, Activity.schedule_from, Activity.schedule_to, Activity.location, Activity.owner and Activity.reminder_at (FR-063)
 - [ ] T113 [P] [US6] Answer the per-section queries in `lib/crm/sample/respond.ts` (contracts/platform-api.md, "Sample answers")
 
-**Checkpoint**: journey 7 green (act-13 pending until T151).
+**Checkpoint**: journey 7 green.
 
 ---
 
@@ -376,7 +360,7 @@ the original, delete a stage and the pipeline, create and delete a lead source, 
 - [ ] T118 [P] [US8] Unit tests first for `components/crm/settings/about-tab.tsx` and `components/crm/settings/utils.ts`, extending T055's tests for `pipelines-tab.tsx` and `lead-sources-tab.tsx`
 - [ ] T119 [US8] Refuse bad values in place in `components/crm/settings/pipelines-tab.tsx` and `utils.ts`: a Rotten after or a probability outside data-model.md Pipeline.rotten_days or Stage.probability shows a message and saves nothing, and a blank no longer saves as 0; New pipeline names a missing Pipeline.name or Pipeline.code in words (FR-081–FR-083, set-11)
 - [ ] T120 [US8] Keep the pipeline, stage and lead-source rules the port carries in `components/crm/settings/pipelines-tab.tsx` and `lead-sources-tab.tsx`: data-model.md Pipeline.code, Pipeline.is_default, Pipeline.stages, Stage.name, Stage.code, Stage.sort_order, Stage.is_won, Stage.is_lost, Lead source.name, Lead source.code and Lead source.created_at (FR-081–FR-084)
-- [ ] T121 [P] [US8] About in `components/crm/settings/about-tab.tsx`: the four roles' names and mandates from `messages/en.json`, and Manage roles only for an admin in Admin mode (FR-085)
+- [ ] T121 [P] [US8] About in `components/crm/settings/about-tab.tsx`: the four roles' names and mandates from `messages/en.json`, dropping the file's copy-baseline entry, and Manage roles only for an admin in Admin mode (FR-085)
 - [ ] T122 [US8] Correct the Settings copy in `messages/en.json`: "an admin can…" names CRM Managers too, and the revenue-by-source breakdown that doesn't exist goes (spec Changes)
 - [ ] T123 [US8] Page the Settings lists from the platform: `components/crm/settings/pipelines-tab.tsx` and `lead-sources-tab.tsx` page `pipelines/` and `lead-sources/` instead of reading the first 100 (constitution II)
 
@@ -404,13 +388,13 @@ open and close the builder; in User mode only the Inbox remains (journey 12).
 **Goal**: the member's view holds with the earlier changes in place.
 
 **Independent Test**: spec US9. Sign in as the member: land home, find no admin controls, get sent
-home from `/settings` with the reason, create and delete a person, and, after T151, see owners by
-name (journey 13).
+home from `/settings` with the reason, create and delete a person, and see owners listed without
+errors (journey 13).
 
 - [ ] T127 [US9] Extend mem-03 in `e2e/journeys/13-member-view.spec.ts` to assert the reason shown on the bounce from `/settings`
-- [ ] T128 [US9] Run journey 13 as the member over T049 (the bounce), T070 (member search, with mem-07 pending until T151) and T094 (⌘K), and fix each failure at its root, with unit tests first for every file touched (mem-03, mem-06)
+- [ ] T128 [US9] Run journey 13 as the member over T049 (the bounce), T070 (member search; mem-07's owners read "User #id") and T094 (⌘K), and fix each failure at its root, with unit tests first for every file touched (mem-03, mem-06, mem-07)
 
-**Checkpoint**: journey 13 green (mem-07 pending until T151).
+**Checkpoint**: journey 13 green.
 
 ---
 
@@ -492,15 +476,12 @@ against the throwaway platform.
 
 ## Phase 21: Polish & Cross-Cutting Concerns
 
-**Purpose**: take the paired releases, then prove the whole feature.
+**Purpose**: prove the whole feature.
 
 - [ ] T150 [P] Rewrite `README.md` for the rebuild: English only, the gates with `pnpm copy:check`, the pull-request journey run, the staging host, shells that load staging, no native release pipeline, and none of the ten claims first-crm-reference.md lists as contradicting the code
-- [ ] T151 Take the DM release: once T028's release is in production and on the throwaway platform, merge the tasks marked "waits for T028", bring back what stayed out (Unscheduled and Done's completion order in T110, activity owners from `owner_name` in T111, the per-field chips of T089), un-pend ppl-25, mem-07, view-09, act-13 and any other checkpoint pending on T028 in their specs, `e2e/coverage.json` and `e2e/COVERAGE.md`, drop the DM entries from spec.md's "Waiting on the Platform and the SDK", and re-run every journey (Principle II)
-- [ ] T152 Take each SDK release carrying T029, T030, T031–T033 or T058 as its own change: the exact pin in `package.json`, and every journey re-run (R2, Principle VI); with T029's release, nav-07, nav-08 and nav-10 find the settings dialog and the chooser by the SDK's new platform wording and assert it; with T030's release, pass `checkoutUrl` to `CreditBalance` in `components/house/credit-badge.tsx`, with unit tests first (data-model.md Platform.show_paywall, Platform.enable_monetization; FR-104), and house-16 asserts that the badge's plan picker opens the CRM's checkout
-- [ ] T153 Remove each local SDK workaround with the release that fixes it: `components/radix-pointer-events-guard.tsx` with T031's, `reactStrictMode: false` in `next.config.ts` with T032's, and the token-log mutes in `providers/iblai-providers.tsx` (the carried production one and T041's) with T033's; re-sync `app/iblai-styles.css` from T058's release; drop each entry from spec.md's "Waiting on the Platform and the SDK" (constitution I)
 - [ ] T154 [P] Lower the lint budget in `package.json` (`oxlint --max-warnings 22`) to the warnings left (FR-120)
 - [ ] T155 [P] Build the container image from `Dockerfile` and run it: it serves the app on :3000 as the non-root `nextjs` user, with a self-hosted platform's addresses set at build time (FR-127)
-- [ ] T156 Run quickstart.md §1–§5 end to end: the registry reports 19 journeys and 202 checkpoints with none pending, every route mapped, density ≥ 6 per 1,000 lines and reach ≥ 95 %; name the green pull-request run (SC-001 to SC-005, SC-008, SC-010)
+- [ ] T156 Run quickstart.md §1–§5 end to end: the registry reports 19 journeys and 202 checkpoints with none pending, every route mapped, density ≥ 6 per 1,000 lines and reach ≥ 95 %, and an empty copy baseline; name the green pull-request run (SC-001 to SC-005, SC-008, SC-010)
 - [ ] T157 Touch-test the whole app (quickstart §6) on the staging host the maintainer names, since replacing the first CRM on `crm.iblai.me` is R12's release decision: every route live through `npx @playwright/cli@latest`, headless Chrome, one command at a time, as the admin and the member, at desktop and phone width; in two tabs, a platform switch in one is followed in the other (FR-014) and Log Out in one ends the other's session (FR-018); the console holds no stored session token (FR-018); with the stored `dm_token` replaced by an invalid one, a reload goes through sign-in and back to the same page (FR-018); time a first create-person, open-deal, log-call run (SC-006), and Home's and each list's first page, unthrottled, writing each list's count beside its time (SC-007) (maintainer)
 - [ ] T158 After the production release, check FR-019 on the production host, since local and staging hosts never share sign-in: signing in or out in another ibl.ai app on the parent domain signs this app in or out too (maintainer)
 
@@ -510,16 +491,12 @@ against the throwaway platform.
 
 ### Phase dependencies
 
-- **Setup (Phase 1)**: none to start. T002 before any edit; T003 after T001; T005's probe before
-  T006; T007 after T006; Phase 1's pull request merges only after T031 to T033 have opened their
-  SDK pull requests and T034 has settled the polyfill (constitution I).
+- **Setup (Phase 1)**: none to start. T002 before any edit; T005's probe before T006; T007 after
+  T006; Phase 1's pull request merges only after T034 has settled the polyfill (constitution I).
 - **Foundational (Phase 2)**: T010–T021 after Setup, and before every story.
-- **Paired changes (T022–T035, and T058 from slice 1)**: start in Phase 2 and run beside the
-  stories. A checkpoint that needs one stays pending, and a task marked "waits for T028" merges,
-  only once its release is out (T151, T152, T153).
+- **Gap list (T034, T035)**: T034 before Phase 1's pull request merges; T035 beside everything.
 - **Stories (Phases 3–20)**: plan.md's slices in order; each slice ends green before the next.
-- **Polish (Phase 21)**: T151 and T152 when their releases land; T156–T157 last; T158 after the
-  production release.
+- **Polish (Phase 21)**: T156–T157 last; T158 after the production release.
 
 ### Story dependencies (beyond Foundational)
 
@@ -528,17 +505,17 @@ against the throwaway platform.
 | US1   | none                                                                               |
 | US2   | none                                                                               |
 | US18  | none; it touches the record and list pages first, so later phases extend its tests |
-| US3   | T022–T023 and T027 for ppl-25, the owner and stage names, and History's names      |
+| US3   | none                                                                               |
 | US4   | T067–T070 (US3's types, API and member search)                                     |
 | US11  | none                                                                               |
-| US12  | T072 (US3's Tags chip in `view-bar.tsx`); T025 for view-09                         |
+| US12  | T072 (US3's Tags chip in `view-bar.tsx`)                                           |
 | US13  | none                                                                               |
-| US5   | T067–T070; T022–T023 for the names; T095 before the slice                          |
-| US6   | T067–T068; T022, T024 and T026 for act-13                                          |
+| US5   | T067–T070; T095 before the slice                                                   |
+| US6   | T067–T068                                                                          |
 | US7   | T110 (US6's section queries)                                                       |
 | US8   | none                                                                               |
 | US14  | none                                                                               |
-| US9   | T049 (US2), T070 (US3), T094 (US13); T022 for mem-07, pending until T151           |
+| US9   | T049 (US2), T070 (US3), T094 (US13)                                                |
 | US10  | none                                                                               |
 | US15  | the pages of every earlier phase, since mob-09 measures them                       |
 | US16  | T047 (US2's vocabulary), T130 (US10's `errors.ts`)                                 |
@@ -552,8 +529,8 @@ components and pages, then sample answers; register checkpoints in the same comm
 ### Parallel opportunities
 
 - **Setup**: T009 beside T002–T008.
-- **Foundational**: T012, T013 and T015 together after T011; T020 and T021 together; the DM
-  (T022–T028) and SDK (T029, T030, T031–T033, and T058 from slice 1) tracks beside everything.
+- **Foundational**: T012, T013 and T015 together after T011; T020 and T021 together; T034 and
+  T035 beside everything.
 - **Stories**: the `[P]` tasks of a phase run together once its tests are written. Stories with no
   dependency in the table can run as parallel slices if staffed, but each slice merges green on its
   own.
@@ -562,24 +539,24 @@ components and pages, then sample answers; register checkpoints in the same comm
 
 ## Parallel Example: per story
 
-| Story | Run together                                                                                       |
-| ----- | -------------------------------------------------------------------------------------------------- |
-| US1   | T037; then T038, T039, T040, T042                                                                  |
-| US2   | T044; then T046, T048, T050, T051 beside T045                                                      |
-| US18  | T054, T055, T056; then T058, T059, T060, T061, T062, T063; T057 once T058's pull requests are open |
-| US3   | T066 with T067; then T069 with T070; then T072, T073, T076 (T071 waits for T028)                   |
-| US4   | T079; then T081 beside T080                                                                        |
-| US11  | T085                                                                                               |
-| US12  | T088; then T092 beside T089–T091                                                                   |
-| US13  | T093                                                                                               |
-| US5   | T097 with T098; then T102, T103 beside T099–T101                                                   |
-| US6   | T109; then T112, T113 beside T110–T111                                                             |
-| US7   | T114                                                                                               |
-| US8   | T118; then T121 beside T119–T120                                                                   |
-| US14  | T125                                                                                               |
-| US10  | T129; then T131 beside T130                                                                        |
-| US16  | T134; then T137, T138, T139, T140 beside T136                                                      |
-| US17  | T145, T146, T147 beside T141–T144                                                                  |
+| Story | Run together                                               |
+| ----- | ---------------------------------------------------------- |
+| US1   | T037; then T038, T039, T040, T042                          |
+| US2   | T044; then T046, T048, T050, T051 beside T045              |
+| US18  | T054, T055, T056; then T057, T059, T060, T061, T062, T063  |
+| US3   | T066 with T067; then T069 with T070; then T072, T073, T076 |
+| US4   | T079; then T081 beside T080                                |
+| US11  | T085                                                       |
+| US12  | T088; then T092 beside T090–T091                           |
+| US13  | T093                                                       |
+| US5   | T097 with T098; then T102, T103 beside T099 and T101       |
+| US6   | T109; then T112, T113 beside T110–T111                     |
+| US7   | T114                                                       |
+| US8   | T118; then T121 beside T119–T120                           |
+| US14  | T125                                                       |
+| US10  | T129; then T131 beside T130                                |
+| US16  | T134; then T137, T138, T139, T140 beside T136              |
+| US17  | T145, T146, T147 beside T141–T144                          |
 
 ```bash
 # US18, after T053: write the three unit-test groups at once
@@ -600,11 +577,10 @@ Task: "Spinner alone on the sign-in landings (T062)"
 ### MVP first (Phases 1–6)
 
 1. Phase 1: the copy, proved unchanged, on SDK 3.2.0.
-2. Phase 2: the gates, the PR journey run, and the paired DM and SDK pull requests opened.
+2. Phase 2: the gates, the PR journey run, and the gap list.
 3. Slice 1 (US1, US2, US18): sign-in, the shell in English, every route clean and accessible.
 4. US3: the spec's smallest usable CRM, people on sign-in and the shell.
-5. **Stop and validate**: journeys 1, 2, 4, 16 and 17 green on the PR run, ppl-25 pending only on
-   T028's release.
+5. **Stop and validate**: journeys 1, 2, 4, 16 and 17 green on the PR run.
 
 ### Incremental delivery (plan.md's slices, each ending green)
 
@@ -617,12 +593,12 @@ Task: "Spinner alone on the sign-in landings (T062)"
 | 5     | 19     | US16                       |
 | 6     | 20     | US17                       |
 
-Then Phase 21: take the DM and SDK releases, and prove the whole on the PR run and on staging.
+Then Phase 21: prove the whole on the PR run and on staging.
 
 ### Parallel team strategy
 
-After Phase 2, one person can own the DM and SDK pull requests while others take slices; US17
-(the shell) is independent of slices 2–5 and can run beside them.
+After Phase 2, slices can be shared out; US17 (the shell) is independent of slices 2–5 and can run
+beside them.
 
 ---
 

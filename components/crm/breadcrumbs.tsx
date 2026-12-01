@@ -1,0 +1,145 @@
+"use client";
+
+import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { ChevronRight } from "lucide-react";
+import { useTranslations } from "next-intl";
+import { useSession } from "@/hooks/use-session";
+import { isUnnamedTenant, shortTenantKey, tenantDisplayName } from "@/lib/iblai/tenant";
+import { cn } from "@/lib/utils";
+
+export interface Crumb {
+  label: ReactNode;
+  href?: string;
+}
+
+const CrumbContext = createContext<{
+  crumbs: Crumb[];
+  setCrumbs: (c: Crumb[]) => void;
+}>({ crumbs: [], setCrumbs: () => {} });
+
+export function BreadcrumbProvider({ children }: { children: ReactNode }) {
+  const [crumbs, setCrumbs] = useState<Crumb[]>([]);
+  return <CrumbContext.Provider value={{ crumbs, setCrumbs }}>{children}</CrumbContext.Provider>;
+}
+
+/** Pages call this to name themselves in the top bar (detail pages add the record). */
+export function useBreadcrumbs(crumbs: Crumb[]) {
+  const { setCrumbs } = useContext(CrumbContext);
+  const key = JSON.stringify(
+    crumbs.map((c) => [typeof c.label === "string" ? c.label : "", c.href]),
+  );
+  useEffect(() => {
+    setCrumbs(crumbs);
+    return () => setCrumbs([]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key]);
+}
+
+const SECTION_KEYS = {
+  people: "nav.people",
+  organizations: "nav.organizations",
+  deals: "nav.deals",
+  activities: "nav.activities",
+  tags: "nav.tags",
+  settings: "nav.settings",
+  notifications: "breadcrumbs.notifications",
+} as const;
+
+const isSection = (seg: string): seg is keyof typeof SECTION_KEYS =>
+  Object.hasOwn(SECTION_KEYS, seg);
+
+// The latest page's tab title: Next's metadata writes its default back after a client
+// navigation, so one observer of <head> puts the page's title back.
+let wanted = "";
+let headWatch: MutationObserver | undefined;
+const holdTitle = () => {
+  if (wanted && document.title !== wanted) document.title = wanted;
+};
+
+/** Names the browser tab after the page, under the root layout's template. */
+export function useDocumentTitle(title: ReactNode) {
+  const full = typeof title === "string" && title ? `${title} · ibl.ai/crm` : "";
+  useEffect(() => {
+    if (!full) return;
+    wanted = full;
+    holdTitle();
+    headWatch ??= new MutationObserver(holdTitle);
+    headWatch.observe(document.head, { childList: true, subtree: true, characterData: true });
+    return () => {
+      if (wanted === full) wanted = "";
+    };
+  }, [full]);
+}
+
+export function Breadcrumbs() {
+  const t = useTranslations();
+  const { crumbs } = useContext(CrumbContext);
+  const pathname = usePathname() ?? "/";
+  const { currentTenant, tenantKey, href } = useSession();
+
+  // Fallback: derive from the URL when a page has not set crumbs.
+  const derived: Crumb[] =
+    crumbs.length > 0
+      ? crumbs
+      : pathname
+          .replace(href(), "")
+          .split("/")
+          .filter(Boolean)
+          .filter(isSection)
+          .map((seg, i, arr) => ({
+            label: t(SECTION_KEYS[seg]),
+            href: href(`/${arr.slice(0, i + 1).join("/")}`),
+          }));
+
+  const items: Crumb[] = [
+    {
+      label: isUnnamedTenant(currentTenant)
+        ? t("shell.organization")
+        : tenantDisplayName(currentTenant) || shortTenantKey(tenantKey),
+      href: href(),
+    },
+    ...derived,
+  ];
+  useDocumentTitle(items.findLast((c) => typeof c.label === "string" && c.label)?.label);
+
+  return (
+    <nav
+      aria-label={t("breadcrumbs.label")}
+      className="flex min-w-0 items-center text-sm font-medium"
+    >
+      {items.map((item, i) => {
+        const last = i === items.length - 1;
+        return (
+          // A section crumb is one short word: only the organization and the record truncate.
+          <span
+            key={i}
+            className={cn("flex items-center", i > 0 && !last ? "shrink-0" : "min-w-0")}
+          >
+            {i > 0 ? <ChevronRight className="mx-1 size-3.5 shrink-0 text-[#646464]" /> : null}
+            {item.href && !last ? (
+              <Link
+                href={item.href}
+                className="max-w-[10rem] truncate text-[#646464] hover:text-[#484848] sm:max-w-[16rem]"
+              >
+                {item.label}
+              </Link>
+            ) : (
+              <span
+                className={
+                  last
+                    ? "max-w-[12rem] truncate text-[#646464] sm:max-w-[20rem]"
+                    : "max-w-[10rem] truncate text-[#646464]"
+                }
+                aria-current={last ? "page" : undefined}
+              >
+                {item.label}
+              </span>
+            )}
+          </span>
+        );
+      })}
+    </nav>
+  );
+}

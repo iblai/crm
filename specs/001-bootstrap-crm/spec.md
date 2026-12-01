@@ -24,8 +24,8 @@
   [Waiting on the Platform and the SDK](#waiting-on-the-platform-and-the-sdk) in this spec, as
   in the SIS; there is no `TODOS.md` (constitution 2.1.1).
 - Q: Who names the owners, stages, sources and pipelines in a record's History? → A: The
-  platform: a sixth change to the existing history route returns names beside the raw ids
-  (FR-044).
+  platform, where it can: a sixth change to the history route would return names beside the raw
+  ids, but none is made (the last answer), so History reads FR-043's fallbacks (FR-044).
 - Q: Do Activities have saved views? → A: No, as in the first CRM: views are on People,
   Organizations and Deals (FR-092, Principle VII).
 - Q: Do address fields, other emails and phones stop at a length? → A: No: the platform sets no
@@ -35,12 +35,17 @@
 - Q: What ships while a platform change is pending? → A: The feature that needs it stays out
   (constitution 2.2.0): a value the platform doesn't name yet reads "User #id", "Stage #id",
   "Source #id" or "Pipeline #id", History included; the Unscheduled section and the per-field text
-  chips for people and deals are hidden; Done is ordered by last change. The tasks that read the
-  new fields merge once the change is in production, and "Waiting on the Platform and the SDK"
-  records each wait.
+  chips for people and deals are hidden; Done is ordered by last change. "Waiting on the Platform
+  and the SDK" records each wait, and no change is planned (the last answer).
 - Q: Where may session tokens appear? → A: Nowhere: the SDK's token log lines are muted in every
   environment until the SDK stops writing them (FR-018).
 - Q: How is SC-007's three seconds measured? → A: Unthrottled, in the staging touch test.
+- Q: Does the rebuild change the DM or the SDK? → A: No (rei, 2026-12-01): it uses both as they
+  are in production (constitution 2.4.0). What the earlier answers left pending stays so: a name
+  the platform doesn't supply reads "User #id", "Stage #id", "Source #id" or "Pipeline #id",
+  History included; Activities has no Unscheduled section, people and deals have no per-field
+  text chips, and Done is ordered by last change; the SDK's workarounds and its "Organizations"
+  wording stay. "Waiting on the Platform and the SDK" lists each.
 
 ## User Scenarios & Testing _(mandatory)_
 
@@ -244,7 +249,7 @@ record, and the edits in History.
 22. **Given** an open editor, **When** Escape, Enter or Tab is pressed, **Then** the editor is named after its field and the focus stays on the page. _(ppl-22)_
 23. **Given** more than a hundred tags, **When** the admin types in the tag picker or the Tags filter, **Then** the platform's search finds a tag beyond the first hundred. _(ppl-23, new)_
 24. **Given** the timeline composer, **When** Enter is pressed twice quickly, **Then** one activity is logged. _(ppl-24, new)_
-25. **Given** more deals, activities or members than one page holds, **When** the Deals tab, the timeline or an owner is shown, **Then** each pages through every record and names every owner. _(ppl-25, new)_
+25. **Given** more deals, activities or members than one page holds, **When** the Deals tab, the timeline or an owner is shown, **Then** each pages through every record, and every owner reads "User #id", never a name from a capped list. _(ppl-25, new)_
 
 ---
 
@@ -340,7 +345,7 @@ delete it.
 10. **Given** a session without the user's id, **When** Mine is chosen, **Then** the page says so instead of listing everyone's. _(act-10)_
 11. **Given** a deleted activity, **When** the question closes, **Then** the focus moves to the next activity, not the page. _(act-11)_
 12. **Given** the sections, **When** inspected, **Then** each is a list of items, one row per item. _(act-12)_
-13. **Given** more activities than one page holds, **When** the page loads, **Then** each section shows the platform's most urgent items first, with its own count and paging. _(act-13, new)_
+13. **Given** more activities than one page holds, **When** the page loads, **Then** each section shows the platform's most urgent items first (Done the last changed), with its own count and paging. _(act-13, new)_
 
 ---
 
@@ -407,13 +412,13 @@ original, delete a stage and the pipeline, create and delete a lead source, then
 ### User Story 9 - Work as a member, not an admin (Priority: P2)
 
 A member holding a CRM role works with records without any administration: no Settings, no Admin
-mode, no Management, no Account, and an inbox without alerts. Owners show by name.
+mode, no Management, no Account, and an inbox without alerts. Owners read "User #id" (FR-043).
 
 **Why this priority**: Most users are members. Their view must hold up without admin rights.
 
 **Independent Test**: Sign in as the member account. Land on home with the six rows, find no
 admin controls, get sent home from `/settings` with the reason, create and delete a person, and
-see owners named without errors.
+see owners listed without errors.
 
 **Acceptance Scenarios**:
 
@@ -423,7 +428,7 @@ see owners named without errors.
 4. **Given** a member, **When** they create and delete a person, **Then** both succeed. _(mem-04)_
 5. **Given** a member's profile menu, **When** opened, **Then** it has no Account item. _(mem-05)_
 6. **Given** a member, **When** ⌘K opens, **Then** Go to offers no Settings. _(mem-06)_
-7. **Given** a member, **When** People shows, **Then** each owner shows by name, with no refusal and no console error. _(mem-07)_
+7. **Given** a member, **When** People shows, **Then** each owner reads "User #id", with no refusal and no console error. _(mem-07)_
 8. **Given** a member, **When** Notifications opens, **Then** only the Inbox shows, with no Alerts and no send tools. _(mem-08)_
 
 ---
@@ -491,7 +496,7 @@ switch to All and back, find a view by name past the first page (view-10), then 
 6. **Given** a view, **When** deleted, **Then** the list returns to All. _(view-06)_
 7. **Given** Delete view, **When** asked, **Then** the question names the view, and Cancel keeps it. _(view-07)_
 8. **Given** Organizations or Deals, **When** a view is saved with a filter and a sort, **Then** reopening it restores both. _(view-08, new)_
-9. **Given** a text filter chip, **When** the user types, **Then** one request follows a pause, and the results match the field the chip names. _(view-09, new)_
+9. **Given** the Organizations Name chip, **When** the user types, **Then** one request follows a pause, and the results match names only. _(view-09, new)_
 10. **Given** more saved views than one page holds, **When** the user types a view's name in the picker, **Then** the platform's search finds it, and it opens. _(view-10, new)_
 
 ---
@@ -830,7 +835,6 @@ and the accessibility scan run on each.
   on the platform, after a 300 ms pause. Clear empties the search and the filters but keeps the
   sort, columns and view.
 - **FR-033**: People MUST filter by:
-  - Name, Email and Job title, with "contains"
   - Organization, Lifecycle, Owner, Tags and Active, with "is"
   - Created, with "on or after" and "on or before"
 
@@ -919,7 +923,7 @@ and the accessibility scan run on each.
   History MUST list the platform's newest 200 changes (its route's own limit), newest first: the
   actor (or "System"), the action, a relative time with the exact time on hover, and each changed
   field shown old → new in the user's words, with
-  owners, stages, sources and pipelines named by the platform. A merge leaves no entry.
+  owners, stages, sources and pipelines as FR-043 names them. A merge leaves no entry.
 - **FR-045**: The tag picker MUST:
   - attach and detach tags at once (a chip's × detaches without asking)
   - search the platform's tags as the user types
@@ -958,7 +962,6 @@ and the accessibility scan run on each.
 - **FR-054**: The Table MUST show Title (a link), Stage, Status, Value, Person, Organization, Owner,
   Source, Expected close, Tags and Created. Every column but Title can be hidden. It pages fifty at
   a time with the platform's count. It filters by:
-  - Title (contains)
   - Stage, Status, Person, Organization, Owner, Source and Tags (is)
   - Expected close and Created (on or after, on or before)
 
@@ -997,9 +1000,10 @@ and the accessibility scan run on each.
 **Activities**
 
 - **FR-060**: Activities MUST list the platform's activities in the sections Overdue, Today,
-  Upcoming, Unscheduled and Done (collapsed until opened, or until Done is chosen). Each section is
-  the platform's own query, ordered by urgency (Done by completion, newest first), with its own
-  count and paging. Empty sections are hidden.
+  Upcoming and Done (collapsed until opened, or until Done is chosen). Each section is the
+  platform's own query, ordered by urgency (Done by last change, newest first), with its own count
+  and paging. Empty sections are hidden. An activity with no start shows only on its records'
+  timelines.
 - **FR-061**: Activities MUST filter by:
   - owner scope: Mine (default) or Everyone
   - status: Open (default), Done or All
@@ -1193,7 +1197,8 @@ and the accessibility scan run on each.
   - `/onboarding` with nothing configured says so and goes home.
   - Management › Onboarding links agents at this app's onboarding route.
 - **FR-104**: Trial-gated actions MUST open the SDK's plan picker, whose free plan opens the CRM's
-  free checkout and returns through sign-in. The credit badge (desktop) shows for an admin in
+  free checkout and returns through sign-in, except in the credit badge's own picker, which the SDK
+  gives no checkout address. The credit badge (desktop) shows for an admin in
   Admin mode of a paywalled platform, or for a trial user on the community platform. Change Plan
   opens the plan picker and returns through sign-in.
 
@@ -1319,7 +1324,8 @@ and the accessibility scan run on each.
 
 Each change is required by the constitution or fixes a defect found in the first CRM.
 
-- Lookups from capped lists become platform searches or platform-supplied names (Principle II):
+- Lookups from capped lists become platform searches, platform-supplied names, or FR-043's
+  fallback where the platform supplies no name (Principle II):
   - the tag picker and the Tags filter, which used the first 100 tags
   - owner and member names and pickers, which used the first 200 members
   - stage names, which used the first 100 pipelines
@@ -1349,8 +1355,8 @@ Each change is required by the constitution or fixes a defect found in the first
 - "Platform", never "organization", names what a user signs in to (Principle V). The first CRM's
   "Create your organization", "No access to this organization", "Organization key", "This
   organization", "community org", the unnamed-platform label "Organization" and six help texts
-  change. So do the SDK's "Organizations" chooser and "Organization settings" dialog, through a
-  paired SDK change.
+  change. The SDK's "Organizations" chooser and "Organization settings" dialog keep their words,
+  since the SDK doesn't change (listed under Waiting on the Platform and the SDK).
 - Loading is the SDK spinner alone everywhere (Principle I). This replaces the first CRM's
   skeleton rows and the sign-in landings' "Completing sign-in…" caption.
 - The CRM is English only (rei's decision, 2026-12-01; constitution 2.0.0). It keeps one
@@ -1415,23 +1421,24 @@ Each change is required by the constitution or fixes a defect found in the first
 ### Waiting on the Platform and the SDK
 
 What the CRM waits on outside this repository (constitution I, II and V). Each entry says what the
-app does until then and what it needs. A pull request is added when one carries the change, and
-the entry goes once its release is in production and the CRM has taken it.
+app does until then and what it needs. The maintainer decided on 2026-12-01 that this rebuild
+changes neither the DM nor the SDK, so no pull request is planned; an entry goes only if a change
+lands after all and the CRM has taken its release.
 
 | Waiting on                                                               | The app until then                                                                      | What it needs                                                                    | Pull request |
 | ------------------------------------------------------------------------ | --------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- | ------------ |
-| Owner names on rows (FR-043)                                             | owners read "User #id" (FR-043)                                                         | `owner_name` on person, organization, deal and activity rows (platform change 1) | none yet     |
-| Stage and source names on deal rows (FR-043, FR-044)                     | a stage outside its loaded pipeline reads "Stage #id", a source "Source #id"            | `stage_name` and `source_name` (change 2)                                        | none yet     |
-| The Unscheduled section as a platform query (FR-060)                     | the section is hidden; those activities show on their records' timelines                | `schedule_from__isnull` (change 3)                                               | none yet     |
-| Text chips that match their field (FR-093)                               | people's and deals' per-field text chips are hidden; search stays                       | per-field `__icontains` filters (change 4)                                       | none yet     |
-| Done ordered by completion (FR-060, FR-064)                              | Done is ordered by last change                                                          | `done_at` set on every transition to done (change 5)                             | none yet     |
-| Names in History (FR-044)                                                | values read "User #id", "Stage #id", "Source #id" or "Pipeline #id"                     | names beside the raw ids in the history route (change 6)                         | none yet     |
-| "Platform" in the SDK's profile menu and account dialog (FR-021, FR-111) | the SDK shows "Organizations" and "Organization settings"                               | the SDK's catalog change                                                         | none yet     |
-| The credit badge's plan picker opening the CRM's checkout (FR-104)       | the badge's own picker passes no checkout address                                       | `checkoutUrl` on the SDK's `CreditBalance`                                       | none yet     |
-| The SDK's prompt-gallery dialog closing cleanly                          | `components/radix-pointer-events-guard.tsx` clears the `pointer-events: none` it leaves | the SDK fix                                                                      | none yet     |
-| The SDK's voice input under React Strict Mode                            | Strict Mode is off (`reactStrictMode: false`)                                           | the SDK fix                                                                      | none yet     |
-| The SDK no longer logging session tokens (FR-018)                        | the SDK's token log lines are muted in every environment                                | the SDK fix                                                                      | none yet     |
-| The SDK's muted grey passing contrast (FR-116)                           | the CRM's copy of the SDK styles uses a darker grey                                     | the SDK and base change                                                          | none yet     |
+| Owner names on rows (FR-043)                                             | owners read "User #id" (FR-043)                                                         | `owner_name` on person, organization, deal and activity rows (platform change 1) | none planned |
+| Stage and source names on deal rows (FR-043, FR-044)                     | a stage outside its loaded pipeline reads "Stage #id", a source "Source #id"            | `stage_name` and `source_name` (change 2)                                        | none planned |
+| The Unscheduled section as a platform query (FR-060)                     | the section is hidden; those activities show on their records' timelines                | `schedule_from__isnull` (change 3)                                               | none planned |
+| Text chips that match their field (FR-093)                               | people's and deals' per-field text chips are hidden; search stays                       | per-field `__icontains` filters (change 4)                                       | none planned |
+| Done ordered by completion (FR-060, FR-064)                              | Done is ordered by last change                                                          | `done_at` set on every transition to done (change 5)                             | none planned |
+| Names in History (FR-044)                                                | values read "User #id", "Stage #id", "Source #id" or "Pipeline #id"                     | names beside the raw ids in the history route (change 6)                         | none planned |
+| "Platform" in the SDK's profile menu and account dialog (FR-021, FR-111) | the SDK shows "Organizations" and "Organization settings"                               | the SDK's catalog change                                                         | none planned |
+| The credit badge's plan picker opening the CRM's checkout (FR-104)       | the badge's own picker passes no checkout address                                       | `checkoutUrl` on the SDK's `CreditBalance`                                       | none planned |
+| The SDK's prompt-gallery dialog closing cleanly                          | `components/radix-pointer-events-guard.tsx` clears the `pointer-events: none` it leaves | the SDK fix                                                                      | none planned |
+| The SDK's voice input under React Strict Mode                            | Strict Mode is off (`reactStrictMode: false`)                                           | the SDK fix                                                                      | none planned |
+| The SDK no longer logging session tokens (FR-018)                        | the SDK's token log lines are muted in every environment                                | the SDK fix                                                                      | none planned |
+| The SDK's muted grey passing contrast (FR-116)                           | the CRM's copy of the SDK styles uses a darker grey                                     | the SDK and base change                                                          | none planned |
 
 ### Key Entities
 
@@ -1487,7 +1494,8 @@ the entry goes once its release is in production and the CRM has taken it.
   within three seconds of opening them, measured unthrottled in the staging touch test, which
   records each list's count beside its time.
 - **SC-008**: No behavior of the first CRM 1.9.2 is missing, except those listed under
-  [Changes from the first CRM](#changes-from-the-first-crm).
+  [Changes from the first CRM](#changes-from-the-first-crm) or
+  [Waiting on the Platform and the SDK](#waiting-on-the-platform-and-the-sdk).
 - **SC-009**: Each of the five native apps completes a password sign-in and a Google sign-in and
   returns to the app, on its touch checklist, and the shell smoke test passes on every shell change.
 - **SC-010**: No list, picker or name in the app depends on a capped list, except History, which
@@ -1512,13 +1520,12 @@ the entry goes once its release is in production and the CRM has taken it.
   Every request is scoped to the platform by the signed-in session. The CRM sends no app scope
   (it is the platform's default CRM).
 
-- Where an existing platform route lacks what a requirement needs, the gap is closed as a change
-  to that route, in a paired checkout of the platform, before the feature that needs it ships. A
-  need that would take a new route is listed under
-  [Waiting on the Platform and the SDK](#waiting-on-the-platform-and-the-sdk), and the feature
-  waits (Principle II). The
-  audit of production (DM `origin/v2` at 13d993af1, CRM app 1.4.1) found no need for a new route.
-  The changes are:
+- Where an existing platform route lacks what a requirement needs, the feature that needs it stays
+  out and is listed under
+  [Waiting on the Platform and the SDK](#waiting-on-the-platform-and-the-sdk) (Principle II): the
+  maintainer decided on 2026-12-01 that this rebuild changes no DM route. The audit of production
+  (DM `origin/v2` at 13d993af1, CRM app 1.4.1) found no need for a new route, and six changes to
+  existing routes that would close the gaps:
   - owner names on person, organization, deal and activity rows
   - stage and source names on deal rows
   - an unscheduled filter for activities
@@ -1529,7 +1536,8 @@ the entry goes once its release is in production and the CRM has taken it.
   The full list is in [contracts/platform-api.md](contracts/platform-api.md).
 
 - The SDK is pinned to one exact version (3.1.0 in the first CRM). SDK gaps, such as the SDK's own
-  "Organization" wording, are fixed in the SDK, in a paired checkout.
+  "Organization" wording, stay as they are and are listed: this rebuild changes no SDK
+  (constitution 2.4.0).
 - The sign-in app knows the CRM as the `crm` app. The native apps return through the `iblai-crm`
   scheme. Every origin the CRM runs on is an allowed return origin of the platforms that sign in.
 - The new CRM keeps the first CRM's identity: the name "ibl.ai/crm" (the native app "CRM"), the

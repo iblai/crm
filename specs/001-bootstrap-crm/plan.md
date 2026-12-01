@@ -15,10 +15,10 @@ lands. It keeps:
 - the same native shell
 - the same journeys: the 177 checkpoints keep their ids, and 25 are added
 
-Constitution v2.3.0 governs the port:
+Constitution v2.4.0 governs the port:
 
-- the copy is proven by the first CRM's own checks and journeys, and every change after it by
-  Principle VI's gates
+- the copy and Phase 1 are proven by the first CRM's own checks and journeys, and every change
+  after them by Principle VI's gates
 - the app is English only, from one catalog, with the SDK pinned to English
 
 - loading is the spinner alone
@@ -28,13 +28,13 @@ Constitution v2.3.0 governs the port:
 - onboarding runs outside the shell
 - every route is journey-tested on every pull request
 - every touched file has ≥ 95 % line coverage
-- every wait on the DM or the SDK is listed in the spec, and a feature waiting on the DM stays out
-  until then
+- the rebuild changes neither the DM nor the SDK (rei, 2026-12-01): a feature that needs a DM
+  change stays out, SDK workarounds and words stay, and the spec lists each
 
 [research.md](research.md) settles:
 
 - the SDK pin
-- the platform gaps, closed as changes to existing DM routes only
+- the platform gaps, found and listed but not closed: no DM change
 - the pull-request journey run
 - the coverage gate
 - how the native fixes land
@@ -48,8 +48,8 @@ Work proceeds in slices that each end green (FR-120, FR-121):
 5. The community platform and house flows (US16)
 6. The native apps (US17)
 
-DM route changes run beside them in a paired DM checkout, and they block only the feature that
-needs them.
+No DM or SDK change runs beside them: a feature that would need one stays out, listed under the
+spec's "Waiting on the Platform and the SDK".
 
 ## Technical Context
 
@@ -99,7 +99,7 @@ per stage.
 
 **Constraints**:
 
-- Production platform routes only (Principle II); a gap is a change to an existing route
+- Production platform routes only (Principle II); a gap is listed and its feature stays out
   (R3).
 - English only: one catalog, the SDK pinned to English, and the copy check (R15).
 - WCAG 2.1 AA on every route, contrast included.
@@ -107,7 +107,7 @@ per stage.
 - No records in device storage, and no tokens in logs.
 - A per-request content policy, enforced outside development.
 - Every wait on the DM or the SDK is listed in the spec, and a feature waiting on the DM stays out
-  until the wait ends (constitution 2.3.0); SDK waits follow Principles I and V.
+  (constitution 2.4.0); SDK gaps, workarounds and words stay while the SDK doesn't change.
 
 **Scale/Scope**:
 
@@ -117,21 +117,21 @@ per stage.
 
 ## Constitution Check
 
-_GATE: Must pass before Phase 0 research. Re-check after Phase 1 design._ (Constitution v2.3.0)
+_GATE: Must pass before Phase 0 research. Re-check after Phase 1 design._ (Constitution v2.4.0)
 
-| Principle                         | What this plan does                                                                                                                                                                                                                                                                                                                                                                                                                             | Before research         | After design                                                                     |
-| --------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------- | -------------------------------------------------------------------------------- |
-| I. Looks and behaves like the OS  | the SDK shell; spinner-only loading (skeletons dropped); onboarding moved outside the shell; WCAG AA with contrast gating on every route; alignment measured on every page (nav-16, FR-027); each local SDK workaround listed with its paired SDK fix (R2)                                                                                                                                                                                      | PASS                    | PASS                                                                             |
-| II. Existing endpoints only       | every call is to a production DM route (contracts/platform-api.md); each gap is a change to an existing route in a paired DM checkout, and nothing new is written; the sample answers every read (FR-100); the deal page reads its pipeline by id and every list pages; a feature waiting on a pending change stays out (FR-043's fallback; Unscheduled and the per-field chips hidden) until its release, and every wait is listed in the spec | PASS, pending the audit | PASS (R3: audited at DM 13d993af1; six changes to existing routes, no new route) |
-| III. Fail loudly, never fake      | the spec's fixes for silent bounces, silent non-saves, double submits and misleading copy; refused moves roll back; the sample opens the upgrade dialog only; a platform without a default pipeline is told so (FR-057), and seeded roles and a default pipeline are probed before slice 3                                                                                                                                                      | PASS                    | PASS                                                                             |
-| IV. Customer records stay private | the SDK and Auth SPA own credentials; no record in device storage, logs or third parties; synthetic fixtures; `E2E` records swept; admin surfaces need admin AND Admin mode except on `main`; the SDK's token log lines muted in every environment                                                                                                                                                                                              | PASS                    | PASS                                                                             |
-| V. One vocabulary, in English     | one English catalog; the SDK pinned to English; no language choice, detection or sync; `pnpm copy:check` (keys used, empties, banned words, apostrophes); "platform" replaces "organization" for the platform; a wrong SDK word is fixed in the SDK and listed in the spec until released                                                                                                                                                       | PASS                    | PASS                                                                             |
-| VI. Done means proven end to end  | the copy and Phase 1 proven by the first CRM's own checks and journeys (the port rule), then the gates on every change; journeys on every pull request (R4); ≥ 95 % per touched file (R5); shell smoke in CI; desktop proven in a macOS VM; `pnpm test:coverage` is the per-file gate                                                                                                                                                           | PASS, pending R4 and R5 | PASS                                                                             |
-| VII. One pattern for every record | Organizations gains Columns; People, Organizations and Deals keep views, favorites, timeline and history                                                                                                                                                                                                                                                                                                                                        | PASS                    | PASS                                                                             |
-| Stack constraints                 | Next.js App Router, TypeScript, exact SDK pin, next-intl, Vitest, Playwright, pnpm; only dev-only test and hook tools added (jsdom, Testing Library, husky), which no SDK, platform or browser feature covers; no `?app=`; the shell loads the deployed host with no dev hook                                                                                                                                                                   | PASS                    | PASS                                                                             |
-| Development workflow              | Spec Kit end to end; this plan names its platform routes and sample answers (contracts/platform-api.md); paired checkouts for DM and SDK changes; gaps listed under the spec's "Waiting on the Platform and the SDK"; the copy's carried behaviour stays only until its slice (the port rule)                                                                                                                                                   | PASS                    | PASS                                                                             |
+| Principle                         | What this plan does                                                                                                                                                                                                                                                                                                                                                                             | Before research         | After design                                                                   |
+| --------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------- | ------------------------------------------------------------------------------ |
+| I. Looks and behaves like the OS  | the SDK shell; spinner-only loading (skeletons dropped); onboarding moved outside the shell; WCAG AA with contrast gating on every route; alignment measured on every page (nav-16, FR-027); each local SDK workaround listed, kept while the SDK doesn't change (R2)                                                                                                                           | PASS                    | PASS                                                                           |
+| II. Existing endpoints only       | every call is to a production DM route (contracts/platform-api.md); no DM route changes and nothing new is written, so each gap is listed; the sample answers every read (FR-100); the deal page reads its pipeline by id and every list pages; a feature that needs a DM change stays out (FR-043's fallback; no Unscheduled section or per-field chips), and every wait is listed in the spec | PASS, pending the audit | PASS (R3: audited at DM 13d993af1; six changes found, none made, no new route) |
+| III. Fail loudly, never fake      | the spec's fixes for silent bounces, silent non-saves, double submits and misleading copy; refused moves roll back; the sample opens the upgrade dialog only; a platform without a default pipeline is told so (FR-057), and seeded roles and a default pipeline are probed before slice 3                                                                                                      | PASS                    | PASS                                                                           |
+| IV. Customer records stay private | the SDK and Auth SPA own credentials; no record in device storage, logs or third parties; synthetic fixtures; `E2E` records swept; admin surfaces need admin AND Admin mode except on `main`; the SDK's token log lines muted in every environment                                                                                                                                              | PASS                    | PASS                                                                           |
+| V. One vocabulary, in English     | one English catalog; the SDK pinned to English; no language choice, detection or sync; `pnpm copy:check` (keys used, empties, banned words, apostrophes); "platform" replaces "organization" for the platform; a wrong SDK word stays, listed in the spec                                                                                                                                       | PASS                    | PASS                                                                           |
+| VI. Done means proven end to end  | the copy and Phase 1 proven by the first CRM's own checks and journeys (the port rule), then the gates on every change; journeys on every pull request (R4); ≥ 95 % per touched file (R5); shell smoke in CI; desktop proven in a macOS VM; `pnpm test:coverage` is the per-file gate                                                                                                           | PASS, pending R4 and R5 | PASS                                                                           |
+| VII. One pattern for every record | Organizations gains Columns; People, Organizations and Deals keep views, favorites, timeline and history                                                                                                                                                                                                                                                                                        | PASS                    | PASS                                                                           |
+| Stack constraints                 | Next.js App Router, TypeScript, exact SDK pin, next-intl, Vitest, Playwright, pnpm; only dev-only test and hook tools added (jsdom, Testing Library, husky), which no SDK, platform or browser feature covers; no `?app=`; the shell loads the deployed host with no dev hook                                                                                                                   | PASS                    | PASS                                                                           |
+| Development workflow              | Spec Kit end to end; this plan names its platform routes and sample answers (contracts/platform-api.md); no paired checkouts, since no DM or SDK change is made; gaps listed under the spec's "Waiting on the Platform and the SDK"; the copy's carried behaviour stays only until its slice (the port rule)                                                                                    | PASS                    | PASS                                                                           |
 
-No violation, re-checked against 2.3.0 on 2026-12-01. Complexity Tracking is empty.
+No violation, re-checked against 2.4.0 on 2026-12-01. Complexity Tracking is empty.
 
 ## Project Structure
 

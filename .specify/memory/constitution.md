@@ -1,14 +1,14 @@
 <!--
 Sync Impact Report
-Version change: 2.2.1 → 2.3.0 (MINOR: the port rule adds a bounded exception to Principle VI
-for the copy and the changes made on it before Principle VI's gates exist)
-Modified principles: none; the Development Workflow's port rule now says those changes are proven
-by the first CRM's own checks and journeys, and every change after the gates passes them
+Version change: 2.3.0 → 2.4.0 (MINOR: Principles I and V let an SDK gap, a local workaround or a
+wrong SDK word stay when the maintainer decides the SDK won't change)
+Modified principles: I. Looks and Behaves Like the OS (SDK gaps and workarounds) and V. One
+Vocabulary, in English (SDK words); titles unchanged
 Added sections: none
 Removed sections: none
 Deferred placeholders: none
-Follow-up: specs/001-bootstrap-crm/plan.md re-checks its Constitution Check against 2.3.0, and
-tasks.md's Phase 1 says how its changes are proven.
+Follow-up: specs/001-bootstrap-crm drops its DM and SDK changes (rei, 2026-12-01), and its plan
+re-checks its Constitution Check against 2.4.0.
 -->
 
 # CRM Constitution
@@ -22,10 +22,11 @@ the ibl.ai platform, keeps every record in the DM's CRM app, and writes no backe
 
 - The shell MUST be the SDK's `SidebarProvider` → `PlatformSidebar` + `SidebarInset`. SDK
   components MUST be used as shipped, never copied, forked or rebuilt; an SDK gap is fixed in
-  the SDK, in a paired SDK checkout.
-- A local workaround for an SDK defect is allowed only while its paired SDK fix is open: it is
-  listed under "Waiting on the Platform and the SDK" in the feature's spec, and the workaround
-  MUST be removed when the fix ships.
+  the SDK, in a paired SDK checkout, unless the maintainer decides the SDK won't change: then the
+  gap is lived with and listed under "Waiting on the Platform and the SDK" in the feature's spec.
+- A local workaround for an SDK defect is allowed only while its paired SDK fix is open, or
+  while the maintainer has decided the SDK won't change. Either way it is listed under "Waiting on
+  the Platform and the SDK" in the feature's spec, and it MUST be removed when a fix ships.
 - SDK components MUST sit in a full-width `flex-1 min-h-0` wrapper with no card or border;
   analytics run full-bleed on `#f5f7fb`; the main content area owns the scrollbar at its right
   edge.
@@ -115,9 +116,10 @@ permissions are the boundary, and the app keeps no second copy to leak.
   what a user signs in to and switches between is a "platform", and nothing says "tenant" or
   "company"; SDK identifiers such as `tenantKey` keep their names. A new word is the
   maintainer's call, never a plan's.
-- A word the SDK renders follows the SDK. When one is wrong, a paired SDK change fixes it; until
-  that change is released it is listed under "Waiting on the Platform and the SDK" in the
-  feature's spec, and the CRM then takes the release.
+- A word the SDK renders follows the SDK. When one is wrong, a paired SDK change fixes it, unless
+  the maintainer decides the SDK won't change. Until a fix is released, or for as long as that
+  decision stands, it is listed under "Waiting on the Platform and the SDK" in the feature's
+  spec, and the CRM takes the release when one comes.
 - `pnpm copy:check` MUST fail on a key used but missing, an empty value, a banned word or an
   ASCII apostrophe.
 - Dates, numbers and amounts MUST be formatted with the English locale and the record's
@@ -203,4 +205,4 @@ already knows deals.
 - Runtime guidance: the workspace `CLAUDE.md` files and the knowledge base
   (`smooth find -p crm <term>`), which holds the first CRM's lessons.
 
-**Version**: 2.3.0 | **Ratified**: 2026-12-01 | **Last Amended**: 2026-12-01
+**Version**: 2.4.0 | **Ratified**: 2026-12-01 | **Last Amended**: 2026-12-01

@@ -21,10 +21,7 @@ It lives beside the journeys and is checked on every push and pull request.
       "id": "people",
       "name": "People",
       "spec": "04-people.spec.ts",
-      "routes": [
-        "/platform/[tenantKey]/people",
-        "/platform/[tenantKey]/people/[id]"
-      ],
+      "routes": ["/platform/[tenantKey]/people", "/platform/[tenantKey]/people/[id]"],
       "sourceFiles": ["app/platform/[tenantKey]/people/page.tsx"],
       "checkpoints": [
         {
@@ -52,9 +49,9 @@ It lives beside the journeys and is checked on every push and pull request.
    sign-in landings, `/join`, the error and not-found notices, the manifest and the response
    headers.
 4. Every page file appears in some journey's `sourceFiles`.
-5. Against the pull request's base (`BASE_BRANCH`; the branch's upstream in pre-push), the
-   checkpoint total and the journey count never drop (`--no-regress`). The default branch holds
-   the first CRM until `revamp` replaces it.
+5. Against the pull request's base (`BASE_BRANCH`: the PR's base in CI, `<remote>/revamp` in
+   pre-push), the checkpoint total and the journey count never drop (`--no-regress`). The default
+   branch holds the first CRM until `revamp` replaces it.
 6. Density: at least six checkpoints per 1,000 lines of app code (rei's floor for every app,
    2026-10-28). The first CRM measures 10.0.
 7. Reach: the code reachable by imports from the visited pages, their layouts and the proxy covers

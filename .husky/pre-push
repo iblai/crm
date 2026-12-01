@@ -1,0 +1,16 @@
+# Principle VI's gates before anything leaves this machine; never bypassed with --no-verify.
+# The base is the remote's revamp (main once revamp replaces it); git passes the remote as $1.
+export BASE_BRANCH="$1/revamp"
+
+pnpm typecheck
+pnpm lint
+pnpm format:check
+pnpm copy:check
+pnpm test
+pnpm test:coverage
+node e2e/scripts/check-journey-coverage.mjs --no-regress
+pnpm build
+
+if ! git diff --quiet "$BASE_BRANCH"...HEAD -- src-tauri/; then
+  (cd src-tauri && cargo test)
+fi

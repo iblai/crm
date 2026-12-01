@@ -54,7 +54,7 @@ every flag.
 | `emails`, `contact_numbers` | lists of plain values, as every writer stores them (the platform does not validate them); edited comma-separated; an entry written as `{label, email\|number}` displays as "label: value" |
 | `job_title`                 | ≤ 255                                                                                                                                                                                     |
 | `organization`              | UUID or null; `organization_name` read-only                                                                                                                                               |
-| `owner`                     | member id or null; shown by name (FR-043)                                                                                                                                                 |
+| `owner`                     | member id or null; shown as FR-043 names it                                                                                                                                               |
 | `lifecycle_stage`           | `lead` (default), `qualified`, `opportunity`, `customer`, `churned`                                                                                                                       |
 | `unique_id`                 | the "External id"; ≤ 128, unique on the platform                                                                                                                                          |
 | `tags`                      | attached tags                                                                                                                                                                             |
@@ -143,17 +143,17 @@ A refused transition leaves the deal where it was and shows why (FR-053, deal-21
 
 ### Activity
 
-| Field                            | Rules                                                                                                                                                                                                                         |
-| -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `type`                           | `call`, `meeting`, `email`, `note`, `task` (dialog default), `lunch`, `deadline`                                                                                                                                              |
-| `title`                          | required, ≤ 255                                                                                                                                                                                                               |
-| `comment`                        | the details                                                                                                                                                                                                                   |
-| `person`, `deal`, `organization` | at least one; a deal must belong to the chosen person                                                                                                                                                                         |
-| `schedule_from`, `schedule_to`   | optional; the end is not before the start                                                                                                                                                                                     |
-| `location`                       | ≤ 255                                                                                                                                                                                                                         |
-| `owner`                          | member id; default the current user                                                                                                                                                                                           |
-| `reminder_at`                    | the start, when "Remind the owner" is on; needs a start                                                                                                                                                                       |
-| `is_done`, `done_at`             | a note is logged done. Today the platform sets `done_at` only through the done action, so a PATCH or a create with `is_done` leaves it empty; DM change 5 in contracts/platform-api.md sets and clears it on every transition |
+| Field                            | Rules                                                                                                                                                                                                                                             |
+| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `type`                           | `call`, `meeting`, `email`, `note`, `task` (dialog default), `lunch`, `deadline`                                                                                                                                                                  |
+| `title`                          | required, ≤ 255                                                                                                                                                                                                                                   |
+| `comment`                        | the details                                                                                                                                                                                                                                       |
+| `person`, `deal`, `organization` | at least one; a deal must belong to the chosen person                                                                                                                                                                                             |
+| `schedule_from`, `schedule_to`   | optional; the end is not before the start                                                                                                                                                                                                         |
+| `location`                       | ≤ 255                                                                                                                                                                                                                                             |
+| `owner`                          | member id; default the current user                                                                                                                                                                                                               |
+| `reminder_at`                    | the start, when "Remind the owner" is on; needs a start                                                                                                                                                                                           |
+| `is_done`, `done_at`             | a note is logged done. Today the platform sets `done_at` only through the done action, so a PATCH or a create with `is_done` leaves it empty; DM change 5 in contracts/platform-api.md would set it on every transition, but no DM change is made |
 
 The platform's own "Stage changed" notes (type note, logged by stage moves) are read-only.
 
@@ -161,16 +161,15 @@ Sections (FR-060), the same definitions on Home (FR-071). "Today" is the user's 
 platform's own overview counts "overdue" as before now on the UTC day, so Home asks the activity
 list instead (contracts/platform-api.md):
 
-| Section     | Rule                                           | Order                  |
-| ----------- | ---------------------------------------------- | ---------------------- |
-| Overdue     | open, scheduled before the start of today      | soonest first          |
-| Today       | open, scheduled today (earlier today included) | soonest first          |
-| Upcoming    | open, scheduled after today                    | soonest first          |
-| Unscheduled | open, no start                                 | newest first           |
-| Done        | done                                           | completed newest first |
+| Section  | Rule                                           | Order              |
+| -------- | ---------------------------------------------- | ------------------ |
+| Overdue  | open, scheduled before the start of today      | soonest first      |
+| Today    | open, scheduled today (earlier today included) | soonest first      |
+| Upcoming | open, scheduled after today                    | soonest first      |
+| Done     | done                                           | last changed first |
 
-Until platform changes 3 and 5 are in production, Unscheduled is hidden and Done is ordered by last
-change (constitution, Development Workflow).
+No DM change is made (2026-12-01), so there is no Unscheduled section and Done is ordered by last
+change; an activity with no start shows only on its records' timelines.
 
 ### Tag, saved view, favorite, history
 
@@ -192,7 +191,7 @@ change (constitution, Development Workflow).
   platform's `label` and `created_at`. The sidebar shows the newest eight.
 - **History entry**: the actor (or System), an action (`create`, `update`, `delete`, `access`), a
   timestamp, and the changed fields with old and new values, owner, stage, source and pipeline
-  values named by the platform (platform change 6). The newest 200 per record, from the platform.
+  values as FR-043 names them (no DM change). The newest 200 per record, from the platform.
 
 ### Overview (Home)
 

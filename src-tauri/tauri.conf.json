@@ -1,0 +1,67 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "CRM",
+  "identifier": "ai.ibl.crm",
+  "version": "0.2.0",
+  "build": {
+    "devUrl": "https://crm.iblai.me",
+    "frontendDist": "https://crm.iblai.me"
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["dmg", "app", "nsis", "msi", "appimage"],
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ],
+    "publisher": "IBL.ai",
+    "homepage": "https://ibl.ai",
+    "copyright": "© 2026 ibl.ai",
+    "category": "Business",
+    "shortDescription": "The open-source CRM for organizations on the ibl.ai platform",
+    "longDescription": "ibl.ai/crm — people, organizations, deals and activities for every organization you belong to on the ibl.ai platform. One codebase on web, macOS, Windows, Linux, iOS and Android.",
+    "macOS": {
+      "minimumSystemVersion": "10.15",
+      "hardenedRuntime": true,
+      "entitlements": "entitlements.mac.plist"
+    },
+    "windows": {
+      "certificateThumbprint": null,
+      "digestAlgorithm": "sha256",
+      "timestampUrl": "http://timestamp.digicert.com",
+      "webviewInstallMode": {
+        "type": "downloadBootstrapper"
+      },
+      "nsis": {
+        "installMode": "currentUser"
+      }
+    },
+    "iOS": {
+      "developmentTeam": "L4FWRM8W5Z",
+      "minimumSystemVersion": "15.0"
+    },
+    "android": {
+      "minSdkVersion": 24
+    }
+  },
+  "plugins": {
+    "deep-link": {
+      "mobile": [
+        {
+          "scheme": ["iblai-crm"]
+        }
+      ]
+    }
+  },
+  "app": {
+    "withGlobalTauri": true,
+    "security": {
+      "csp": null,
+      "capabilities": ["default"]
+    },
+    "windows": []
+  }
+}

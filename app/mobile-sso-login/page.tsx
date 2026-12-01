@@ -1,0 +1,45 @@
+"use client";
+
+import { Suspense, useEffect } from "react";
+import { useSearchParams } from "next/navigation";
+import { useTranslations } from "next-intl";
+import { LoadingScreen } from "@/components/loading-screen";
+import { parseSsoData, resolveSsoRedirectPath } from "@/lib/iblai/sso-redirect";
+
+export const dynamic = "force-dynamic";
+
+/**
+ * Native (Tauri) SSO landing. Mobile WebViews are refused by SSO providers,
+ * so the shell opens the Auth SPA in the system browser and returns through
+ * `<scheme>://mobile-sso-login?data=…`, which the Rust side turns into this
+ * route. Same storage contract as /sso-login-complete.
+ */
+function MobileSsoLoginContent() {
+  const t = useTranslations("auth");
+  const searchParams = useSearchParams();
+
+  useEffect(() => {
+    const parsed = parseSsoData(searchParams.get("data"));
+    if (!parsed) {
+      window.location.replace("/error/400");
+      return;
+    }
+    Object.entries(parsed).forEach(([key, value]) => {
+      localStorage.setItem(key, typeof value === "string" ? value : JSON.stringify(value));
+    });
+    const saved = localStorage.getItem("redirect-to") || "/";
+    localStorage.removeItem("redirect-to");
+    const target = resolveSsoRedirectPath(saved, parsed, window.location.search);
+    window.location.href = `${window.location.origin}${target}`;
+  }, [searchParams]);
+
+  return <LoadingScreen message={t("completingSignIn")} />;
+}
+
+export default function MobileSsoLoginPage() {
+  return (
+    <Suspense fallback={<LoadingScreen />}>
+      <MobileSsoLoginContent />
+    </Suspense>
+  );
+}
