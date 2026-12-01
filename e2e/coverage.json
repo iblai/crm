@@ -1,6 +1,6 @@
 {
   "version": 2,
-  "lastUpdated": "2026-11-29",
+  "lastUpdated": "2026-12-01",
   "summary": {
     "totalCheckpoints": 177,
     "coveredCheckpoints": 177,
@@ -15,6 +15,14 @@
       "id": "authentication",
       "name": "Authentication",
       "spec": "01-authentication.spec.ts",
+      "routes": [
+        "/",
+        "/sso-login-complete",
+        "/mobile-sso-login",
+        "/api/auth-redirect",
+        "/join",
+        "/error/[code]"
+      ],
       "sourceFiles": [
         "app/page.tsx",
         "components/tenant-redirect.tsx",
@@ -97,6 +105,19 @@
       "id": "shell-navigation",
       "name": "Shell and Navigation",
       "spec": "02-shell-navigation.spec.ts",
+      "routes": [
+        "/platform/[tenantKey]",
+        "/platform/[tenantKey]/people",
+        "/platform/[tenantKey]/people/[id]",
+        "/platform/[tenantKey]/organizations",
+        "/platform/[tenantKey]/deals",
+        "/platform/[tenantKey]/activities",
+        "/platform/[tenantKey]/tags",
+        "/platform/[tenantKey]/settings",
+        "any unknown path",
+        "/manifest.webmanifest",
+        "every response"
+      ],
       "sourceFiles": [
         "app/platform/[tenantKey]/layout.tsx",
         "components/crm/app-sidebar.tsx",
@@ -109,7 +130,8 @@
         "components/crm/account-sheet.tsx",
         "components/crm/page-header.tsx",
         "components/language-preference-sync.tsx",
-        "lib/locale-cookie.ts"
+        "lib/locale-cookie.ts",
+        "app/manifest.ts"
       ],
       "checkpoints": [
         {
@@ -173,6 +195,12 @@
       "id": "command-palette",
       "name": "Command Palette",
       "spec": "03-command-palette.spec.ts",
+      "routes": [
+        "/platform/[tenantKey]",
+        "/platform/[tenantKey]/people",
+        "/platform/[tenantKey]/people/[id]",
+        "/platform/[tenantKey]/activities"
+      ],
       "sourceFiles": ["components/crm/command-palette.tsx"],
       "checkpoints": [
         {
@@ -221,6 +249,7 @@
       "id": "people",
       "name": "People",
       "spec": "04-people.spec.ts",
+      "routes": ["/platform/[tenantKey]/people", "/platform/[tenantKey]/people/[id]"],
       "sourceFiles": [
         "app/platform/[tenantKey]/people/page.tsx",
         "app/platform/[tenantKey]/people/[id]/page.tsx",
@@ -360,6 +389,7 @@
       "id": "organizations",
       "name": "Organizations",
       "spec": "05-organizations.spec.ts",
+      "routes": ["/platform/[tenantKey]/organizations", "/platform/[tenantKey]/organizations/[id]"],
       "sourceFiles": [
         "app/platform/[tenantKey]/organizations/page.tsx",
         "app/platform/[tenantKey]/organizations/[id]/page.tsx",
@@ -415,6 +445,7 @@
       "id": "deals",
       "name": "Deals",
       "spec": "06-deals.spec.ts",
+      "routes": ["/platform/[tenantKey]/deals", "/platform/[tenantKey]/deals/[id]"],
       "sourceFiles": [
         "app/platform/[tenantKey]/deals/page.tsx",
         "app/platform/[tenantKey]/deals/[id]/page.tsx",
@@ -425,7 +456,6 @@
         "components/crm/deals/lost-dialog.tsx",
         "components/crm/deals/stage-stepper.tsx",
         "components/crm/deals/owner-avatar.tsx",
-        "components/crm/deals/owner-filter.tsx",
         "components/crm/deals/use-lookups.ts",
         "lib/crm/deals.ts",
         "components/crm/search-picker.tsx"
@@ -532,6 +562,7 @@
       "id": "activities",
       "name": "Activities",
       "spec": "07-activities.spec.ts",
+      "routes": ["/platform/[tenantKey]", "/platform/[tenantKey]/activities"],
       "sourceFiles": [
         "app/platform/[tenantKey]/activities/page.tsx",
         "components/crm/activities/activity-dialog.tsx",
@@ -605,6 +636,7 @@
       "id": "tags",
       "name": "Tags",
       "spec": "08-tags.spec.ts",
+      "routes": ["/platform/[tenantKey]/tags", "/platform/[tenantKey]/people"],
       "sourceFiles": [
         "app/platform/[tenantKey]/tags/page.tsx",
         "components/crm/tags/tag-dialog.tsx",
@@ -642,6 +674,11 @@
       "id": "saved-views",
       "name": "Saved Views",
       "spec": "09-saved-views.spec.ts",
+      "routes": [
+        "/platform/[tenantKey]/people",
+        "/platform/[tenantKey]/organizations",
+        "/platform/[tenantKey]/deals"
+      ],
       "sourceFiles": [
         "components/crm/view-bar.tsx",
         "components/crm/simple-select.tsx",
@@ -689,6 +726,7 @@
       "id": "settings",
       "name": "Settings",
       "spec": "10-settings.spec.ts",
+      "routes": ["/platform/[tenantKey]/settings"],
       "sourceFiles": [
         "app/platform/[tenantKey]/settings/page.tsx",
         "components/crm/settings/pipelines-tab.tsx",
@@ -754,6 +792,7 @@
       "id": "dashboard",
       "name": "Home Dashboard",
       "spec": "11-dashboard.spec.ts",
+      "routes": ["/platform/[tenantKey]"],
       "sourceFiles": [
         "app/platform/[tenantKey]/page.tsx",
         "components/crm/dashboard/deals-by-stage-chart.tsx",
@@ -808,6 +847,7 @@
       "id": "notifications",
       "name": "Notifications",
       "spec": "12-notifications.spec.ts",
+      "routes": ["/platform/[tenantKey]/notifications[/id]"],
       "sourceFiles": ["app/platform/[tenantKey]/notifications/[[...id]]/page.tsx"],
       "checkpoints": [
         {
@@ -841,6 +881,16 @@
       "id": "member-view",
       "name": "Member View",
       "spec": "13-member-view.spec.ts",
+      "routes": [
+        "/platform/[tenantKey]",
+        "/platform/[tenantKey]/people",
+        "/platform/[tenantKey]/organizations",
+        "/platform/[tenantKey]/deals",
+        "/platform/[tenantKey]/activities",
+        "/platform/[tenantKey]/tags",
+        "/platform/[tenantKey]/settings",
+        "/platform/[tenantKey]/notifications[/id]"
+      ],
       "sourceFiles": [
         "app/platform/[tenantKey]/layout.tsx",
         "components/crm/admin-mode-switch.tsx",
@@ -894,6 +944,16 @@
       "id": "mobile-view",
       "name": "Mobile View",
       "spec": "14-mobile-view.spec.ts",
+      "routes": [
+        "/platform/[tenantKey]",
+        "/platform/[tenantKey]/people",
+        "/platform/[tenantKey]/organizations",
+        "/platform/[tenantKey]/deals",
+        "/platform/[tenantKey]/activities",
+        "/platform/[tenantKey]/tags",
+        "/platform/[tenantKey]/settings",
+        "/platform/[tenantKey]/notifications[/id]"
+      ],
       "sourceFiles": [
         "app/platform/[tenantKey]/page.tsx",
         "app/platform/[tenantKey]/people/page.tsx",
@@ -954,6 +1014,13 @@
       "id": "error-states",
       "name": "Error States",
       "spec": "15-error-states.spec.ts",
+      "routes": [
+        "/platform/[tenantKey]/people",
+        "/platform/[tenantKey]/people/[id]",
+        "/platform/[tenantKey]/organizations/[id]",
+        "/platform/[tenantKey]/deals/[id]",
+        "any unknown path"
+      ],
       "sourceFiles": [
         "app/platform/[tenantKey]/people/[id]/page.tsx",
         "app/platform/[tenantKey]/organizations/[id]/page.tsx",
@@ -1007,6 +1074,16 @@
       "id": "ui-render-console-errors",
       "name": "UI Render Console Errors",
       "spec": "16-ui-render-console-errors.spec.ts",
+      "routes": [
+        "/platform/[tenantKey]",
+        "/platform/[tenantKey]/people",
+        "/platform/[tenantKey]/organizations",
+        "/platform/[tenantKey]/deals",
+        "/platform/[tenantKey]/activities",
+        "/platform/[tenantKey]/tags",
+        "/platform/[tenantKey]/settings",
+        "/platform/[tenantKey]/notifications[/id]"
+      ],
       "sourceFiles": [
         "app/platform/[tenantKey]/page.tsx",
         "app/platform/[tenantKey]/people/page.tsx",
@@ -1034,6 +1111,16 @@
       "id": "accessibility-wcag",
       "name": "Accessibility",
       "spec": "17-accessibility-wcag.spec.ts",
+      "routes": [
+        "/platform/[tenantKey]",
+        "/platform/[tenantKey]/people",
+        "/platform/[tenantKey]/organizations",
+        "/platform/[tenantKey]/deals",
+        "/platform/[tenantKey]/activities",
+        "/platform/[tenantKey]/tags",
+        "/platform/[tenantKey]/settings",
+        "/platform/[tenantKey]/notifications[/id]"
+      ],
       "sourceFiles": [
         "app/platform/[tenantKey]/page.tsx",
         "app/platform/[tenantKey]/people/page.tsx",
@@ -1071,6 +1158,16 @@
       "id": "sample-data",
       "name": "Sample Data",
       "spec": "18-sample-data.spec.ts",
+      "routes": [
+        "/platform/[tenantKey]",
+        "/platform/[tenantKey]/people",
+        "/platform/[tenantKey]/people/[id]",
+        "/platform/[tenantKey]/organizations",
+        "/platform/[tenantKey]/deals",
+        "/platform/[tenantKey]/activities",
+        "/platform/[tenantKey]/tags",
+        "/platform/[tenantKey]/settings"
+      ],
       "sourceFiles": [
         "app/platform/[tenantKey]/page.tsx",
         "app/platform/[tenantKey]/people/page.tsx",
@@ -1121,6 +1218,11 @@
       "id": "house",
       "name": "House",
       "spec": "19-house.spec.ts",
+      "routes": [
+        "/platform/[tenantKey]",
+        "/platform/[tenantKey]/people",
+        "/platform/[tenantKey]/onboarding[/agentId]"
+      ],
       "sourceFiles": [
         "app/platform/[tenantKey]/onboarding/[[...agentId]]/page.tsx",
         "components/house/first-run-gate.tsx",

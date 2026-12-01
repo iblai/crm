@@ -4,27 +4,34 @@ import { defineConfig } from "vitest/config";
 export default defineConfig({
   resolve: { alias: { "@": fileURLToPath(new URL(".", import.meta.url)) } },
   test: {
-    include: ["__tests__/**/*.test.ts"],
+    // `.ts` tests run in Node; `.tsx` tests render, in jsdom, through the render helper.
+    projects: [
+      { extends: true, test: { name: "node", include: ["__tests__/**/*.test.ts"] } },
+      {
+        extends: true,
+        // The inlined SDK's sourcemaps point outside its package; Vite warns once per file.
+        logLevel: "error",
+        test: {
+          name: "jsdom",
+          include: ["__tests__/**/*.test.tsx"],
+          environment: "jsdom",
+          setupFiles: ["./__tests__/utils/render.tsx"],
+          // Through Vite, not Node: the SDK imports `next/navigation` without the `.js` Node
+          // needs, and only Vite-loaded modules see the render helper's stubs.
+          server: { deps: { inline: [/@iblai\//] } },
+        },
+      },
+    ],
     coverage: {
       provider: "v8",
-      // The pure modules the unit tests own; components and the API slice are exercised by e2e.
+      // All app code, so a touched file is never 0 % by omission (scripts/check-test-coverage.sh).
       include: [
-        "lib/crm/activities.ts",
-        "lib/crm/deals.ts",
-        "lib/crm/errors.ts",
-        "lib/crm/format.ts",
-        "lib/crm/permissions.ts",
-        "lib/crm/sample/data.ts",
-        "lib/crm/sample/respond.ts",
-        "lib/crm/views.ts",
-        "lib/iblai/sso-redirect.ts",
-        "lib/iblai/tenant.ts",
-        "lib/iblai/house-journeys.ts",
-        "lib/locale-cookie.ts",
-        "i18n/config.ts",
+        "{app,components,lib,hooks,providers,store,i18n}/**/*.{ts,tsx}",
+        "proxy.ts",
+        "next.config.ts",
       ],
-      thresholds: { lines: 85, statements: 85, functions: 85, branches: 70 },
-      reporter: ["text-summary"],
+      exclude: ["**/*.d.ts", "components/ui/**", "__tests__/**"],
+      reporter: ["text-summary", "json"],
     },
   },
 });

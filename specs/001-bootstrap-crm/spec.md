@@ -1439,6 +1439,7 @@ lands after all and the CRM has taken its release.
 | The SDK's voice input under React Strict Mode                            | Strict Mode is off (`reactStrictMode: false`)                                           | the SDK fix                                                                      | none planned |
 | The SDK no longer logging session tokens (FR-018)                        | the SDK's token log lines are muted in every environment                                | the SDK fix                                                                      | none planned |
 | The SDK's muted grey passing contrast (FR-116)                           | the CRM's copy of the SDK styles uses a darker grey                                     | the SDK and base change                                                          | none planned |
+| The SDK depending on the Tauri packages it imports                       | the CRM lists `@tauri-apps/api` and `@tauri-apps/plugin-os` as its own dependencies     | web-utils declaring them as dependencies, not optional peers                     | none planned |
 
 ### Key Entities
 

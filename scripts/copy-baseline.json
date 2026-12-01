@@ -1,0 +1,7 @@
+{
+  "components/crm/command-palette.tsx": ["esc"],
+  "components/crm/tags/tag-color-picker.tsx": ["#0058cc"],
+  "components/notice-card.tsx": ["ibl.ai"],
+  "components/ui/breadcrumb.tsx": ["More", "breadcrumb"],
+  "components/ui/dialog.tsx": ["Close"]
+}

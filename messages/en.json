@@ -151,7 +151,6 @@
     "errorGeneric": "Something went wrong",
     "history": "History",
     "loading": "Loading…",
-    "me": "me",
     "member": "Member",
     "moreActions": "More actions",
     "name": "Name",
@@ -470,14 +469,11 @@
       "description": "Opportunities moving through your pipeline stages",
       "emptyDescription": "Open a deal for a person — it starts in the first stage, and you move it along the board as things progress.",
       "emptyTitle": "No deals yet",
-      "kanbanView": "Kanban view",
       "newHint": "Open a deal for a person; it starts in the first stage",
       "noMatches": "No deals match these filters.",
       "paginationLabel": "{count, plural, one {deal} other {deals}}",
       "searchLabel": "Search deals by title",
-      "searchPlaceholder": "Search deals…",
-      "tableView": "Table view",
-      "tag": "Tag"
+      "searchPlaceholder": "Search deals…"
     },
     "lost": {
       "description": "The deal closes and moves to the lost stage. The reason is kept on the record.",
@@ -494,9 +490,7 @@
     },
     "newDeal": "New deal",
     "owner": {
-      "anyone": "Anyone",
       "me": "Me",
-      "self": "{name} (me)",
       "unassigned": "Unassigned"
     },
     "stepper": {
@@ -581,7 +575,6 @@
       "title": "Title",
       "type": "Type"
     },
-    "allTags": "All tags",
     "deals": {
       "created_at": "Created",
       "expected_close_date": "Expected close",
@@ -601,7 +594,6 @@
       "pipeline": "Pipeline",
       "metadata": "Custom fields"
     },
-    "filterByTag": "Filter by tag",
     "organizations": {
       "created_at": "Created",
       "name": "Name",

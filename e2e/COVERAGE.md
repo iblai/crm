@@ -1,30 +1,35 @@
 # ibl.ai/crm E2E coverage — user journey checklist
 
-> Last updated: 2026-11-29 | 177 checkpoints (177 covered, 0 pending, 0 deprecated) | 19 journeys | 100% covered | Auth: admin + member storageState
+> Last updated: 2026-12-01 | 177 checkpoints (177 covered, 0 pending, 0 deprecated) | 19 journeys | 100% covered | Auth: admin + member storageState
 
 ## How this works
 
 Each **checkpoint** is one test in a journey spec; its id heads the test title (`ppl-01: …`).
-`e2e/coverage.json` is the machine-readable twin: `pnpm e2e:coverage` checks that every spec
-exists, that the ids in the registry and in the specs match both ways, and (`--all`) that every
-`app/**/page.tsx` sits in some journey's `sourceFiles`. `--no-regress` compares the counts with
-`origin/main`.
+`e2e/coverage.json` is the registry, and this checklist is generated from it: after changing the
+registry, `node e2e/scripts/check-journey-coverage.mjs --write` rewrites both, and `pnpm test`
+fails while either is stale. The same check matches the ids in the registry and the specs both
+ways, puts every route and every file under `app/` but the layouts in some journey, and holds the
+suite to 6 checkpoints per 1,000 app lines and 95 % of app lines reached from the visited pages.
+`--no-regress` compares the counts with the merge base of `BASE_BRANCH`.
 
 When a page, dialog, button or flow changes:
 
-1. Add or update the checkpoint in the journey below (or start a new numbered journey)
+1. Add or update the checkpoint in `coverage.json` (or start a new numbered journey), then `--write`
 2. Write the test, its id first in the title
-3. Mark it `[x]` here and `covered` in `coverage.json`; a known app defect is `// fixme:` + `test.fixme`, `[ ]` and `pending`
+3. A known app defect is `// fixme:` with `test.fixme`, and `pending` in the registry
 4. Never delete a checkpoint: a retired surface becomes `deprecated`
 
-The journeys run as the two accounts `pnpm e2e:accounts` creates in a throwaway organization (an admin and a
-member holding the CRM User role); every record they create is `E2E`-prefixed and swept at the end of the run.
+The journeys run as the two accounts `pnpm e2e:accounts` creates on a throwaway platform (an admin
+and a member holding the CRM User role); every record they create is `E2E`-prefixed and swept at
+the end of the run.
 
 ---
 
 ## Journey 1: Authentication (12 checkpoints) — `journeys/01-authentication.spec.ts`
 
-**Source files:** `app/page.tsx`, `app/join/page.tsx`, `app/error/[code]/page.tsx`, `app/mobile-sso-login/page.tsx`, `app/api/auth-redirect/route.ts`, `providers/iblai-providers.tsx`, `lib/iblai/auth-utils.ts`, `lib/iblai/auth-redirect.ts`, `lib/iblai/tenant.ts`, `components/notice-card.tsx`
+**Routes:** `/`, `/sso-login-complete`, `/mobile-sso-login`, `/api/auth-redirect`, `/join`, `/error/[code]`
+
+**Source files:** `app/page.tsx`, `components/tenant-redirect.tsx`, `app/join/page.tsx`, `app/error/[code]/page.tsx`, `app/mobile-sso-login/page.tsx`, `app/api/auth-redirect/route.ts`, `providers/iblai-providers.tsx`, `lib/iblai/auth-utils.ts`, `lib/iblai/auth-redirect.ts`, `lib/iblai/tenant.ts`, `components/notice-card.tsx`, `app/sso-login-complete/page.tsx`, `lib/iblai/sso-redirect.ts`
 
 - [x] auth-01 admin opens the app root and lands on the organization's home
 - [x] auth-02 the sign-in stored both tokens and the organization list
@@ -43,7 +48,9 @@ member holding the CRM User role); every record they create is `E2E`-prefixed an
 
 ## Journey 2: Shell and Navigation (11 checkpoints) — `journeys/02-shell-navigation.spec.ts`
 
-**Source files:** `app/platform/[tenantKey]/layout.tsx`, `components/crm/app-sidebar.tsx`, `components/crm/nav-row.tsx`, `components/crm/top-bar.tsx`, `components/crm/breadcrumbs.tsx`, `components/crm/user-menu.tsx`, `components/crm/admin-mode.tsx`, `components/crm/admin-mode-switch.tsx`, `components/crm/account-sheet.tsx`, `components/crm/page-header.tsx`, `components/language-preference-sync.tsx`, `lib/locale-cookie.ts`
+**Routes:** `/platform/[tenantKey]`, `/platform/[tenantKey]/people`, `/platform/[tenantKey]/people/[id]`, `/platform/[tenantKey]/organizations`, `/platform/[tenantKey]/deals`, `/platform/[tenantKey]/activities`, `/platform/[tenantKey]/tags`, `/platform/[tenantKey]/settings`, `any unknown path`, `/manifest.webmanifest`, `every response`
+
+**Source files:** `app/platform/[tenantKey]/layout.tsx`, `components/crm/app-sidebar.tsx`, `components/crm/nav-row.tsx`, `components/crm/top-bar.tsx`, `components/crm/breadcrumbs.tsx`, `components/crm/user-menu.tsx`, `components/crm/admin-mode.tsx`, `components/crm/admin-mode-switch.tsx`, `components/crm/account-sheet.tsx`, `components/crm/page-header.tsx`, `components/language-preference-sync.tsx`, `lib/locale-cookie.ts`, `app/manifest.ts`
 
 - [x] nav-01 admin clicks every sidebar row and reaches its page
 - [x] nav-02 the breadcrumb roots at the organization and ends at the page
@@ -61,6 +68,8 @@ member holding the CRM User role); every record they create is `E2E`-prefixed an
 
 ## Journey 3: Command Palette (8 checkpoints) — `journeys/03-command-palette.spec.ts`
 
+**Routes:** `/platform/[tenantKey]`, `/platform/[tenantKey]/people`, `/platform/[tenantKey]/people/[id]`, `/platform/[tenantKey]/activities`
+
 **Source files:** `components/crm/command-palette.tsx`
 
 - [x] pal-01 ⌘K opens the palette with the search focused
@@ -75,6 +84,8 @@ member holding the CRM User role); every record they create is `E2E`-prefixed an
 ---
 
 ## Journey 4: People (22 checkpoints) — `journeys/04-people.spec.ts`
+
+**Routes:** `/platform/[tenantKey]/people`, `/platform/[tenantKey]/people/[id]`
 
 **Source files:** `app/platform/[tenantKey]/people/page.tsx`, `app/platform/[tenantKey]/people/[id]/page.tsx`, `components/crm/people/people-table.tsx`, `components/crm/people/person-dialog.tsx`, `components/crm/people/person-invite-dialog.tsx`, `components/crm/people/person-link-user-dialog.tsx`, `components/crm/people/person-merge-dialog.tsx`, `components/crm/people/deals-mini-table.tsx`, `components/crm/people/crm-error.ts`, `components/crm/inline-field.tsx`, `components/crm/history-tab.tsx`, `components/crm/favorite-button.tsx`, `components/crm/favorites-section.tsx`, `components/crm/tag-picker.tsx`, `components/crm/tag-chip.tsx`, `components/crm/pagination-bar.tsx`, `components/crm/confirm-dialog.tsx`, `components/crm/badges.tsx`, `components/crm/entity-avatar.tsx`, `components/crm/owner-select.tsx`
 
@@ -105,6 +116,8 @@ member holding the CRM User role); every record they create is `E2E`-prefixed an
 
 ## Journey 5: Organizations (8 checkpoints) — `journeys/05-organizations.spec.ts`
 
+**Routes:** `/platform/[tenantKey]/organizations`, `/platform/[tenantKey]/organizations/[id]`
+
 **Source files:** `app/platform/[tenantKey]/organizations/page.tsx`, `app/platform/[tenantKey]/organizations/[id]/page.tsx`, `components/crm/organizations/organization-dialog.tsx`, `components/crm/organizations/organizations-table.tsx`, `components/crm/activity-timeline.tsx`, `components/crm/search-picker.tsx`
 
 - [x] org-01 admin creates an organization and lands on the record
@@ -120,7 +133,9 @@ member holding the CRM User role); every record they create is `E2E`-prefixed an
 
 ## Journey 6: Deals (19 checkpoints) — `journeys/06-deals.spec.ts`
 
-**Source files:** `app/platform/[tenantKey]/deals/page.tsx`, `app/platform/[tenantKey]/deals/[id]/page.tsx`, `components/crm/deals/deal-dialog.tsx`, `components/crm/deals/deal-board.tsx`, `components/crm/deals/deal-card.tsx`, `components/crm/deals/deals-table.tsx`, `components/crm/deals/lost-dialog.tsx`, `components/crm/deals/stage-stepper.tsx`, `components/crm/deals/owner-avatar.tsx`, `components/crm/deals/owner-filter.tsx`, `components/crm/deals/use-lookups.ts`, `lib/crm/deals.ts`, `components/crm/search-picker.tsx`
+**Routes:** `/platform/[tenantKey]/deals`, `/platform/[tenantKey]/deals/[id]`
+
+**Source files:** `app/platform/[tenantKey]/deals/page.tsx`, `app/platform/[tenantKey]/deals/[id]/page.tsx`, `components/crm/deals/deal-dialog.tsx`, `components/crm/deals/deal-board.tsx`, `components/crm/deals/deal-card.tsx`, `components/crm/deals/deals-table.tsx`, `components/crm/deals/lost-dialog.tsx`, `components/crm/deals/stage-stepper.tsx`, `components/crm/deals/owner-avatar.tsx`, `components/crm/deals/use-lookups.ts`, `lib/crm/deals.ts`, `components/crm/search-picker.tsx`
 
 - [x] deal-01 admin creates a deal for a person from the Deals page
 - [x] deal-02 the board shows the new deal in the first stage
@@ -146,6 +161,8 @@ member holding the CRM User role); every record they create is `E2E`-prefixed an
 
 ## Journey 7: Activities (12 checkpoints) — `journeys/07-activities.spec.ts`
 
+**Routes:** `/platform/[tenantKey]`, `/platform/[tenantKey]/activities`
+
 **Source files:** `app/platform/[tenantKey]/activities/page.tsx`, `components/crm/activities/activity-dialog.tsx`, `components/crm/activity-icon.tsx`, `lib/crm/activities.ts`
 
 - [x] act-01 admin schedules a task for a person from the Activities page
@@ -165,6 +182,8 @@ member holding the CRM User role); every record they create is `E2E`-prefixed an
 
 ## Journey 8: Tags (5 checkpoints) — `journeys/08-tags.spec.ts`
 
+**Routes:** `/platform/[tenantKey]/tags`, `/platform/[tenantKey]/people`
+
 **Source files:** `app/platform/[tenantKey]/tags/page.tsx`, `components/crm/tags/tag-dialog.tsx`, `components/crm/tags/tag-color-picker.tsx`
 
 - [x] tag-01 admin creates a tag from the Tags page
@@ -176,6 +195,8 @@ member holding the CRM User role); every record they create is `E2E`-prefixed an
 ---
 
 ## Journey 9: Saved Views (7 checkpoints) — `journeys/09-saved-views.spec.ts`
+
+**Routes:** `/platform/[tenantKey]/people`, `/platform/[tenantKey]/organizations`, `/platform/[tenantKey]/deals`
 
 **Source files:** `components/crm/view-bar.tsx`, `components/crm/simple-select.tsx`, `lib/crm/views.ts`
 
@@ -190,6 +211,8 @@ member holding the CRM User role); every record they create is `E2E`-prefixed an
 ---
 
 ## Journey 10: Settings (10 checkpoints) — `journeys/10-settings.spec.ts`
+
+**Routes:** `/platform/[tenantKey]/settings`
 
 **Source files:** `app/platform/[tenantKey]/settings/page.tsx`, `components/crm/settings/pipelines-tab.tsx`, `components/crm/settings/lead-sources-tab.tsx`, `components/crm/settings/about-tab.tsx`, `components/crm/settings/utils.ts`, `lib/crm/permissions.ts`
 
@@ -208,6 +231,8 @@ member holding the CRM User role); every record they create is `E2E`-prefixed an
 
 ## Journey 11: Home Dashboard (7 checkpoints) — `journeys/11-dashboard.spec.ts`
 
+**Routes:** `/platform/[tenantKey]`
+
 **Source files:** `app/platform/[tenantKey]/page.tsx`, `components/crm/dashboard/deals-by-stage-chart.tsx`, `components/crm/dashboard/onboarding-card.tsx`, `components/crm/dashboard/panel.tsx`, `components/crm/dashboard/recent-lists.tsx`, `components/crm/dashboard/up-next-list.tsx`, `components/crm/dashboard/use-dashboard-data.ts`, `components/crm/dashboard/won-lost-chart.tsx`, `components/crm/stat-card.tsx`, `components/crm/info-tip.tsx`
 
 - [x] dash-01 admin sees the six stat cards
@@ -220,7 +245,9 @@ member holding the CRM User role); every record they create is `E2E`-prefixed an
 
 ---
 
-## Journey 12: Notifications (3 checkpoints) — `journeys/12-notifications.spec.ts`
+## Journey 12: Notifications (5 checkpoints) — `journeys/12-notifications.spec.ts`
+
+**Routes:** `/platform/[tenantKey]/notifications[/id]`
 
 **Source files:** `app/platform/[tenantKey]/notifications/[[...id]]/page.tsx`
 
@@ -232,9 +259,11 @@ member holding the CRM User role); every record they create is `E2E`-prefixed an
 
 ---
 
-## Journey 13: Member View (7 checkpoints) — `journeys/13-member-view.spec.ts`
+## Journey 13: Member View (8 checkpoints) — `journeys/13-member-view.spec.ts`
 
-**Source files:** `app/platform/[tenantKey]/layout.tsx`, `components/crm/admin-mode-switch.tsx`, `lib/crm/permissions.ts`
+**Routes:** `/platform/[tenantKey]`, `/platform/[tenantKey]/people`, `/platform/[tenantKey]/organizations`, `/platform/[tenantKey]/deals`, `/platform/[tenantKey]/activities`, `/platform/[tenantKey]/tags`, `/platform/[tenantKey]/settings`, `/platform/[tenantKey]/notifications[/id]`
+
+**Source files:** `app/platform/[tenantKey]/layout.tsx`, `components/crm/admin-mode-switch.tsx`, `lib/crm/permissions.ts`, `hooks/use-members.ts`
 
 - [x] mem-01 member lands on home with the six rows
 - [x] mem-02 member sees no Settings, no Admin mode switch and no Management
@@ -248,6 +277,8 @@ member holding the CRM User role); every record they create is `E2E`-prefixed an
 ---
 
 ## Journey 14: Mobile View (8 checkpoints) — `journeys/14-mobile-view.spec.ts`
+
+**Routes:** `/platform/[tenantKey]`, `/platform/[tenantKey]/people`, `/platform/[tenantKey]/organizations`, `/platform/[tenantKey]/deals`, `/platform/[tenantKey]/activities`, `/platform/[tenantKey]/tags`, `/platform/[tenantKey]/settings`, `/platform/[tenantKey]/notifications[/id]`
 
 **Source files:** `app/platform/[tenantKey]/page.tsx`, `app/platform/[tenantKey]/people/page.tsx`, `app/platform/[tenantKey]/organizations/page.tsx`, `app/platform/[tenantKey]/deals/page.tsx`, `app/platform/[tenantKey]/activities/page.tsx`, `app/platform/[tenantKey]/tags/page.tsx`, `app/platform/[tenantKey]/settings/page.tsx`, `app/platform/[tenantKey]/notifications/[[...id]]/page.tsx`, `components/crm/app-sidebar.tsx`, `components/crm/top-bar.tsx`, `components/crm/organizations/organization-dialog.tsx`
 
@@ -264,7 +295,9 @@ member holding the CRM User role); every record they create is `E2E`-prefixed an
 
 ## Journey 15: Error States (7 checkpoints) — `journeys/15-error-states.spec.ts`
 
-**Source files:** `app/platform/[tenantKey]/people/[id]/page.tsx`, `app/platform/[tenantKey]/organizations/[id]/page.tsx`, `app/platform/[tenantKey]/deals/[id]/page.tsx`, `components/crm/empty-state.tsx`, `components/crm/load-error.tsx`, `lib/crm/api.ts`, `lib/crm/errors.ts`
+**Routes:** `/platform/[tenantKey]/people`, `/platform/[tenantKey]/people/[id]`, `/platform/[tenantKey]/organizations/[id]`, `/platform/[tenantKey]/deals/[id]`, `any unknown path`
+
+**Source files:** `app/platform/[tenantKey]/people/[id]/page.tsx`, `app/platform/[tenantKey]/organizations/[id]/page.tsx`, `app/platform/[tenantKey]/deals/[id]/page.tsx`, `components/crm/empty-state.tsx`, `components/crm/load-error.tsx`, `lib/crm/api.ts`, `lib/crm/errors.ts`, `app/not-found.tsx`, `components/crm/error-view.tsx`
 
 - [x] err-01 an unknown person shows the not-found state
 - [x] err-02 an unknown organization shows the not-found state
@@ -278,6 +311,8 @@ member holding the CRM User role); every record they create is `E2E`-prefixed an
 
 ## Journey 16: UI Render Console Errors (2 checkpoints) — `journeys/16-ui-render-console-errors.spec.ts`
 
+**Routes:** `/platform/[tenantKey]`, `/platform/[tenantKey]/people`, `/platform/[tenantKey]/organizations`, `/platform/[tenantKey]/deals`, `/platform/[tenantKey]/activities`, `/platform/[tenantKey]/tags`, `/platform/[tenantKey]/settings`, `/platform/[tenantKey]/notifications[/id]`
+
 **Source files:** `app/platform/[tenantKey]/page.tsx`, `app/platform/[tenantKey]/people/page.tsx`, `app/platform/[tenantKey]/organizations/page.tsx`, `app/platform/[tenantKey]/deals/page.tsx`, `app/platform/[tenantKey]/activities/page.tsx`, `app/platform/[tenantKey]/tags/page.tsx`, `app/platform/[tenantKey]/settings/page.tsx`, `app/platform/[tenantKey]/notifications/[[...id]]/page.tsx`
 
 - [x] con-01 every page renders for the admin without console errors
@@ -286,6 +321,8 @@ member holding the CRM User role); every record they create is `E2E`-prefixed an
 ---
 
 ## Journey 17: Accessibility (4 checkpoints) — `journeys/17-accessibility-wcag.spec.ts`
+
+**Routes:** `/platform/[tenantKey]`, `/platform/[tenantKey]/people`, `/platform/[tenantKey]/organizations`, `/platform/[tenantKey]/deals`, `/platform/[tenantKey]/activities`, `/platform/[tenantKey]/tags`, `/platform/[tenantKey]/settings`, `/platform/[tenantKey]/notifications[/id]`
 
 **Source files:** `app/platform/[tenantKey]/page.tsx`, `app/platform/[tenantKey]/people/page.tsx`, `app/platform/[tenantKey]/organizations/page.tsx`, `app/platform/[tenantKey]/deals/page.tsx`, `app/platform/[tenantKey]/activities/page.tsx`, `app/platform/[tenantKey]/tags/page.tsx`, `app/platform/[tenantKey]/settings/page.tsx`, `app/platform/[tenantKey]/notifications/[[...id]]/page.tsx`
 
@@ -298,6 +335,8 @@ member holding the CRM User role); every record they create is `E2E`-prefixed an
 
 ## Journey 18: Sample Data (6 checkpoints) — `journeys/18-sample-data.spec.ts`
 
+**Routes:** `/platform/[tenantKey]`, `/platform/[tenantKey]/people`, `/platform/[tenantKey]/people/[id]`, `/platform/[tenantKey]/organizations`, `/platform/[tenantKey]/deals`, `/platform/[tenantKey]/activities`, `/platform/[tenantKey]/tags`, `/platform/[tenantKey]/settings`
+
 **Source files:** `app/platform/[tenantKey]/page.tsx`, `app/platform/[tenantKey]/people/page.tsx`, `app/platform/[tenantKey]/people/[id]/page.tsx`, `app/platform/[tenantKey]/organizations/page.tsx`, `app/platform/[tenantKey]/deals/page.tsx`, `app/platform/[tenantKey]/activities/page.tsx`, `app/platform/[tenantKey]/tags/page.tsx`, `components/house/sample-notice.tsx`, `components/house/upgrade-modal.tsx`, `lib/crm/sample/respond.ts`, `lib/crm/permissions.ts`
 
 - [x] smp-01 home carries the sample notice and the sample's recent deals
@@ -305,11 +344,13 @@ member holding the CRM User role); every record they create is `E2E`-prefixed an
 - [x] smp-03 Organizations, Deals, Activities and Tags show the sample's rows
 - [x] smp-04 creating a person opens the upgrade dialog and reaches no platform
 - [x] smp-05 the sample is everyone's to administer: the Settings row and the Admin mode switch
-- [x] smp-06 the upgrade dialog's Upgrade for free opens the CRM's $0 checkout (skips until web-containers carries `checkoutUrl`, iblai-web-frontend#2195)
+- [x] smp-06 the upgrade dialog's Upgrade for free opens the CRM's $0 checkout
 
 ---
 
 ## Journey 19: House (16 checkpoints) — `journeys/19-house.spec.ts`
+
+**Routes:** `/platform/[tenantKey]`, `/platform/[tenantKey]/people`, `/platform/[tenantKey]/onboarding[/agentId]`
 
 **Source files:** `app/platform/[tenantKey]/onboarding/[[...agentId]]/page.tsx`, `components/house/first-run-gate.tsx`, `components/house/onboarding-page.tsx`, `components/house/organization-preview.tsx`, `components/house/sample-notice.tsx`, `components/house/upgrade-modal.tsx`, `components/house/credit-badge.tsx`, `components/crm/app-sidebar.tsx`, `components/crm/top-bar.tsx`, `components/crm/account-sheet.tsx`, `lib/iblai/house-journeys.ts`, `providers/iblai-providers.tsx`
 

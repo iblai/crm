@@ -21,6 +21,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          # The base branch's history: the per-file coverage gate and the registry diff against it.
+          fetch-depth: 0
       - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
@@ -30,9 +32,15 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm lint
       - run: pnpm format:check
-      - run: pnpm i18n:check
-      - run: pnpm e2e:coverage
-      - run: pnpm test:coverage
+      - run: pnpm copy:check
+      - run: pnpm test
+      - name: Registry and per-file coverage against the pull request's base
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_BRANCH: origin/${{ github.base_ref }}
+        run: |
+          node e2e/scripts/check-journey-coverage.mjs --no-regress
+          pnpm test:coverage
       - run: pnpm build
         env:
           NEXT_PUBLIC_MAIN_TENANT_KEY: main

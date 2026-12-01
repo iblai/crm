@@ -69,7 +69,9 @@ spec's "Waiting on the Platform and the SDK".
   - cmdk (⌘K)
   - date-fns, sonner and lucide-react
   - Tauri 2 with the deep-link, opener and os plugins
-- Dropped: the three `@tauri-apps/*` JavaScript packages, which the first CRM imported nowhere.
+- Dropped: `@tauri-apps/plugin-opener`, which neither the app nor the SDK imports. Kept:
+  `@tauri-apps/api` and `@tauri-apps/plugin-os`, the SDK's optional peers, since web-utils
+  imports `plugin-os` at its top level and the build fails without it.
 - Added, dev-only, at the OS's versions (R5): jsdom and Testing Library (`@testing-library/react`,
   `dom` and `user-event`) for the per-file coverage gate on `.tsx`, and husky for the pre-push hook.
 
