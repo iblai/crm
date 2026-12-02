@@ -83,7 +83,8 @@
   --secondary: oklch(0.988 0.002 247.8); /* #fafbfc  surface */
   --secondary-foreground: oklch(0.521 0.022 255.6); /* #616a76 */
   --muted: oklch(0.988 0.002 247.8); /* #fafbfc */
-  --muted-foreground: oklch(0.573 0.021 258.4); /* #717985  text-secondary */
+  /* #717985 (the SDK's) is 4.4:1 on white; darkened to pass AA on white, #f5f7fb and the #eef6fc selection tint (FR-116). */
+  --muted-foreground: oklch(0.545 0.02 261.3); /* #6a707c  text-secondary */
   --accent: oklch(0.967 0.003 264.5); /* #f3f4f6  hover-bg */
   --accent-foreground: oklch(0.521 0.022 255.6); /* #616a76 */
   --destructive: oklch(0.637 0.208 25.3); /* #ef4444  error */

@@ -6,7 +6,7 @@
  * ordering and paging follow the DM's list parameters (`lib/crm/types.ts`).
  */
 import type { Deal, Paginated, PipelineStage, PlatformMember } from "../types";
-import { buildSample, sampleMembers, type Sample, type SampleVisitor } from "./data";
+import { buildSample, type Sample, type SampleVisitor } from "./data";
 
 export const NOT_FOUND = Symbol("sample-not-found");
 
@@ -26,7 +26,7 @@ const str = (v: unknown) => (v === undefined || v === null ? "" : String(v));
 const has = (params: Params, name: string) => params?.[name] !== undefined && params[name] !== "";
 
 function paginate<T>(rows: T[], params: Params): Paginated<T> {
-  const size = Math.max(1, Number(params?.page_size) || 20);
+  const size = Math.max(1, Number(params?.page_size) || 50);
   const page = Math.max(1, Number(params?.page) || 1);
   return {
     count: rows.length,
@@ -41,9 +41,10 @@ function order<T>(rows: T[], ordering: unknown, fallback: string): T[] {
   const desc = key.startsWith("-");
   const field = desc ? key.slice(1) : key;
   return [...rows].sort((a, b) => {
-    const cmp = str((a as Row)[field]).localeCompare(str((b as Row)[field]), "en", {
-      numeric: true,
-    });
+    const x = str((a as Row)[field]);
+    const y = str((b as Row)[field]);
+    // As the platform's database sorts: an empty value last ascending, first descending.
+    const cmp = !x || !y ? Number(!x) - Number(!y) : x.localeCompare(y, "en", { numeric: true });
     return desc ? -cmp : cmp;
   });
 }
@@ -126,23 +127,24 @@ function list(rows: Row[], params: Params, spec: Spec, fallback: string, now: Da
   return paginate(order(filter(rows, params, spec, now), params?.ordering, fallback), params);
 }
 
+// `search` covers what each route's `search_fields` does on the platform (DM b6bb4c510).
 const SPECS = {
   persons: {
     equal: ["lifecycle_stage", "active", "owner", "organization"],
     ranges: ["created_at"],
     search: (r: Row) =>
-      `${str(r.name)} ${str(r.primary_email)} ${str(r.job_title)} ${str(r.organization_name)}`,
+      `${str(r.name)} ${str(r.primary_email)} ${str(r.job_title)} ${str(r.unique_id)}`,
   },
   organizations: {
     equal: ["owner"],
     ranges: ["created_at"],
-    search: (r: Row) => `${str(r.name)} ${str((r.address as Row | undefined)?.city)}`,
+    search: (r: Row) => str(r.name),
     name: true,
   },
   deals: {
     equal: ["status", "pipeline", "stage", "owner", "source", "person", "organization"],
     ranges: ["expected_close_date", "created_at"],
-    search: (r: Row) => `${str(r.title)} ${str(r.person_name)} ${str(r.organization_name)}`,
+    search: (r: Row) => `${str(r.title)} ${str(r.description)}`,
   },
   activities: {
     equal: ["type", "is_done", "owner", "deal", "person", "organization"],
@@ -150,8 +152,13 @@ const SPECS = {
     search: (r: Row) => `${str(r.title)} ${str(r.comment)} ${str(r.location)}`,
   },
   tags: { equal: [], ranges: ["created_at"], search: (r: Row) => str(r.name), name: true },
-  pipelines: { equal: ["code"], ranges: [], search: (r: Row) => str(r.name), name: true },
-  sources: { equal: [], ranges: [], search: (r: Row) => str(r.name) },
+  pipelines: {
+    equal: ["code", "is_default"],
+    ranges: [],
+    search: (r: Row) => `${str(r.name)} ${str(r.code)}`,
+    name: true,
+  },
+  sources: { equal: [], ranges: [], search: (r: Row) => `${str(r.name)} ${str(r.code)}` },
   favorites: {
     equal: ["person", "organization", "deal"],
     ranges: [],
@@ -327,12 +334,10 @@ export function sampleResponse(
     return found(s.people.find((p) => p.id === m![1]));
   if (path === "/search/") return search(s, params);
   if (path === "/members/") {
-    const q = String(params?.query ?? "").toLowerCase();
-    const named = (m: PlatformMember) => `${m.name ?? ""} ${m.username ?? ""}`.toLowerCase();
-    return paginate(
-      sampleMembers(visitor).filter((m) => named(m).includes(q)),
-      params,
-    );
+    const q = str(params?.query).trim().toLowerCase();
+    const hit = (m: PlatformMember) =>
+      [m.username, m.name, m.email].some((field) => str(field).toLowerCase().includes(q));
+    return paginate(order(s.members.filter(hit), "username", "username"), params);
   }
   if (path === "/overview/") return overview(s, params, now);
   if (path === "/organizations/")
@@ -348,6 +353,8 @@ export function sampleResponse(
   if ((m = path.match(/^\/pipelines\/(\d+)\/$/)))
     return Number(m[1]) === s.pipeline.id ? s.pipeline : NOT_FOUND;
   if (path === "/lead-sources/") return list(rows(s.sources), params, SPECS.sources, "name", now);
+  if ((m = path.match(/^\/lead-sources\/(\d+)\/$/)))
+    return found(s.sources.find((source) => source.id === Number(m![1])));
   if (path === "/deals/") return list(rows(s.deals), params, SPECS.deals, "-created_at", now);
   if (path === "/deals/board/") return board(s, params, now);
   if ((m = path.match(/^\/deals\/(\d+)\/history\/$/)))
@@ -355,10 +362,12 @@ export function sampleResponse(
   if ((m = path.match(/^\/deals\/(\d+)\/$/)))
     return found(s.deals.find((d) => d.id === Number(m![1])));
   if (path === "/activities/")
-    return list(rows(s.activities), params, SPECS.activities, "schedule_from", now);
+    return list(rows(s.activities), params, SPECS.activities, "-created_at", now);
   if ((m = path.match(/^\/activities\/(\d+)\/$/)))
     return found(s.activities.find((a) => a.id === Number(m![1])));
   if (path === "/tags/") return list(rows(s.tags), params, SPECS.tags, "name", now);
+  if ((m = path.match(/^\/tags\/(\d+)\/$/)))
+    return found(s.tags.find((t) => t.id === Number(m![1])));
   if (path === "/favorites/")
     return list(rows(s.favorites), params, SPECS.favorites, "-created_at", now);
   if (path === "/views/") return list(rows(s.views), params, SPECS.views, "name", now);

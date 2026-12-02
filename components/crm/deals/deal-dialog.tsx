@@ -20,11 +20,13 @@ import { Textarea } from "@/components/ui/textarea";
 import { Spinner } from "@iblai/iblai-js/web-containers";
 import { InfoTip } from "@/components/crm/info-tip";
 import { SearchPicker } from "@/components/crm/search-picker";
+import { LookupSelect } from "@/components/crm/lookup-select";
 import { SimpleSelect } from "@/components/crm/simple-select";
 import { OwnerSelect } from "@/components/crm/owner-select";
-import { openStages, useDealLookups } from "@/components/crm/deals/use-lookups";
+import { openStages, useDefaultPipeline } from "@/components/crm/deals/use-lookups";
+import { useToastApiError } from "@/components/crm/people/crm-error";
 import { useSession } from "@/hooks/use-session";
-import { errorMessage, useCreateDealMutation, useGetPersonQuery } from "@/lib/crm/api";
+import { useCreateDealMutation, useGetPersonQuery, useGetPipelineQuery } from "@/lib/crm/api";
 import type { Deal } from "@/lib/crm/types";
 import config from "@/lib/iblai/config";
 import { cn } from "@/lib/utils";
@@ -67,8 +69,10 @@ export function DealDialog({
     t("dialog.fieldAbout", { field: t(`fields.${field}`).toLowerCase() });
   const router = useRouter();
   const { href, userId } = useSession();
-  const lookups = useDealLookups({ skip: !open });
+  // The page's pipeline, else the platform's default; without either, none is picked (FR-057).
+  const defaults = useDefaultPipeline({ skip: !open || !!defaultPipeline });
   const [createDeal, { isLoading }] = useCreateDealMutation();
+  const toastApiError = useToastApiError();
 
   const [title, setTitle] = useState("");
   const [personId, setPersonId] = useState("");
@@ -111,14 +115,16 @@ export function DealDialog({
     if (defaultPipeline) setPipelineId(String(defaultPipeline));
   }, [open, defaultPerson, defaultOrganization, defaultPipeline, userId]);
 
-  // Default the pipeline once the list arrives.
+  // Default the pipeline once the platform names its default.
   useEffect(() => {
     if (!open) return;
-    const fallback = defaultPipeline ?? lookups.defaultPipeline?.id;
+    const fallback = defaultPipeline ?? defaults.pipeline?.id;
     if (fallback && !pipelineId) setPipelineId(String(fallback));
-  }, [open, defaultPipeline, lookups.defaultPipeline, pipelineId]);
+  }, [open, defaultPipeline, defaults.pipeline, pipelineId]);
 
-  const pipeline = lookups.pipelineById.get(Number(pipelineId));
+  const { currentData: pipeline } = useGetPipelineQuery(Number(pipelineId), {
+    skip: !open || !pipelineId,
+  });
   const stages = useMemo(() => openStages(pipeline), [pipeline]);
 
   // Keep the stage inside the selected pipeline; one without stages leaves none.
@@ -138,7 +144,9 @@ export function DealDialog({
     return [...all].filter(Boolean).map((c) => ({ value: c, label: c }));
   }, []);
 
-  const valid = title.trim().length > 0 && !!personId && !!pipelineId && !!stageId;
+  // 0 or more, at most twelve whole digits: the platform's decimal (FR-055).
+  const valueOk = !value.trim() || /^(\d{1,12}(\.\d*)?|\.\d+)$/.test(value.trim());
+  const valid = title.trim().length > 0 && !!personId && !!pipelineId && !!stageId && valueOk;
 
   const submit = async () => {
     setTouched(true);
@@ -162,7 +170,7 @@ export function DealDialog({
       onCreated?.(deal);
       router.push(href(`/deals/${deal.id}`));
     } catch (err) {
-      toast.error(errorMessage(err, t("toast.createFailed")));
+      toastApiError(err, t("toast.createFailed"));
     }
   };
 
@@ -226,13 +234,17 @@ export function DealDialog({
               <Label>{t("fields.pipeline")}</Label>
               <InfoTip label={about("pipeline")}>{t("dialog.pipelineHint")}</InfoTip>
             </div>
-            <SimpleSelect
-              value={pipelineId}
-              onChange={setPipelineId}
-              options={lookups.pipelines.map((p) => ({ value: String(p.id), label: p.name }))}
-              placeholder={t("fields.pipeline")}
-              aria-label={t("fields.pipeline")}
+            <LookupSelect
+              kind="pipeline"
+              value={pipelineId ? Number(pipelineId) : null}
+              onChange={(id) => setPipelineId(id ? String(id) : "")}
+              label={t("fields.pipeline")}
+              size="default"
+              className="w-full"
             />
+            {!pipelineId && defaults.noDefault ? (
+              <p className="text-muted-foreground text-xs">{t("dialog.noDefault")}</p>
+            ) : null}
           </div>
           <div className="grid gap-1.5">
             <div className="flex items-center gap-1">
@@ -265,7 +277,14 @@ export function DealDialog({
               value={value}
               onChange={(e) => setValue(e.target.value)}
               placeholder="0"
+              aria-invalid={!valueOk || undefined}
+              aria-describedby={valueOk ? undefined : "deal-value-error"}
             />
+            {valueOk ? null : (
+              <p id="deal-value-error" className="text-destructive text-xs">
+                {t("dialog.valueInvalid")}
+              </p>
+            )}
           </div>
           <div className="grid gap-1.5">
             <div className="flex items-center gap-1">
@@ -285,14 +304,14 @@ export function DealDialog({
               <Label>{t("fields.source")}</Label>
               <InfoTip label={about("source")}>{t("dialog.sourceHint")}</InfoTip>
             </div>
-            <SimpleSelect
-              value={sourceId}
-              onChange={setSourceId}
-              options={lookups.sources.map((s) => ({ value: String(s.id), label: s.name }))}
-              allowEmpty
+            <LookupSelect
+              kind="source"
+              value={sourceId ? Number(sourceId) : null}
+              onChange={(id) => setSourceId(id ? String(id) : "")}
+              label={t("fields.source")}
               emptyLabel={t("fields.noSource")}
-              placeholder={t("fields.noSource")}
-              aria-label={t("fields.source")}
+              size="default"
+              className="w-full"
             />
           </div>
           <div className="grid gap-1.5">

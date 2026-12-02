@@ -196,4 +196,46 @@ test.describe("Journey 10: Settings — touch pass", () => {
       await expect(shell.toast("Pipeline deleted")).toBeVisible({ timeout: 20_000 });
     }
   });
+
+  test("set-11: Rotten after or a stage probability out of range is refused in place, and nothing is sent", async ({
+    shell,
+    page,
+    settings,
+    dialogs,
+  }) => {
+    const name = pipelineName();
+    await shell.goto("/settings");
+    await settings.newPipeline.click();
+    await dialogs.createPipeline(name);
+    await expect(shell.toast(`Pipeline “${name}” created`)).toBeVisible({ timeout: 20_000 });
+    const patches: string[] = [];
+    page.on("request", (r) => {
+      if (r.method() === "PATCH" && r.url().includes("/api/crm/pipelines/")) patches.push(r.url());
+    });
+    try {
+      await settings.selectPipeline(name);
+      await settings.addStage.click();
+      await dialogs.addStage("Qualify");
+      await expect(shell.toast("Stage added")).toBeVisible({ timeout: 20_000 });
+      for (const [shown, field, typed, why] of [
+        ["30", "Rotten after", "-3", "Enter a whole number of days; 0 means never."],
+        ["50", "Probability of Qualify", "150", "Enter a whole number from 0 to 100."],
+      ]) {
+        await settings.main.getByRole("button", { name: shown, exact: true }).click();
+        const input = settings.main.getByRole("spinbutton", { name: field });
+        await input.fill(typed);
+        await input.press("Enter");
+        await expect(settings.main.getByText(why)).toBeVisible();
+        await expect(input).toHaveAttribute("aria-invalid", "true");
+        await input.press("Escape");
+        await expect(settings.main.getByRole("button", { name: shown, exact: true })).toBeVisible();
+      }
+      expect(patches).toEqual([]);
+    } finally {
+      await page.reload();
+      await settings.selectPipeline(name);
+      await settings.removePipeline();
+      await expect(shell.toast("Pipeline deleted")).toBeVisible({ timeout: 20_000 });
+    }
+  });
 });

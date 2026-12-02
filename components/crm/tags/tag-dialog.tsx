@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { useTranslations } from "next-intl";
 import {
@@ -17,7 +17,8 @@ import { Label } from "@/components/ui/label";
 import { Spinner } from "@iblai/iblai-js/web-containers";
 import { TagChip } from "@/components/crm/tag-chip";
 import { TagColorSwatches, isValidHex } from "@/components/crm/tags/tag-color-picker";
-import { errorMessage, errorStatus, useCreateTagMutation } from "@/lib/crm/api";
+import { useToastApiError } from "@/components/crm/people/crm-error";
+import { useCreateTagMutation } from "@/lib/crm/api";
 import type { Tag } from "@/lib/crm/types";
 import { truncate } from "@/lib/crm/format";
 
@@ -36,10 +37,13 @@ export function TagDialog({
   const t = useTranslations("tags");
   const tc = useTranslations("common");
   const [create, { isLoading }] = useCreateTagMutation();
+  const toastApiError = useToastApiError();
   const [name, setName] = useState("");
   const [picked, setPicked] = useState<string | null>(null);
   const color = picked ?? defaultColor;
   const [touched, setTouched] = useState(false);
+  // Held from a send until it is refused or the dialog opens again: one request per submission.
+  const sending = useRef(false);
 
   // Reset on open only; the suggested colour shows until the user picks one.
   useEffect(() => {
@@ -47,6 +51,7 @@ export function TagDialog({
     setName("");
     setPicked(null);
     setTouched(false);
+    sending.current = false;
   }, [open]);
 
   const nameMissing = !name.trim();
@@ -54,16 +59,16 @@ export function TagDialog({
 
   const submit = async () => {
     setTouched(true);
-    if (nameMissing || colorInvalid) return;
+    if (sending.current || nameMissing || colorInvalid) return;
+    sending.current = true;
     try {
       const tag = await create({ name: name.trim(), color }).unwrap();
       toast.success(t("dialog.created", { name: truncate(tag.name) }));
       onCreated?.(tag);
       onOpenChange(false);
     } catch (err) {
-      toast.error(
-        errorStatus(err) === 403 ? tc("errorForbidden") : errorMessage(err, tc("errorGeneric")),
-      );
+      sending.current = false;
+      toastApiError(err);
     }
   };
 
@@ -105,7 +110,12 @@ export function TagDialog({
 
           <div className="flex items-center gap-2 rounded-lg bg-[#fafbfc] px-3 py-2.5">
             <span className="text-muted-foreground text-[11px]">{t("dialog.preview")}</span>
-            <TagChip tag={{ name: name.trim() || t("dialog.previewPlaceholder"), color }} />
+            <TagChip
+              tag={{
+                name: name.trim() || t("dialog.previewPlaceholder"),
+                color: colorInvalid ? "" : color,
+              }}
+            />
           </div>
         </div>
 
@@ -113,7 +123,11 @@ export function TagDialog({
           <Button variant="outline" onClick={() => onOpenChange(false)} disabled={isLoading}>
             {tc("cancel")}
           </Button>
-          <Button className="ibl-button-primary" onClick={() => void submit()} disabled={isLoading}>
+          <Button
+            className="ibl-button-primary"
+            onClick={() => void submit()}
+            disabled={isLoading || colorInvalid}
+          >
             {isLoading ? <Spinner size="sm" className="size-4 text-current" /> : null}
             {t("dialog.submit")}
           </Button>

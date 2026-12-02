@@ -1,3 +1,5 @@
+import type { CrmApiError } from "./types";
+
 /** The DRF messages the CRM meets, by `fieldErrors` key; any other reads as the DM wrote it. */
 const KNOWN_MESSAGES = [
   [/^Enter a valid email address\.$/, "invalidEmail"],
@@ -55,6 +57,42 @@ export function detailFromBody(data: unknown): string {
 export function protectedCount(err: unknown): number {
   const data = (err as { data?: { protected_by?: Record<string, number> } } | null)?.data;
   return Object.values(data?.protected_by ?? {}).reduce((sum, n) => sum + n, 0);
+}
+
+/** The DM's own words for a failure, or the caller's translated fallback. */
+export function errorMessage(err: unknown, fallback: string): string {
+  if (!err || typeof err !== "object") return fallback;
+  const e = err as Partial<CrmApiError> & { error?: string; message?: string };
+  if (typeof e.detail === "string" && e.detail) return e.detail;
+  if (typeof e.error === "string" && e.error) return e.error;
+  if (typeof e.message === "string" && e.message) return e.message;
+  return fallback;
+}
+
+export function errorStatus(err: unknown): number | string | undefined {
+  if (!err || typeof err !== "object") return undefined;
+  return (err as Partial<CrmApiError>).status;
+}
+
+/** The catalog's words for the failures no field explains (FR-113). */
+export interface FailureWords {
+  forbidden: string;
+  network: string;
+  protectedBy: (count: number) => string;
+}
+
+/**
+ * A failed request in the user's words (FR-113): one permission message, one for no connection,
+ * the deals that still reference a record, else the DM's own words or `fallback`. A sample write
+ * says nothing: the upgrade dialog answers it (FR-100).
+ */
+export function failureText(err: unknown, fallback: string, words: FailureWords): string | null {
+  const status = errorStatus(err);
+  if (status === "SAMPLE") return null;
+  if (status === 403) return words.forbidden;
+  if (status === "FETCH_ERROR") return words.network;
+  const count = status === 409 ? protectedCount(err) : 0;
+  return count > 0 ? words.protectedBy(count) : errorMessage(err, fallback);
 }
 
 const NOTICES = { "400": "badRequest", "403": "forbidden", "404": "notFound" } as const;

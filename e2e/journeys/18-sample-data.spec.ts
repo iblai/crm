@@ -11,7 +11,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { test, expect } from "../fixtures/crm-test";
-import { MEMBER_EMAIL, MEMBER_PASSWORD } from "../fixtures/test-data";
+import { MEMBER_EMAIL, MEMBER_PASSWORD, SDK } from "../fixtures/test-data";
 import { Dialogs } from "../page-objects/dialogs.page";
 import { ListPage } from "../page-objects/list.page";
 import { Shell } from "../page-objects/shell.page";
@@ -98,8 +98,7 @@ test.describe("Journey 18: Sample Data — the community organization", () => {
     }
   });
 
-  // fixme: the SDK's upgrade dialog is its plan picker ("Choose Your Plan") and has no "Upgrade for free" (spec Changes; T135)
-  test.fixme("smp-04: creating a person opens the upgrade dialog and reaches no platform", async ({
+  test("smp-04: creating a person opens the plan picker alone, and reaches no platform", async ({
     memberPage,
   }) => {
     const writes: string[] = [];
@@ -113,11 +112,12 @@ test.describe("Journey 18: Sample Data — the community organization", () => {
     await expect(people.row("Ava Thompson").first()).toBeVisible({ timeout: 30_000 });
     await people.newButton.click();
     await new Dialogs(memberPage).createPerson({ name: "E2E Sample Visitor" });
-    await expect(
-      memberPage.getByRole("dialog").filter({ hasText: "Upgrade for free" }),
-    ).toBeVisible({
+    await expect(memberPage.getByRole("dialog", { name: SDK.planPicker })).toBeVisible({
       timeout: 15_000,
     });
+    // No failure toast beside it (FR-100): it would show within the same second.
+    await memberPage.waitForTimeout(1_500);
+    await expect(memberPage.locator("[data-sonner-toast]")).toHaveCount(0);
     expect(writes).toEqual([]);
   });
 
@@ -131,8 +131,7 @@ test.describe("Journey 18: Sample Data — the community organization", () => {
     await expect(shell.adminMode).toBeVisible();
   });
 
-  // fixme: the SDK's upgrade dialog is its plan picker ("Choose Your Plan") and has no "Upgrade for free" (spec Changes; T135)
-  test.fixme("smp-06: the upgrade dialog's Upgrade for free opens the CRM's $0 checkout", async ({
+  test("smp-06: the notice's Create Your Platform offers Choose Free, the CRM's $0 checkout", async ({
     memberPage,
   }) => {
     test.skip(
@@ -151,7 +150,10 @@ test.describe("Journey 18: Sample Data — the community organization", () => {
       .getByTestId("sample-notice")
       .getByRole("button", { name: "Create Your Platform" })
       .click();
-    await memberPage.getByRole("dialog").getByRole("button", { name: "Upgrade for free" }).click();
+    await memberPage
+      .getByRole("dialog", { name: SDK.planPicker })
+      .getByRole("button", { name: "Choose Free" })
+      .click();
     await expect
       .poll(() => checkout)
       .toContain("/api/service/stripe/checkout/redirect/credits-free-plan/");

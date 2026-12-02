@@ -29,10 +29,12 @@ import type {
   DealListParams,
   Favorite,
   FavoriteInput,
+  FavoriteListParams,
   HistoryEntry,
   LeadSource,
   LeadSourceInput,
   LeadSourceListParams,
+  MemberListParams,
   Organization,
   OrganizationInput,
   OrganizationListParams,
@@ -269,11 +271,8 @@ export const crmApi = createApi({
     }),
 
     // ------------------------------------------------------------- Members
-    listMembers: builder.query<Paginated<PlatformMember>, { query?: string } | void>({
-      query: (params) => ({
-        url: "/members/",
-        params: cleanParams({ page_size: 200, query: params?.query }),
-      }),
+    listMembers: builder.query<Paginated<PlatformMember>, MemberListParams | void>({
+      query: (params) => ({ url: "/members/", params: cleanParams(params ?? undefined) }),
     }),
 
     // ------------------------------------------------------- Organizations
@@ -435,6 +434,10 @@ export const crmApi = createApi({
       }),
       providesTags: (res) => listTags("LeadSource", res?.results),
     }),
+    getLeadSource: builder.query<LeadSource, number>({
+      query: (id) => `/lead-sources/${id}/`,
+      providesTags: (_r, _e, id) => [{ type: "LeadSource", id }],
+    }),
     createLeadSource: builder.mutation<LeadSource, LeadSourceInput>({
       query: (body) => ({ url: "/lead-sources/", method: "POST", body }),
       invalidatesTags: [{ type: "LeadSource", id: LIST }],
@@ -591,6 +594,10 @@ export const crmApi = createApi({
       }),
       providesTags: (res) => listTags("Tag", res?.results),
     }),
+    getTag: builder.query<Tag, number>({
+      query: (id) => `/tags/${id}/`,
+      providesTags: (_r, _e, id) => [{ type: "Tag", id }],
+    }),
     createTag: builder.mutation<Tag, TagInput>({
       query: (body) => ({ url: "/tags/", method: "POST", body }),
       invalidatesTags: [{ type: "Tag", id: LIST }],
@@ -612,7 +619,7 @@ export const crmApi = createApi({
     }),
 
     // ----------------------------------------------------------- Favorites
-    listFavorites: builder.query<Paginated<Favorite>, FavoriteInput | void>({
+    listFavorites: builder.query<Paginated<Favorite>, FavoriteListParams | void>({
       query: (params) => ({
         url: "/favorites/",
         params: cleanParams({ page_size: 100, ...params }),
@@ -629,11 +636,11 @@ export const crmApi = createApi({
     }),
 
     // --------------------------------------------------------- Saved views
-    listSavedViews: builder.query<Paginated<SavedView>, { object_type?: SavedViewObject } | void>({
-      query: (params) => ({
-        url: "/views/",
-        params: cleanParams({ page_size: 100, ...params }),
-      }),
+    listSavedViews: builder.query<
+      Paginated<SavedView>,
+      { object_type: SavedViewObject; search?: string; page?: number; page_size?: number }
+    >({
+      query: (params) => ({ url: "/views/", params: cleanParams(params) }),
       providesTags: (res) => listTags("SavedView", res?.results),
     }),
     createSavedView: builder.mutation<SavedView, SavedViewInput>({
@@ -690,6 +697,7 @@ export const {
   useDeleteStageMutation,
   useReorderStagesMutation,
   useListLeadSourcesQuery,
+  useGetLeadSourceQuery,
   useCreateLeadSourceMutation,
   useUpdateLeadSourceMutation,
   useDeleteLeadSourceMutation,
@@ -713,6 +721,7 @@ export const {
   useDeleteActivityMutation,
   useMarkActivityDoneMutation,
   useListTagsQuery,
+  useGetTagQuery,
   useCreateTagMutation,
   useUpdateTagMutation,
   useDeleteTagMutation,
@@ -725,17 +734,4 @@ export const {
   useDeleteSavedViewMutation,
 } = crmApi;
 
-/** The DM's own words for a failure, or the caller's translated fallback. */
-export function errorMessage(err: unknown, fallback: string): string {
-  if (!err || typeof err !== "object") return fallback;
-  const e = err as Partial<CrmApiError> & { error?: string; message?: string };
-  if (typeof e.detail === "string" && e.detail) return e.detail;
-  if (typeof e.error === "string" && e.error) return e.error;
-  if (typeof e.message === "string" && e.message) return e.message;
-  return fallback;
-}
-
-export function errorStatus(err: unknown): number | string | undefined {
-  if (!err || typeof err !== "object") return undefined;
-  return (err as Partial<CrmApiError>).status;
-}
+export { errorMessage, errorStatus } from "./errors";

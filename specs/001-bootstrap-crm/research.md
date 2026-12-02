@@ -20,12 +20,13 @@ here.
 
 - **Decision**: the port starts on the first CRM's exact pin, `@iblai/iblai-js` 3.1.0, so the
   copied app's checks start from a known baseline. Its first change after the copy, before any
-  feature refactor, moves the pin to 3.2.0, the latest release (published 2026-11-30 18:06 UTC:
-  web-containers 2.2.0, web-utils 3.1.0, data-layer 2.2.0). That change re-runs every journey,
-  like any SDK upgrade (Principle VI). The pin is always exact. Six SDK gaps are listed, and
-  none goes through a paired SDK checkout: the maintainer decided on 2026-12-01 that this rebuild
-  changes no SDK (constitution 2.4.0). Chinese in the Profile dialog, once a gap too, no longer
-  matters now that the CRM is English only (R15):
+  feature refactor, moves the pin to 3.6.0, the latest release (published 2026-12-01 16:23 UTC:
+  web-containers 2.6.0, web-utils 3.2.0, data-layer 2.4.0; the maintainer chose it over 3.2.0 on
+  2026-12-02). That change re-runs every journey, like any SDK upgrade (Principle VI). The pin is
+  always exact. Six SDK gaps were listed, rechecked on 3.6.0, and none goes through a paired SDK
+  checkout: the maintainer decided on 2026-12-01 that this rebuild changes no SDK (constitution
+  2.4.0). Chinese in the Profile dialog, once a gap too, no longer matters now that the CRM is
+  English only (R15):
   1. **"Organizations" and "Organization settings".** These are the profile menu's chooser and
      the account dialog. No prop renames them. The only lever is the `messages` override of
      `WebContainersI18nProvider`, which would make the CRM differ from the OS. The fix is a
@@ -39,16 +40,21 @@ here.
      `aria-hidden` behind; the port's `components/radix-pointer-events-guard.tsx` recovers. The
      fix belongs in web-containers (the dialog opened from `chat-input-form.tsx` at SDK
      4accc69b0).
-  4. **The voice input under React Strict Mode** wedges on the dev double-mount, so the port
-     turns `reactStrictMode` off. The fix belongs in web-utils' `use-voice-chat.ts`.
-  5. **Session tokens in the console**: web-utils logs them (`providers/auth-provider.tsx`). The
-     port drops any console line carrying a stored token, in every environment (spec FR-018).
+  4. **The voice input under React Strict Mode** wedged on the dev double-mount, so the port
+     turned `reactStrictMode` off. Fixed for the CRM on 3.6.0: web-containers 2.6.0's chat input
+     uses its own `chat/hooks/use-voice-chat.js`, which sets `mounted.current = true` again, and
+     no SDK component the CRM renders imports web-utils' `useVoiceChat` (still unfixed), so Strict
+     Mode is back on (T035).
+  5. **Session tokens in the console**: web-utils logs them (`providers/auth-provider.tsx`); on
+     3.6.0 (web-utils 3.2.0) its `[auth-redirect]` lines print the whole of `localStorage` and the
+     DM token on every protected-route check. The port drops any console line carrying a stored
+     token, in every environment (spec FR-018).
   6. **The muted grey**: `--muted-foreground` #717985 measures 4.39:1 on white, below AA, in the
      SDK's `base.css` and in base's `iblai-styles.css`, which `app/iblai-styles.css` copies. The
      port darkens its own copy (T057) (spec FR-116).
 
-  Gaps 3 to 6 are local workarounds, which stay while the SDK doesn't change (constitution I,
-  2.4.0); the spec lists each, and each goes if a release fixes it after all.
+  Gaps 3, 5 and 6 are local workarounds, which stay while the SDK doesn't change (constitution I,
+  2.4.0); the spec lists each, and each goes if a release fixes it after all, as gap 4's did.
 
   Settled (T034): the server `localStorage` polyfill in `next.config.ts` and the dev script's
   `--no-experimental-webstorage` are not SDK workarounds. Both come from base's vibe-starter
@@ -64,11 +70,14 @@ here.
   bump should be quiet, and the journeys prove it.
 
   Caught in planning: the research agent read the registry before 3.2.0 was published and
-  reported 3.1.0 as latest. `npm view @iblai/iblai-js version` → 3.2.0.
+  reported 3.1.0 as latest. `npm view @iblai/iblai-js version` → 3.2.0, and 3.6.0 by T007
+  (2026-12-02), so the pin moved there.
 
 - **Alternatives considered**:
   - a caret range like the starter's `^3.1.0` (the constitution requires an exact pin)
-  - starting directly on 3.2.0 (that folds an SDK upgrade into the copy, so a journey failure
+  - stopping at 3.2.0, the plan's first pick (four releases behind by T007, so a second upgrade
+    and journey run would follow)
+  - starting directly on 3.6.0 (that folds an SDK upgrade into the copy, so a journey failure
     could come from either)
   - building from SDK main (not a release)
   - a local `messages` override for the two labels (breaks parity with the OS, Principle I)
@@ -100,42 +109,29 @@ here.
   (forbidden by Principle II); a board currency field and validators for other emails and phones
   (not needed; R7, R8).
 
-## R4. The pull-request journey run
+## R4. The journey run
 
-- **Decision**: a required GitHub Actions job in the CRM's own repository, on every pull
-  request (FR-121):
-  1. a frozen install, then a production build with the throwaway platform's public settings
-  2. `pnpm start` on `http://localhost:3000`, once proved to serve the standalone build (else
-     `node .next/standalone/server.js`)
-  3. Playwright's Chromium, then `pnpm test:e2e` (desktop Chrome, and journey 14 on the phone project) as the
-     saved admin and member
-  4. the HTML report and traces uploaded as artifacts
+- **Decision** (rei, 2026-12-02; constitution 2.6.0): the journeys run locally, never in CI
+  (FR-121):
+  1. a production build with `NEXT_PUBLIC_MAIN_TENANT_KEY=main` and `NEXT_PUBLIC_APP_URL` set to
+     a port the throwaway platform accepts as a return origin (`:3000` or `:3200`), the same
+     value exported to Playwright
+  2. `pnpm start` on that port (it serves the standalone build), once the CRM's own manifest
+     answers there: another app's server can hold the port
+  3. `pnpm test:e2e` (desktop Chrome, and journey 14 on the phone project) as the admin and the
+     member in the gitignored `e2e/.env.development`, made once by `pnpm e2e:accounts`
+  4. the run named where the feature is announced: its date, build and result
 
-  A `concurrency` group with no cancel-in-progress serializes runs, because the end-of-run sweep
-  deletes every `E2E`-named record on the shared throwaway platform. Missing secrets fail the job
-  loudly; it never skips.
+  The end-of-run sweep deletes every `E2E`-named record on the shared throwaway platform, so two
+  runs never overlap.
 
-- **Secrets** (repository or selected-org grants; `iblai/crm` holds none today):
-  `PLAYWRIGHT_USERNAME`, `PLAYWRIGHT_PASSWORD`, `PLAYWRIGHT_MEMBER_USERNAME`,
-  `PLAYWRIGHT_MEMBER_PASSWORD`. The pair is created once by `pnpm e2e:accounts` on the throwaway
-  platform. The token that creates them never goes to CI.
-- **Variables**: `APP_HOST=http://localhost:3000`, plus the platform's `NEXT_PUBLIC_*` addresses
-  when it is not hosted `iblai.app`, and `NEXT_PUBLIC_MAIN_TENANT_KEY=main`. The platform must
-  accept `http://localhost:3000` as a return origin.
-- **Rationale**: FR-121 and FR-123 ask for a throwaway platform with script-made accounts, on
-  every PR. The OS's central pipeline (`iblai/pr-e2e-action` → iblai-deploy-ops `pr-e2e.yml`)
-  instead:
-  - swaps a PR image into the shared stg1 stack
-  - uses the runner's accounts
-  - runs one PR at a time
-  - knows only `mentor`, `skills` and `auth`
-
-  Joining it needs platform-team work: a CRM image in `iblai-prod-images`, stg1 routing and
-  central cases.
-
-- **Alternatives considered**: the central pipeline (above); no PR run, like the SIS rebuild (the
-  CRM's constitution VI forbids it); a per-run name prefix instead of serializing (more moving
-  parts for no gain at this volume).
+- **Reversed**: the first decision, a required pull-request job (`.github/workflows/e2e.yml`,
+  T019) with the accounts in Actions secrets. The workflow is deleted, and Actions holds no
+  journey credentials.
+- **Rationale**: the maintainer's decision.
+- **Alternatives considered**: the pull-request job (reversed); the OS's central pipeline
+  (`iblai/pr-e2e-action` → iblai-deploy-ops `pr-e2e.yml`), which also runs in CI and needs
+  platform-team work.
 - **Also**: the hosted-staging touch test stays the agent-driven `npx @playwright/cli@latest`
   pass, headless Chrome, one command at a time (constitution VI). base's `touch.mjs` is being
   withdrawn, and is a crawler the constitution forbids.

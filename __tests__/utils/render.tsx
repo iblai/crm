@@ -4,7 +4,7 @@
  * request fails the test. It is the jsdom project's setup file (vitest.config.ts), so the stubs
  * are in place before a test file imports anything.
  */
-import { cleanup, render, type RenderOptions } from "@testing-library/react";
+import { cleanup, configure, render, type RenderOptions } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import type { ReactElement, ReactNode } from "react";
 import { Provider } from "react-redux";
@@ -13,10 +13,14 @@ import config from "@/lib/iblai/config";
 import messages from "@/messages/en.json";
 import { makeStore } from "@/store/iblai-store";
 
+// The coverage gate runs every file at once: a debounced search can take more than the default 1 s.
+configure({ asyncUtilTimeout: 3_000 });
+
 /** The CRM API's base, for keying replies: `` `GET ${CRM}/persons/?page=1` ``. */
 export const CRM = `${config.dmUrl()}/api/crm`;
 
-export type Reply = { status?: number; body?: unknown };
+/** A canned answer; `pending` never answers, to hold a loading state. */
+export type Reply = { status?: number; body?: unknown; pending?: boolean };
 
 const state = vi.hoisted(() => ({
   router: {
@@ -46,6 +50,19 @@ vi.mock("next/navigation", () => ({
   notFound: vi.fn<() => never>(),
 }));
 
+// What jsdom lacks: Base UI's Switch hands its click to a hidden checkbox as a PointerEvent, and
+// the cmdk pickers measure with ResizeObserver and scroll their options into view.
+vi.stubGlobal("PointerEvent", MouseEvent);
+vi.stubGlobal(
+  "ResizeObserver",
+  class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  },
+);
+Element.prototype.scrollIntoView = () => {};
+
 vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
   const request = new Request(input, init);
   const key = `${request.method} ${request.url}`;
@@ -54,14 +71,17 @@ vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
     state.unanswered.push(key);
     throw new TypeError(`No reply given for ${key}`);
   }
+  if (reply.pending) return new Promise<Response>(() => {});
   return new Response(reply.body === undefined ? null : JSON.stringify(reply.body), {
     status: reply.status ?? 200,
     headers: { "Content-Type": "application/json" },
   });
 });
 
-afterEach(() => {
+afterEach(async () => {
   cleanup();
+  // The unmount's last effects reach fetch a tick later: answer them with this test's replies.
+  await new Promise((resolve) => setTimeout(resolve, 0));
   window.localStorage.clear();
   vi.clearAllMocks();
   Object.assign(state, { pathname: "/", params: {}, searchParams: new URLSearchParams() });

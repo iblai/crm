@@ -13,7 +13,10 @@ import { LoadError } from "@/components/crm/load-error";
 import { PaginationBar } from "@/components/crm/pagination-bar";
 import { ViewBar } from "@/components/crm/view-bar";
 import { OrganizationDialog } from "@/components/crm/organizations/organization-dialog";
-import { OrganizationsTable } from "@/components/crm/organizations/organizations-table";
+import {
+  OrganizationsTable,
+  type OrganizationColumn,
+} from "@/components/crm/organizations/organizations-table";
 import { useDebounced } from "@/hooks/use-debounced";
 import { useListOrganizationsQuery } from "@/lib/crm/api";
 import type { SavedView } from "@/lib/crm/types";
@@ -69,6 +72,7 @@ export default function OrganizationsPage() {
   });
 
   const rows = data?.results ?? [];
+  const columns = draft.columns.filter((c) => c.visible).map((c) => c.id as OrganizationColumn);
   const hasFilter = Boolean(q || draft.filters.length);
 
   const selectView = (view: SavedView | null) =>
@@ -156,7 +160,7 @@ export default function OrganizationsPage() {
         ) : (
           <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-[var(--border-color,#e5e7eb)] bg-white shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
             <div className="min-h-0 flex-1 overflow-auto">
-              <OrganizationsTable organizations={rows} isLoading={isLoading} skeletonRows={10} />
+              <OrganizationsTable organizations={rows} isLoading={isLoading} columns={columns} />
             </div>
             <PaginationBar
               data={data}

@@ -1,59 +1,27 @@
 "use client";
 
-import { useMemo } from "react";
-import { useTranslations } from "next-intl";
-import { useListLeadSourcesQuery, useListPipelinesQuery } from "@/lib/crm/api";
+import { useListPipelinesQuery } from "@/lib/crm/api";
 import { sortStages } from "@/lib/crm/format";
-import type { LeadSource, Pipeline, PipelineStage } from "@/lib/crm/types";
+import type { Pipeline } from "@/lib/crm/types";
 
 /**
- * The reference data every deal surface needs: the pipelines with their
- * stages and the lead sources. Small and cached by RTK Query, so each surface
- * may call this freely. Person and organization names ride on the deal.
+ * The platform's default pipeline, asked for by itself (`is_default`), never the first of a list:
+ * a platform without one is told so, and nothing picks one in its place (FR-057).
  */
-export function useDealLookups(options?: { skip?: boolean }) {
-  const t = useTranslations("deals");
+export function useDefaultPipeline(options?: { skip?: boolean }) {
   const skip = options?.skip;
-  const {
-    data: pipelines,
-    isLoading: pipelinesLoading,
-    error: pipelinesError,
-  } = useListPipelinesQuery({ page_size: 100 }, { skip });
-  const { data: sources, isLoading: sourcesLoading } = useListLeadSourcesQuery(undefined, { skip });
-
-  const pipelineById = useMemo(
-    () => new Map<number, Pipeline>((pipelines?.results ?? []).map((p) => [p.id, p])),
-    [pipelines],
-  );
-  const stageById = useMemo(() => {
-    const map = new Map<number, PipelineStage>();
-    for (const p of pipelines?.results ?? []) for (const s of p.stages ?? []) map.set(s.id, s);
-    return map;
-  }, [pipelines]);
-  const sourceById = useMemo(
-    () => new Map<number, LeadSource>((sources?.results ?? []).map((s) => [s.id, s])),
-    [sources],
-  );
-
-  const defaultPipeline = useMemo(() => {
-    const rows = pipelines?.results ?? [];
-    return rows.find((p) => p.is_default) ?? rows[0];
-  }, [pipelines]);
-
+  const defaults = useListPipelinesQuery({ is_default: true }, { skip });
+  // Whether there is any pipeline at all: "none yet" reads differently from "none is the default".
+  const any = useListPipelinesQuery({ page_size: 1 }, { skip });
+  const loaded = !!defaults.data && !!any.data;
   return {
-    pipelines: pipelines?.results ?? [],
-    sources: sources?.results ?? [],
-    pipelineById,
-    stageById,
-    sourceById,
-    defaultPipeline,
-    stageName: (id?: number | null) =>
-      id ? (stageById.get(id)?.name ?? t("fields.stageFallback", { id })) : "—",
-    sourceName: (id?: number | null) =>
-      id ? (sourceById.get(id)?.name ?? t("fields.sourceFallback", { id })) : "",
-    isLoading: pipelinesLoading || sourcesLoading,
-    /** The pipelines request failed: nothing below can render. */
-    error: pipelinesError,
+    pipeline: defaults.data?.results[0],
+    isLoading: defaults.isLoading || any.isLoading,
+    error: defaults.error ?? any.error,
+    /** No pipeline on the platform. */
+    none: loaded && any.data!.count === 0,
+    /** Pipelines, none of them the default. */
+    noDefault: loaded && any.data!.count > 0 && defaults.data!.results.length === 0,
   };
 }
 

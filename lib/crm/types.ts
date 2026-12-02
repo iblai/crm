@@ -42,13 +42,16 @@ export interface Paginated<T> {
   results: T[];
 }
 
+/** An entry another tool wrote with a label; the CRM itself writes plain values (R7). */
+export type LabelledValue = { label?: string; email?: string; number?: string };
+
 export interface Person {
   id: string;
   platform: number;
   name: string;
   primary_email?: string;
-  emails?: string[];
-  contact_numbers?: string[];
+  emails?: (string | LabelledValue)[];
+  contact_numbers?: (string | LabelledValue)[];
   job_title?: string;
   organization?: string | null;
   /** Read-only: the organization's name. */
@@ -481,6 +484,10 @@ export interface Favorite {
 
 export type FavoriteInput = { person: string } | { organization: string } | { deal: number };
 
+/** One record's star, or the newest stars a page at a time (`page_size: 8` for the sidebar). */
+export type FavoriteListParams = Partial<{ person: string; organization: string; deal: number }> &
+  Pick<ListParams, "page" | "page_size">;
+
 export type SavedViewObject = "persons" | "organizations" | "deals" | "activities";
 export type SavedViewType = "table" | "kanban";
 
@@ -535,4 +542,19 @@ export interface PlatformMember {
   email?: string | null;
   name?: string;
   is_admin?: boolean;
+}
+
+/** `query` matches a username or name (and an email the caller may see), ordered by username. */
+export type MemberListParams = { query?: string } & Pick<ListParams, "page" | "page_size">;
+
+/** A value no row names: the platform returns only its id (FR-043). */
+export type UnnamedKind = "owner" | "stage" | "source" | "pipeline";
+
+/** How it reads, worded by the `names` catalog: "User #7", "Stage #12"…, and no owner "Unassigned". */
+export function fallbackName(
+  t: (key: UnnamedKind | "unassigned", values?: { id: string }) => string,
+  kind: UnnamedKind,
+  id?: number | string | null,
+) {
+  return kind === "owner" && !id ? t("unassigned") : t(kind, { id: String(id) });
 }

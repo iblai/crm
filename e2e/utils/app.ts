@@ -103,3 +103,118 @@ export function field(page: Page, label: string): Locator {
 export async function pickOption(page: Page, name: string | RegExp) {
   await page.getByRole("option", { name, exact: typeof name === "string" }).click();
 }
+
+/**
+ * What starts off the content line or ends off its twin (FR-027), measured on what is painted:
+ * text, `svg`/`img`, and boxes with a visible border or background, skipping rects of 1 px or
+ * less and anything as wide as the content (smooth `70f9dc36`, `d65a6407`). The page title's row
+ * sets the line, or the title's own box when the header is one (a record's card); the top bar's
+ * first item, the toolbar and each block of the page start on it, and the top bar's right cluster
+ * ends where the title row's actions, and the toolbar's right-hand cluster, do. Empty on a page
+ * without a title.
+ */
+export async function alignmentMisses(page: Page): Promise<string[]> {
+  // Let slide-ins finish; infinite animations (spinners) never do.
+  await page.evaluate(() =>
+    Promise.all(
+      document
+        .getAnimations()
+        .filter((a) => a.effect?.getTiming().iterations !== Infinity)
+        .map((a) => a.finished.catch(() => {})),
+    ),
+  );
+  return page.evaluate(() => {
+    const main = document.querySelector("main#main-content");
+    const bar = main?.parentElement?.querySelector(":scope > header");
+    const h1 = main?.querySelector("h1");
+    if (!main || !bar || !h1) return [];
+    const area = main.getBoundingClientRect();
+    const transparent = (c: string) => c === "transparent" || /^rgba\(.*,\s*0\)$/.test(c);
+    const edges = (root: Element) => {
+      let left = Infinity;
+      let right = -Infinity;
+      const walker = document.createTreeWalker(
+        root,
+        NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT,
+      );
+      for (let node: Node | null = walker.currentNode; node; node = walker.nextNode()) {
+        let rect: DOMRect;
+        if (node.nodeType === Node.TEXT_NODE) {
+          const parent = node.parentElement;
+          if (!node.textContent?.trim() || !parent) continue;
+          if (getComputedStyle(parent).visibility === "hidden") continue;
+          const range = document.createRange();
+          range.selectNodeContents(node);
+          rect = range.getBoundingClientRect();
+        } else {
+          const el = node as Element;
+          const s = getComputedStyle(el);
+          const painted =
+            el.tagName.toLowerCase() === "svg" ||
+            el.tagName === "IMG" ||
+            (parseFloat(s.borderLeftWidth) > 0 && !transparent(s.borderLeftColor)) ||
+            !transparent(s.backgroundColor) ||
+            s.backgroundImage !== "none";
+          if (!painted || s.visibility === "hidden") continue;
+          rect = el.getBoundingClientRect();
+        }
+        if (rect.width <= 1 || rect.height <= 1 || rect.width >= area.width - 1) continue;
+        left = Math.min(left, rect.left);
+        right = Math.max(right, rect.right);
+      }
+      return left === Infinity
+        ? null
+        : { left: Math.round(left - area.left), right: Math.round(area.right - right) };
+    };
+    const label = (el: Element) =>
+      `${el.tagName.toLowerCase()}.${String(el.getAttribute("class")).split(" ").slice(0, 3).join(".")}`;
+    const near = (a: number, b: number) => Math.abs(a - b) <= 1;
+
+    // The page header (the block holding the title): its title row, then its toolbar row. A
+    // header that is a box of its own (a record's card) lines up by its outer edge instead.
+    let root: Element = main;
+    while (root.children.length === 1) root = root.children[0];
+    const header = [...root.children].find((el) => el.contains(h1)) ?? h1;
+    const box = getComputedStyle(header);
+    const boxed =
+      header.getBoundingClientRect().width < area.width - 1 &&
+      ((parseFloat(box.borderLeftWidth) > 0 && !transparent(box.borderLeftColor)) ||
+        !transparent(box.backgroundColor));
+    const titleRow = boxed
+      ? header
+      : ([...header.children].find((el) => el.contains(h1)) ?? header);
+    const title = edges(titleRow);
+    if (!title) return [];
+    const line = title.left;
+    const off: string[] = [];
+    const top = edges(bar);
+    if (top && !near(top.left, line))
+      off.push(`the top bar starts at ${top.left}, the title at ${line}`);
+    const actions = boxed
+      ? title
+      : titleRow.children.length > 1
+        ? edges(titleRow.lastElementChild!)
+        : null;
+    if (top && actions && !near(top.right, actions.right))
+      off.push(`the top bar ends ${top.right} in, the title row's actions ${actions.right}`);
+    const toolbar = boxed ? null : titleRow.nextElementSibling;
+    if (toolbar) {
+      const t = edges(toolbar);
+      if (t && !near(t.left, line))
+        off.push(`the toolbar starts at ${t.left}, the title at ${line}`);
+      const end = [...toolbar.querySelectorAll("*")].find(
+        (el) => getComputedStyle(el).justifyContent === "flex-end",
+      );
+      const e = end ? edges(end) : null;
+      if (top && e && !near(e.right, top.right))
+        off.push(`the toolbar ends ${e.right} in, the top bar ${top.right}`);
+    }
+    // Each block of the page after its header.
+    for (let block = header.nextElementSibling; block; block = block.nextElementSibling) {
+      const b = edges(block);
+      if (b && !near(b.left, line))
+        off.push(`${label(block)} starts at ${b.left}, the title at ${line}`);
+    }
+    return off;
+  });
+}

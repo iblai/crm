@@ -16,7 +16,8 @@ import {
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
-import { Skeleton } from "@/components/ui/skeleton";
+import { LoadingScreen } from "@/components/loading-screen";
+import { LoadError } from "@/components/crm/load-error";
 import { EntityAvatar } from "@/components/crm/entity-avatar";
 import { ConfirmDialog } from "@/components/crm/confirm-dialog";
 import { useToastApiError } from "@/components/crm/people/crm-error";
@@ -24,6 +25,7 @@ import { useDebounced } from "@/hooks/use-debounced";
 import { useListPersonsQuery, useMergePersonsMutation } from "@/lib/crm/api";
 import type { Person } from "@/lib/crm/types";
 import { truncate } from "@/lib/crm/format";
+import { cn } from "@/lib/utils";
 
 /**
  * Fold duplicate records into this person: their deals, activities and tags
@@ -45,7 +47,7 @@ export function PersonMergeDialog({
   const [merge, { isLoading: merging }] = useMergePersonsMutation();
   const [query, setQuery] = useState("");
   const q = useDebounced(query.trim());
-  const { data, isLoading } = useListPersonsQuery(
+  const { data, error, isLoading, isFetching } = useListPersonsQuery(
     { active: true, search: q || undefined, page_size: 50 },
     { skip: !open },
   );
@@ -102,13 +104,18 @@ export function PersonMergeDialog({
             />
           </div>
 
-          <div className="max-h-72 min-h-40 overflow-auto rounded-lg border border-[var(--border-color,#e5e7eb)]">
+          <div
+            aria-busy={isFetching && !isLoading}
+            className={cn(
+              "max-h-72 min-h-40 overflow-auto rounded-lg border border-[var(--border-color,#e5e7eb)]",
+              // Full height while loading: a platform's people fill it.
+              isLoading && "h-72",
+            )}
+          >
             {isLoading ? (
-              <div className="space-y-2 p-3">
-                {[0, 1, 2, 3].map((i) => (
-                  <Skeleton key={i} className="h-9 w-full rounded-md" />
-                ))}
-              </div>
+              <LoadingScreen className="h-full min-h-0" />
+            ) : error && !data ? (
+              <LoadError error={error} />
             ) : candidates.length === 0 ? (
               <p className="text-muted-foreground p-6 text-center text-sm">
                 {query.trim() ? t("merge.noMatch") : t("merge.noOne")}

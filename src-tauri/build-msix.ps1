@@ -129,6 +129,14 @@ $ManifestDest = Join-Path $StagingDir "AppxManifest.xml"
 $manifestContent = Get-Content $ManifestSrc -Raw
 $manifestContent = $manifestContent -replace 'ProcessorArchitecture="[^"]*"', "ProcessorArchitecture=`"$MsixArch`""
 
+# The package version is the shell's (tauri.conf.json), in MSIX's four parts.
+$ShellVersion = (Get-Content (Join-Path $TauriDir "tauri.conf.json") -Raw | ConvertFrom-Json).version
+if ($ShellVersion -notmatch '^\d+\.\d+\.\d+$') {
+    Write-Error "tauri.conf.json version '$ShellVersion' is not major.minor.patch, which MSIX needs"
+    exit 1
+}
+$manifestContent = $manifestContent -replace '(?<=\s)Version="[^"]*"', "Version=`"$ShellVersion.0`""
+
 # Auto-patch Publisher to match the signing certificate's subject.
 # This prevents SignerSign() failures from publisher/cert mismatch.
 if ($CertThumbprint) {
@@ -143,7 +151,7 @@ if ($CertThumbprint) {
 
 Set-Content -Path $ManifestDest -Value $manifestContent
 
-Write-Host "Set ProcessorArchitecture=$MsixArch in AppxManifest.xml" -ForegroundColor Gray
+Write-Host "Set ProcessorArchitecture=$MsixArch and Version=$ShellVersion.0 in AppxManifest.xml" -ForegroundColor Gray
 
 # Copy icons
 $IconsDestDir = Join-Path $StagingDir "icons"

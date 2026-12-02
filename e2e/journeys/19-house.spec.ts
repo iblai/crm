@@ -103,23 +103,26 @@ test.describe("Journey 19: House — a user whose only organization is the commu
     });
     await expect(heading(memberPage, "People")).toBeVisible({ timeout: 60_000 });
     await expect(memberPage.getByText("Ava Thompson").first()).toBeVisible({ timeout: 30_000 });
-    await expect(new Shell(memberPage).navRow("Settings")).toBeVisible();
-  });
-
-  // fixme: the SDK's upgrade dialog is its plan picker ("Choose Your Plan") and has no "Upgrade for free" (spec Changes; T135)
-  test.fixme("house-13: a write on the sample opens the upgrade dialog", async ({ memberPage }) => {
-    const people = new ListPage(memberPage, "people", new Shell(memberPage));
-    await memberPage.goto(platformUrl(MAIN, "/people"));
-    await expect(people.row("Ava Thompson").first()).toBeVisible({ timeout: 60_000 });
-    await people.newButton.click();
-    await new Dialogs(memberPage).createPerson({ name: "E2E Sample Visitor" });
+    // The admin row goes through to the sample's own setup.
+    await new Shell(memberPage).navRow("Settings").click();
+    await expect(heading(memberPage, "Settings")).toBeVisible({ timeout: 60_000 });
     await expect(
-      memberPage.getByRole("dialog").filter({ hasText: "Upgrade for free" }),
-    ).toBeVisible({ timeout: 15_000 });
+      memberPage.locator("#main-content").getByText("Sales", { exact: true }).first(),
+    ).toBeVisible({ timeout: 30_000 });
   });
 
-  // fixme: the SDK's upgrade dialog is its plan picker ("Choose Your Plan") and has no "Upgrade for free" (spec Changes; T135)
-  test.fixme("house-14: the upgrade dialog's Upgrade for free opens this app's $0 checkout", async ({
+  test("house-13: a new tag on the sample opens the plan picker", async ({ memberPage }) => {
+    const tags = new ListPage(memberPage, "tags", new Shell(memberPage));
+    await memberPage.goto(platformUrl(MAIN, "/tags"));
+    await expect(heading(memberPage, "Tags")).toBeVisible({ timeout: 60_000 });
+    await tags.newButton.click();
+    await new Dialogs(memberPage).createTag("E2E Sample Tag");
+    await expect(memberPage.getByRole("dialog", { name: SDK.planPicker })).toBeVisible({
+      timeout: 15_000,
+    });
+  });
+
+  test("house-14: the plan picker a write opened offers Choose Free, this app's $0 checkout", async ({
     memberPage,
   }) => {
     let checkout = "";
@@ -127,12 +130,15 @@ test.describe("Journey 19: House — a user whose only organization is the commu
       checkout = route.request().url();
       return route.fulfill(stub);
     });
-    await memberPage.goto(platformUrl(MAIN));
+    const people = new ListPage(memberPage, "people", new Shell(memberPage));
+    await memberPage.goto(platformUrl(MAIN, "/people"));
+    await expect(people.row("Ava Thompson").first()).toBeVisible({ timeout: 60_000 });
+    await people.newButton.click();
+    await new Dialogs(memberPage).createPerson({ name: "E2E Sample Visitor" });
     await memberPage
-      .getByTestId("sample-notice")
-      .getByRole("button", { name: "Create Your Platform" })
-      .click({ timeout: 30_000 });
-    await memberPage.getByRole("dialog").getByRole("button", { name: "Upgrade for free" }).click();
+      .getByRole("dialog", { name: SDK.planPicker })
+      .getByRole("button", { name: "Choose Free" })
+      .click({ timeout: 15_000 });
     await expect
       .poll(() => checkout)
       .toContain("/api/service/stripe/checkout/redirect/credits-free-plan/");
@@ -141,14 +147,13 @@ test.describe("Journey 19: House — a user whose only organization is the commu
     expect(back.searchParams.get("redirect-to")).toBe(APP_URL);
   });
 
-  // fixme: the SDK's upgrade dialog is its plan picker ("Choose Your Plan") and has no "Upgrade for free" (spec Changes; T135)
-  test.fixme("house-02: a trial-gated click opens the SDK upgrade dialog, and Escape closes it", async ({
+  test("house-02: a trial-gated click opens the SDK's plan picker, and Escape closes it", async ({
     memberPage,
   }) => {
     await memberPage.goto(platformUrl(MAIN));
     await memberPage.getByRole("button", { name: "Management" }).click({ timeout: 30_000 });
-    const dialog = memberPage.getByRole("dialog");
-    await expect(dialog).toContainText("Upgrade for free", { timeout: 15_000 });
+    const dialog = memberPage.getByRole("dialog", { name: SDK.planPicker });
+    await expect(dialog).toBeVisible({ timeout: 15_000 });
     await memberPage.keyboard.press("Escape");
     await expect(dialog).toHaveCount(0);
   });
@@ -251,6 +256,9 @@ test.describe("Journey 19: House — an admin's first run", () => {
     const org = await gotoHome(page);
     await expect(page).toHaveURL(onboarding(org), { timeout: 30_000 });
     await expect(page.getByRole("progressbar")).toBeVisible({ timeout: 30_000 });
+    // Outside the app's shell, full screen (FR-103): no sidebar, no top bar.
+    await expect(new Shell(page).nav).toHaveCount(0);
+    await expect(new Shell(page).breadcrumb).toHaveCount(0);
     // The key is readable, so the name is known and the sector opens the flow.
     await expect(page.getByLabel("Organization name")).toHaveCount(0);
     await page.getByRole("radio", { name: "Higher Education" }).click();
@@ -381,6 +389,10 @@ test.describe("Journey 19: House — a member's first run", () => {
     }));
     const org = await gotoHome(memberPage);
     await expect(memberPage).toHaveURL(onboarding(org), { timeout: 30_000 });
+    await expect(memberPage.getByLabel("Your role")).toBeVisible({ timeout: 30_000 });
+    // Outside the app's shell, full screen (FR-103): no sidebar, no top bar.
+    await expect(new Shell(memberPage).nav).toHaveCount(0);
+    await expect(new Shell(memberPage).breadcrumb).toHaveCount(0);
     await memberPage.getByLabel("Your role").fill("Member");
     await memberPage.getByRole("button", { name: /^(Submit|Continue)$/ }).click();
     await expect(memberPage.getByTestId("onboarding-final-step")).toContainText("All Set", {

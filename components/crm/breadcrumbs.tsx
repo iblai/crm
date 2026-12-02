@@ -6,7 +6,7 @@ import { usePathname } from "next/navigation";
 import { ChevronRight } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useSession } from "@/hooks/use-session";
-import { isUnnamedTenant, shortTenantKey, tenantDisplayName } from "@/lib/iblai/tenant";
+import { platformLabel } from "@/lib/iblai/tenant";
 import { cn } from "@/lib/utils";
 
 export interface Crumb {
@@ -95,9 +95,7 @@ export function Breadcrumbs() {
 
   const items: Crumb[] = [
     {
-      label: isUnnamedTenant(currentTenant)
-        ? t("shell.organization")
-        : tenantDisplayName(currentTenant) || shortTenantKey(tenantKey),
+      label: platformLabel(tenantKey, t("shell.organization"), currentTenant),
       href: href(),
     },
     ...derived,
@@ -112,7 +110,7 @@ export function Breadcrumbs() {
       {items.map((item, i) => {
         const last = i === items.length - 1;
         return (
-          // A section crumb is one short word: only the organization and the record truncate.
+          // A section crumb is one short word: only the platform and the record truncate.
           <span
             key={i}
             className={cn("flex items-center", i > 0 && !last ? "shrink-0" : "min-w-0")}

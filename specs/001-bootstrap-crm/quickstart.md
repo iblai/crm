@@ -1,8 +1,8 @@
 # Quickstart: prove the bootstrap end to end
 
-How to show that the rebuilt CRM does everything [spec.md](spec.md) asks. "Done" means step 5
-passed on the pull request and the run is named (Principle VI). Everything before that is a
-prerequisite.
+How to show that the rebuilt CRM does everything [spec.md](spec.md) asks. "Done" means step 4
+passed locally and the run is named (Principle VI). CI runs no journeys. Everything before that is
+a prerequisite.
 
 ## Prerequisites
 
@@ -46,8 +46,7 @@ pnpm e2e:accounts
 ```
 
 Expected: an admin and a member holding the CRM User role exist, and the script refuses `main`
-and placeholders. Copy the four `PLAYWRIGHT_*` values into the repository's Actions secrets for
-step 5.
+and placeholders. Their credentials stay in the gitignored `e2e/.env.development`, never in CI.
 
 ## 4. Journeys, locally
 
@@ -62,13 +61,11 @@ Expected:
 - no console errors and no serious or critical accessibility violation on any route
 - the sweep reports the `E2E` records it deleted
 
-## 5. The pull-request run
+## 5. Name the run
 
-Open a pull request. The required journeys job builds the app, serves it on `:3000` and runs the
-same journeys against the throwaway platform. Runs queue one at a time. Its report is attached to
-the run.
+Name step 4's run where the feature is announced: its date, the build it served and its result.
 
-Expected: the job is green, and the pull request names that run before anything is called done.
+Expected: a green local run, named, before anything is called done.
 
 ## 6. Touch test on staging
 

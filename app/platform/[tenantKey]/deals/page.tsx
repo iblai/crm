@@ -11,14 +11,14 @@ import { PageHeader } from "@/components/crm/page-header";
 import { EmptyState } from "@/components/crm/empty-state";
 import { LoadError } from "@/components/crm/load-error";
 import { PaginationBar } from "@/components/crm/pagination-bar";
-import { SimpleSelect } from "@/components/crm/simple-select";
+import { LookupSelect } from "@/components/crm/lookup-select";
 import { ViewBar } from "@/components/crm/view-bar";
 import { DealBoard } from "@/components/crm/deals/deal-board";
 import { DealsTable } from "@/components/crm/deals/deals-table";
 import { DealDialog } from "@/components/crm/deals/deal-dialog";
-import { useDealLookups } from "@/components/crm/deals/use-lookups";
+import { useDefaultPipeline } from "@/components/crm/deals/use-lookups";
 import { useDebounced } from "@/hooks/use-debounced";
-import { useDealBoardQuery, useListDealsQuery } from "@/lib/crm/api";
+import { useDealBoardQuery, useGetPipelineQuery, useListDealsQuery } from "@/lib/crm/api";
 import type { SavedView } from "@/lib/crm/types";
 import {
   draftFrom,
@@ -59,7 +59,7 @@ function DealsPageContent() {
   const [seed, setSeed] = useState<{ person?: string; organization?: string }>({});
   const q = useDebounced(search.trim());
 
-  const lookups = useDealLookups();
+  const defaults = useDefaultPipeline();
 
   // Remember the layout the user last used for the unsaved view.
   useEffect(() => {
@@ -83,10 +83,15 @@ function DealsPageContent() {
     router.replace(window.location.pathname);
   }, [searchParams, router]);
 
-  // The organization's default pipeline until the user picks another.
-  const pipelineId = pickedPipelineId || String(lookups.defaultPipeline?.id ?? "");
-
-  const pipeline = lookups.pipelineById.get(Number(pipelineId));
+  // The platform's default pipeline until the user picks another; none is ever picked for them.
+  const pipelineId = pickedPipelineId || String(defaults.pipeline?.id ?? "");
+  const pid = Number(pipelineId);
+  const { currentData: pipeline } = useGetPipelineQuery(pid, { skip: !pipelineId });
+  // Stage ids belong to their pipeline: another pipeline drops the stage filters.
+  const pickPipeline = (id: number | null) => {
+    setPipelineId(id ? String(id) : "");
+    setDraft((d) => ({ ...d, filters: d.filters.filter((f) => f.field !== "stage") }));
+  };
   const serverFilters = useMemo(() => filtersToParams("deals", draft.filters), [draft.filters]);
   const ordering = sortsToOrdering("deals", draft.sorts);
   const isBoard = draft.type === "kanban";
@@ -99,34 +104,35 @@ function DealsPageContent() {
   const page = paging.key === pagingKey ? paging.page : 1;
   const setPage = (next: number) => setPaging({ key: pagingKey, page: next });
 
-  const {
-    data: board,
-    isLoading: boardLoading,
-    error: boardError,
-  } = useDealBoardQuery(
+  const boardQuery = useDealBoardQuery(
     {
       ...serverFilters,
-      pipeline: Number(pipelineId),
+      pipeline: pid,
       search: [serverFilters.search, q].filter(Boolean).join(" ") || undefined,
       limit: 100,
     },
     { skip: !isBoard || !pipelineId },
   );
-  const {
-    data: tableDeals,
-    isLoading: tableLoading,
-    error: tableError,
-  } = useListDealsQuery(
+  const tableQuery = useListDealsQuery(
     {
       ...serverFilters,
-      pipeline: pipelineId ? Number(pipelineId) : undefined,
+      pipeline: pid,
       search: [serverFilters.search, q].filter(Boolean).join(" ") || undefined,
       ordering,
       page,
       page_size: PAGE_SIZE,
     },
-    { skip: isBoard },
+    { skip: isBoard || !pipelineId },
   );
+  // What another pipeline left is never shown, even while this one loads (FR-050).
+  const board = boardQuery.data?.pipeline.id === pid ? boardQuery.data : undefined;
+  const tableDeals = tableQuery.data?.results.some((d) => d.pipeline !== pid)
+    ? undefined
+    : tableQuery.data;
+  const boardLoading = boardQuery.isFetching && !board;
+  const tableLoading = tableQuery.isFetching && !tableDeals;
+  const boardError = boardQuery.error;
+  const tableError = tableQuery.error;
 
   const tableRows = tableDeals?.results ?? [];
   const visibleColumns = useMemo(
@@ -145,11 +151,12 @@ function DealsPageContent() {
     setDraft((d) => ({ ...d, filters: [] }));
   };
 
-  // The board waits on both the pipelines and the deals before it can say
+  // The board waits on both the pipeline and the deals before it can say
   // "no deals" — otherwise the empty state flashes on every load.
-  const noPipeline = !lookups.isLoading && !lookups.error && lookups.pipelines.length === 0;
-  const boardBusy = boardLoading || lookups.isLoading || (!pipelineId && !noPipeline);
-  const loadError = lookups.error ?? (isBoard ? boardError : tableError);
+  const noPipeline = !pipelineId && defaults.none;
+  const noDefault = !pipelineId && defaults.noDefault;
+  const boardBusy = boardLoading || (!pipelineId && defaults.isLoading);
+  const loadError = defaults.error ?? (isBoard ? boardError : tableError);
   // A pipeline without stages is the board's own message, not "no deals yet".
   const isEmpty = isBoard
     ? !boardBusy && boardCount === 0 && !!board?.stages.length && !filtersActive
@@ -192,14 +199,12 @@ function DealsPageContent() {
         }
         toolbar={
           <>
-            <SimpleSelect
-              value={pipelineId}
-              onChange={setPipelineId}
-              options={lookups.pipelines.map((p) => ({ value: String(p.id), label: p.name }))}
-              placeholder={t("fields.pipeline")}
-              size="sm"
+            <LookupSelect
+              kind="pipeline"
+              value={pipelineId ? pid : null}
+              onChange={pickPipeline}
+              label={t("fields.pipeline")}
               className="w-44"
-              aria-label={t("fields.pipeline")}
             />
             <div className="relative w-56">
               <Search className="pointer-events-none absolute top-1/2 left-2 size-3.5 -translate-y-1/2 text-gray-400" />
@@ -225,7 +230,6 @@ function DealsPageContent() {
                 value: String(s.id),
                 label: s.name,
               }))}
-              sourceOptions={lookups.sources.map((s) => ({ value: String(s.id), label: s.name }))}
               defaultDraft={unsavedDraft}
               canKanban
               className="basis-full"
@@ -238,9 +242,13 @@ function DealsPageContent() {
         <div className="flex-1 overflow-auto p-4 md:p-6">
           <LoadError error={loadError} />
         </div>
-      ) : noPipeline ? (
+      ) : noPipeline || noDefault ? (
         <div className="flex-1 overflow-auto p-4 md:p-6">
-          <EmptyState icon={<Handshake />} title={t("board.noPipeline")} />
+          <EmptyState
+            icon={<Handshake />}
+            title={t(noPipeline ? "board.noPipeline" : "board.noDefault")}
+            description={noDefault ? t("board.noDefaultHint") : undefined}
+          />
         </div>
       ) : isEmpty ? (
         <div className="flex-1 overflow-auto p-4 md:p-6">
@@ -263,7 +271,12 @@ function DealsPageContent() {
         </div>
       ) : isBoard ? (
         <div className="min-h-0 flex-1 overflow-hidden">
-          <DealBoard board={board} isLoading={boardBusy} onShowStage={showStage} />
+          <DealBoard
+            board={board}
+            // A reload keeps the board on screen, marked busy.
+            isLoading={boardBusy || boardQuery.isFetching}
+            onShowStage={showStage}
+          />
         </div>
       ) : (
         <div className="flex min-h-0 flex-1 flex-col">
@@ -271,8 +284,7 @@ function DealsPageContent() {
             <DealsTable
               deals={tableRows}
               isLoading={tableLoading}
-              stageById={lookups.stageById}
-              sourceName={lookups.sourceName}
+              stages={pipeline?.stages}
               columns={visibleColumns}
             />
             {!tableLoading && tableRows.length === 0 ? (

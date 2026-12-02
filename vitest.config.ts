@@ -16,6 +16,8 @@ export default defineConfig({
           include: ["__tests__/**/*.test.tsx"],
           environment: "jsdom",
           setupFiles: ["./__tests__/utils/render.tsx"],
+          // A 1 s dialog test runs ~4× slower in the full coverage run; 5 s cut them off mid-click.
+          testTimeout: 15_000,
           // Through Vite, not Node: the SDK imports `next/navigation` without the `.js` Node
           // needs, and only Vite-loaded modules see the render helper's stubs.
           server: { deps: { inline: [/@iblai\//] } },

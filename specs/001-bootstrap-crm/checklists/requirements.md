@@ -44,3 +44,7 @@
 - Validation run: 199 checkpoints (177 carried, all ids matching the first CRM's registry, plus 22
   new), each in the route or journey inventory. No machine-specific paths, and no framework,
   storage or HTTP terms in `spec.md`.
+- 2026-12-02: the QA pass of 2026-11-26 was folded in (rei; constitution 2.5.0): the QA passes
+  section and `qa.md`, FR-046, SC-011, 27 new checkpoints and 15 rows under Waiting on the
+  Platform and the SDK. Re-validation passed: 229 checkpoints, each in the journey inventory's
+  ranges, and every finding of the pass has a disposition in `qa.md`.

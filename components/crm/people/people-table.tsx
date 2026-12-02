@@ -3,11 +3,11 @@
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
-import { Skeleton } from "@/components/ui/skeleton";
 import { EntityAvatar } from "@/components/crm/entity-avatar";
 import { LifecycleBadge } from "@/components/crm/badges";
 import { OwnerName } from "@/components/crm/owner-select";
 import { TagList } from "@/components/crm/tag-chip";
+import { LoadingScreen } from "@/components/loading-screen";
 import { useSession } from "@/hooks/use-session";
 import { formatDate } from "@/lib/crm/format";
 import type { Person } from "@/lib/crm/types";
@@ -30,13 +30,11 @@ export function PeopleTable({
   persons,
   isLoading,
   columns = ALL_COLUMNS,
-  skeletonRows = 8,
   className,
 }: {
   persons: Person[];
   isLoading?: boolean;
   columns?: PersonColumn[];
-  skeletonRows?: number;
   className?: string;
 }) {
   const t = useTranslations("people");
@@ -52,7 +50,8 @@ export function PeopleTable({
     created: tc("created"),
   };
   const shown = ALL_COLUMNS.filter((c) => columns.includes(c));
-  const colCount = shown.length + 2;
+
+  if (isLoading) return <LoadingScreen className="h-full min-h-0" />;
 
   return (
     <table
@@ -78,95 +77,76 @@ export function PeopleTable({
         </tr>
       </thead>
       <tbody>
-        {isLoading
-          ? Array.from({ length: skeletonRows }, (_, i) => (
-              <tr key={`sk-${i}`} className="border-b border-gray-100">
-                <td className={cn(td, "border-b border-gray-100")}>
-                  <div className="flex items-center gap-2.5">
-                    <Skeleton className="size-8 rounded-full" />
-                    <div className="space-y-1.5">
-                      <Skeleton className="h-3 w-32" />
-                      <Skeleton className="h-2.5 w-40" />
-                    </div>
-                  </div>
-                </td>
-                {Array.from({ length: colCount - 1 }, (_, j) => (
-                  <td key={j} className={cn(td, "border-b border-gray-100")}>
-                    <Skeleton className="h-3 w-20" />
-                  </td>
-                ))}
-              </tr>
-            ))
-          : persons.map((p) => {
-              const orgName = p.organization_name ?? undefined;
-              return (
-                <tr
-                  key={p.id}
-                  onClick={() => router.push(href(`/people/${p.id}`))}
-                  className="cursor-pointer transition-colors hover:bg-gray-50"
-                >
-                  <td className={cn(td, "border-b border-gray-100")}>
-                    <div className="flex items-center gap-2.5">
-                      <EntityAvatar name={p.name} seed={p.id} kind="person" />
-                      <div className="min-w-0">
-                        <Link
-                          href={href(`/people/${p.id}`)}
-                          onClick={(e) => e.stopPropagation()}
-                          className="focus-visible:ring-ring/50 block truncate rounded-sm font-medium text-gray-900 outline-none focus-visible:ring-[3px]"
-                        >
-                          {p.name}
-                        </Link>
-                        {p.primary_email ? (
-                          <div className="text-muted-foreground truncate text-xs">
-                            {p.primary_email}
-                          </div>
-                        ) : null}
+        {persons.map((p) => {
+          const orgName = p.organization_name ?? undefined;
+          return (
+            <tr
+              key={p.id}
+              onClick={() => router.push(href(`/people/${p.id}`))}
+              className="cursor-pointer transition-colors hover:bg-gray-50"
+            >
+              <td className={cn(td, "border-b border-gray-100")}>
+                <div className="flex items-center gap-2.5">
+                  <EntityAvatar name={p.name} seed={p.id} kind="person" />
+                  <div className="min-w-0">
+                    <Link
+                      href={href(`/people/${p.id}`)}
+                      onClick={(e) => e.stopPropagation()}
+                      className="focus-visible:ring-ring/50 block truncate rounded-sm font-medium text-gray-900 outline-none focus-visible:ring-[3px]"
+                    >
+                      {p.name}
+                    </Link>
+                    {p.primary_email ? (
+                      <div className="text-muted-foreground truncate text-xs">
+                        {p.primary_email}
                       </div>
-                    </div>
-                  </td>
-                  <td className={cn(td, "border-b border-gray-100")}>
-                    <LifecycleBadge stage={p.lifecycle_stage} />
-                  </td>
-                  {shown.map((c) => (
-                    <td key={c} className={cn(td, "border-b border-gray-100")}>
-                      {c === "organization" ? (
-                        p.organization ? (
-                          <Link
-                            href={href(`/organizations/${p.organization}`)}
-                            onClick={(e) => e.stopPropagation()}
-                            className="truncate text-[#0058cc] hover:underline"
-                          >
-                            {orgName ?? t("table.viewOrganization")}
-                          </Link>
-                        ) : (
-                          <span className="text-muted-foreground">—</span>
-                        )
-                      ) : null}
-                      {c === "job_title" ? (
-                        <span className="text-gray-700">{p.job_title || "—"}</span>
-                      ) : null}
-                      {c === "owner" ? (
-                        <span className="text-gray-700">
-                          <OwnerName ownerId={p.owner} />
-                        </span>
-                      ) : null}
-                      {c === "tags" ? (
-                        p.tags?.length ? (
-                          <TagList tags={p.tags} max={2} size="xs" />
-                        ) : (
-                          <span className="text-muted-foreground">—</span>
-                        )
-                      ) : null}
-                      {c === "created" ? (
-                        <span className="text-muted-foreground">
-                          {formatDate(p.created_at, locale)}
-                        </span>
-                      ) : null}
-                    </td>
-                  ))}
-                </tr>
-              );
-            })}
+                    ) : null}
+                  </div>
+                </div>
+              </td>
+              <td className={cn(td, "border-b border-gray-100")}>
+                <LifecycleBadge stage={p.lifecycle_stage} />
+              </td>
+              {shown.map((c) => (
+                <td key={c} className={cn(td, "border-b border-gray-100")}>
+                  {c === "organization" ? (
+                    p.organization ? (
+                      <Link
+                        href={href(`/organizations/${p.organization}`)}
+                        onClick={(e) => e.stopPropagation()}
+                        className="truncate text-[#0058cc] hover:underline"
+                      >
+                        {orgName ?? t("table.viewOrganization")}
+                      </Link>
+                    ) : (
+                      <span className="text-muted-foreground">—</span>
+                    )
+                  ) : null}
+                  {c === "job_title" ? (
+                    <span className="text-gray-700">{p.job_title || "—"}</span>
+                  ) : null}
+                  {c === "owner" ? (
+                    <span className="text-gray-700">
+                      <OwnerName ownerId={p.owner} />
+                    </span>
+                  ) : null}
+                  {c === "tags" ? (
+                    p.tags?.length ? (
+                      <TagList tags={p.tags} max={2} size="xs" />
+                    ) : (
+                      <span className="text-muted-foreground">—</span>
+                    )
+                  ) : null}
+                  {c === "created" ? (
+                    <span className="text-muted-foreground">
+                      {formatDate(p.created_at, locale)}
+                    </span>
+                  ) : null}
+                </td>
+              ))}
+            </tr>
+          );
+        })}
       </tbody>
     </table>
   );

@@ -3,24 +3,9 @@
 import { useTranslations } from "next-intl";
 import { EntityAvatar } from "@/components/crm/entity-avatar";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { useMemberLabel, useMembers } from "@/hooks/use-members";
-import { useSession } from "@/hooks/use-session";
+import { fallbackName } from "@/lib/crm/types";
 
-/** Resolve an owner id to a display name through the member directory. */
-export function useOwnerLabel() {
-  const t = useTranslations("deals");
-  const { tenantKey, userId, displayName } = useSession();
-  const { byId } = useMembers(tenantKey);
-  const memberLabel = useMemberLabel();
-  return (ownerId?: number | null) => {
-    if (!ownerId) return t("owner.unassigned");
-    const member = byId.get(ownerId);
-    if (!member && ownerId === userId) return displayName || t("owner.me");
-    return memberLabel(member, ownerId);
-  };
-}
-
-/** Small initials avatar for the platform user who owns a record. */
+/** Small initials avatar for the platform user who owns a record, named as FR-043 says. */
 export function OwnerAvatar({
   ownerId,
   size = "xs",
@@ -28,8 +13,8 @@ export function OwnerAvatar({
   ownerId?: number | null;
   size?: "xs" | "sm" | "md";
 }) {
-  const t = useTranslations("deals");
-  const label = useOwnerLabel()(ownerId);
+  const tn = useTranslations("names");
+  const label = fallbackName(tn, "owner", ownerId);
   if (!ownerId) {
     return (
       <Tooltip>
@@ -40,7 +25,7 @@ export function OwnerAvatar({
         >
           ?
         </TooltipTrigger>
-        <TooltipContent>{t("owner.unassigned")}</TooltipContent>
+        <TooltipContent>{label}</TooltipContent>
       </Tooltip>
     );
   }

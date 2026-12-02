@@ -47,6 +47,31 @@
   text chips, and Done is ordered by last change; the SDK's workarounds and its "Organizations"
   wording stay. "Waiting on the Platform and the SDK" lists each.
 
+### Session 2026-12-02
+
+- Q: Which controls does each CRM role see? → A: Only those its permissions on the platform allow
+  (rei, 2026-12-02). A Viewer sees no control to write, but keeps the star and saved views, and a
+  scripted Viewer account proves it (FR-004, FR-123, mem-09 to mem-11). On the community platform
+  every control still shows, since a write there opens the upgrade path. The constitution was
+  amended to 2.5.0.
+- Q: Do totals convert currencies? → A: No. Stage totals and Home's money figures stay unconverted
+  sums in the most common currency, as the help says, until the platform totals by currency
+  (FR-051, Waiting on the Platform and the SDK).
+- Q: Where does Reopen take a deal? → A: Back to the stage it left, read from its History; the
+  first open stage when that stage is gone or closed (FR-056, deal-24).
+- Q: Are duplicate people flagged? → A: New person notes an active person who already has the
+  email typed, and still creates; merge candidates show their organization and created date
+  (FR-034, FR-039).
+- Q: How do QA passes fit this spec? → A: The whole-app touch test runs as a QA pass after
+  implementation, recorded in [qa.md](qa.md) in the format under [QA passes](#qa-passes). Every
+  finding ends with a disposition, a High one blocks done, and "checked and fine" probes are
+  mapped to the checkpoints that hold them, never added as new ones (SC-011). Pass 1
+  (2026-11-26) is folded in.
+- Q: Where do the journeys run? → A: Locally, on a production build against the throwaway
+  platform, and the run is named where the feature is announced (rei, 2026-12-02). CI runs no
+  journeys: the pull-request job is gone and Actions holds no journey credentials (FR-121). The
+  constitution was amended to 2.6.0.
+
 ## User Scenarios & Testing _(mandatory)_
 
 The new CRM reproduces every route, control, state and journey of the first CRM (iblai/crm,
@@ -63,7 +88,8 @@ repository nor its documents.
 - **Admin**: an administrator of the platform in the URL. Admin mode is on by default; User mode
   shows what members see.
 - **Member**: holds a CRM role on the platform (Viewer, User, Manager or Inviter). A Manager also
-  changes pipelines, stages and lead sources.
+  changes pipelines, stages and lead sources. A Viewer reads everything and writes only their own
+  stars and views; the journeys have a Viewer account (FR-123).
 - **Community visitor**: anyone on the community platform (`main`).
 - **Previewer**: a signed-in user who opens a platform they do not belong to.
 - **Native-app user**: uses the desktop (macOS, Windows, Linux) or mobile (iOS, Android) app.
@@ -77,27 +103,27 @@ registry lists it (FR-122).
 
 Every route the app serves, who reaches it, and the checkpoints that exercise it. Beyond these,
 every route is also checked for console errors (con-01 to con-03), accessibility (a11y-01,
-a11y-05), phone fit (mob-01, mob-09) and edge alignment (nav-16).
+a11y-05, a11y-07, a11y-08), phone fit (mob-01, mob-09) and edge alignment (nav-16).
 
 | Route                                        | Who reaches it                                | What it is                                   | Story     | Checkpoints                                                                                    |
 | -------------------------------------------- | --------------------------------------------- | -------------------------------------------- | --------- | ---------------------------------------------------------------------------------------------- |
 | `/`                                          | signed-in users; visitors are sent to sign in | picks the user's platform and opens its home | US1       | auth-01, auth-04, auth-14                                                                      |
 | `/sso-login-complete`                        | the sign-in app's return                      | completes sign-in                            | US1       | auth-02, auth-03, auth-12, auth-13                                                             |
-| `/mobile-sso-login`                          | the native apps' return                       | completes native sign-in                     | US1, US17 | auth-09                                                                                        |
+| `/mobile-sso-login`                          | the native apps' return                       | completes native sign-in                     | US1, US17 | auth-09, auth-15                                                                               |
 | `/api/auth-redirect`                         | the sign-in hop                               | forwards only to the sign-in app             | US1       | auth-08                                                                                        |
 | `/join`                                      | a signed-in user without a platform           | the create-your-platform notice              | US1       | auth-05, auth-10                                                                               |
 | `/error/[code]`                              | anyone                                        | the 400, 403, 404 and generic notices        | US1       | auth-06, auth-07, auth-09, auth-12                                                             |
 | any unknown path                             | anyone (after sign-in on private paths)       | the not-found notice                         | US10      | err-05, nav-11                                                                                 |
-| `/platform/[tenantKey]`                      | members and admins; others get the preview    | home dashboard, or the platform preview      | US7, US16 | dash-01–07, mem-01, act-06, smp-01, house-01, house-03, house-04, house-09, house-12, house-15 |
-| `/platform/[tenantKey]/people`               | members and admins                            | people list                                  | US3       | ppl-02, ppl-11, ppl-12, ppl-23, view-01–07, view-09, view-10, tag-04, a11y-02, smp-02          |
-| `/platform/[tenantKey]/people/[id]`          | members and admins                            | person record                                | US3       | ppl-01, ppl-03–10, ppl-13–25, err-01, smp-02                                                   |
+| `/platform/[tenantKey]`                      | members and admins; others get the preview    | home dashboard, or the platform preview      | US7, US16 | dash-01–08, mem-01, act-06, smp-01, house-01, house-03, house-04, house-09, house-12, house-15 |
+| `/platform/[tenantKey]/people`               | members and admins                            | people list                                  | US3       | ppl-02, ppl-11–12, ppl-23, ppl-28, view-01–07, view-09–10, tag-04, a11y-02, mem-09, smp-02     |
+| `/platform/[tenantKey]/people/[id]`          | members and admins                            | person record                                | US3       | ppl-01, ppl-03–10, ppl-13–27, ppl-29–30, err-01, err-08, mem-09–11, smp-02                     |
 | `/platform/[tenantKey]/organizations`        | members and admins                            | organizations list                           | US4       | org-02, org-08, org-09, view-08, smp-03                                                        |
 | `/platform/[tenantKey]/organizations/[id]`   | members and admins                            | organization record                          | US4       | org-01, org-03–07, org-10, err-02                                                              |
-| `/platform/[tenantKey]/deals`                | members and admins                            | deals board and table                        | US5       | deal-01–04, deal-08, deal-10, deal-13, deal-18–22, view-08, smp-03                             |
-| `/platform/[tenantKey]/deals/[id]`           | members and admins                            | deal record                                  | US5       | deal-05–07, deal-09, deal-11, deal-12, deal-14, deal-16, deal-17, err-03                       |
-| `/platform/[tenantKey]/activities`           | members and admins                            | activity schedule                            | US6       | act-01–05, act-07–13, smp-03                                                                   |
-| `/platform/[tenantKey]/tags`                 | members and admins                            | tags                                         | US11      | tag-01–03, tag-05, tag-06, smp-03                                                              |
-| `/platform/[tenantKey]/settings`             | admins in Admin mode, CRM Managers            | pipelines, lead sources, about               | US8       | set-01–11, nav-06, mem-03, smp-05                                                              |
+| `/platform/[tenantKey]/deals`                | members and admins                            | deals board and table                        | US5       | deal-01–04, deal-08, deal-10, deal-13, deal-18–22, view-08, mem-09, smp-03                     |
+| `/platform/[tenantKey]/deals/[id]`           | members and admins                            | deal record                                  | US5       | deal-05–07, deal-09, deal-11, deal-12, deal-14, deal-16, deal-17, deal-23–25, err-03, mem-09   |
+| `/platform/[tenantKey]/activities`           | members and admins                            | activity schedule                            | US6       | act-01–05, act-07–14, mob-10, mem-09, smp-03                                                   |
+| `/platform/[tenantKey]/tags`                 | members and admins                            | tags                                         | US11      | tag-01–03, tag-05–07, mem-09, smp-03                                                           |
+| `/platform/[tenantKey]/settings`             | admins in Admin mode, CRM Managers            | pipelines, lead sources, about               | US8       | set-01–13, nav-06, mem-03, smp-05                                                              |
 | `/platform/[tenantKey]/notifications[/id]`   | everyone signed in                            | notifications inbox, and alerts for admins   | US14      | notif-01–06, mem-08                                                                            |
 | `/platform/[tenantKey]/onboarding[/agentId]` | admins and members on their first run         | the onboarding wizard                        | US16      | house-05–08, house-10, house-11                                                                |
 | `/manifest.webmanifest`                      | browsers and installers                       | the web app manifest                         | US2       | nav-12                                                                                         |
@@ -107,28 +133,49 @@ a11y-05), phone fit (mob-01, mob-09) and edge alignment (nav-16).
 
 | #   | Journey              | Actor                    | Checkpoints                     | Story |
 | --- | -------------------- | ------------------------ | ------------------------------- | ----- |
-| 1   | Authentication       | Visitor, Admin           | auth-01 to auth-14              | US1   |
-| 2   | Shell and navigation | Admin                    | nav-01 to nav-16                | US2   |
-| 3   | Command palette      | Admin                    | pal-01 to pal-08                | US13  |
-| 4   | People               | Admin                    | ppl-01 to ppl-25                | US3   |
+| 1   | Authentication       | Visitor, Admin           | auth-01 to auth-15              | US1   |
+| 2   | Shell and navigation | Admin                    | nav-01 to nav-21                | US2   |
+| 3   | Command palette      | Admin                    | pal-01 to pal-09                | US13  |
+| 4   | People               | Admin                    | ppl-01 to ppl-30                | US3   |
 | 5   | Organizations        | Admin                    | org-01 to org-10                | US4   |
-| 6   | Deals                | Admin                    | deal-01 to deal-22 (no deal-15) | US5   |
-| 7   | Activities           | Admin                    | act-01 to act-13                | US6   |
-| 8   | Tags                 | Admin                    | tag-01 to tag-06                | US11  |
+| 6   | Deals                | Admin                    | deal-01 to deal-25 (no deal-15) | US5   |
+| 7   | Activities           | Admin                    | act-01 to act-14                | US6   |
+| 8   | Tags                 | Admin                    | tag-01 to tag-07                | US11  |
 | 9   | Saved views          | Admin                    | view-01 to view-10              | US12  |
-| 10  | Settings             | Admin                    | set-01 to set-11                | US8   |
-| 11  | Home dashboard       | Admin                    | dash-01 to dash-07              | US7   |
+| 10  | Settings             | Admin                    | set-01 to set-13                | US8   |
+| 11  | Home dashboard       | Admin                    | dash-01 to dash-08              | US7   |
 | 12  | Notifications        | Admin                    | notif-01 to notif-06            | US14  |
-| 13  | Member view          | Member                   | mem-01 to mem-08                | US9   |
-| 14  | Mobile view          | Admin on a phone         | mob-01 to mob-09                | US15  |
-| 15  | Error states         | Admin                    | err-01 to err-07                | US10  |
+| 13  | Member view          | Member, Viewer           | mem-01 to mem-11                | US9   |
+| 14  | Mobile view          | Admin on a phone         | mob-01 to mob-10                | US15  |
+| 15  | Error states         | Admin                    | err-01 to err-08                | US10  |
 | 16  | Console errors       | Admin, Member            | con-01 to con-03                | US18  |
-| 17  | Accessibility        | Admin                    | a11y-01 to a11y-06              | US18  |
+| 17  | Accessibility        | Admin                    | a11y-01 to a11y-08              | US18  |
 | 18  | Sample data          | Community visitor        | smp-01 to smp-06                | US16  |
 | 19  | House                | Previewer, Admin, Member | house-01 to house-16            | US16  |
 
 The native apps are proven by their own smoke and touch tests (US17), which run outside the
 browser journeys.
+
+### QA passes
+
+The whole-app touch test (FR-121) runs as a QA pass, in the constitution's format, after
+implementation and before the feature is called done. [qa.md](qa.md) records each pass.
+
+- **Matrix**: every route in the route inventory, as each actor who reaches it (the admin in Admin
+  mode and in User mode, the member, the Viewer, the visitor, the community visitor and the
+  previewer), in desktop Chrome and on a 390 px phone.
+- **Areas and categories**: findings are grouped by area, the shell and the SDK (`SHARED-n`) and
+  then the CRM (`CRM-n`), and by category: permissions and security, functional, data entry and
+  validation, copy, UX, accessibility, mobile, and platform or server errors. Ids continue from the
+  last pass and are never reused.
+- **Disposition**: every finding ends as Held (a requirement and a checkpoint already cover it),
+  Added (a new requirement and a checkpoint, pending until fixed), Waiting (a row under
+  [Waiting on the Platform and the SDK](#waiting-on-the-platform-and-the-sdk)), Decided (a
+  Clarification keeps the behaviour) or Not taken (with the reason). A code-only finding is
+  reproduced by its checkpoint before it is fixed.
+- **Checked and fine**: probes that found nothing are listed with the checkpoint that holds each;
+  none is added as a new checkpoint.
+- **Done**: no High finding stays without a fix or a recorded decision (SC-011).
 
 ### User Story 1 - Sign in and land on your platform's CRM (Priority: P1)
 
@@ -163,6 +210,7 @@ payloads.
 12. **Given** the sign-in landing with nothing in its address, **When** opened, **Then** it leads to the 400 notice. _(auth-12)_
 13. **Given** a sign-in return whose saved path is malformed, **When** it lands, **Then** the user reaches home, not a broken page. _(auth-13, new)_
 14. **Given** a remembered platform the user no longer belongs to, **When** they open the app root, **Then** they land on a platform they belong to. _(auth-14, new)_
+15. **Given** the native sign-in landing, **When** its payload carries keys beyond the session's, **Then** only the session's keys are stored. _(auth-15, new)_
 
 ---
 
@@ -201,6 +249,11 @@ open the footer items and the platform chooser, and measure each page's edges (n
 14. **Given** any page, **When** shown, **Then** it declares English as its language, so assistive technology reads it right. _(nav-14, new)_
 15. **Given** an unnamed platform, **When** labelled anywhere, **Then** it reads "Platform" and its short key, never "Organization". _(nav-15, new)_
 16. **Given** every page route, **When** measured, **Then** the page header, the toolbar and the first row start on one left edge, and the right cluster ends on its twin, within 1 px. _(nav-16, new)_
+17. **Given** User mode, **When** the admin opens the profile menu, **Then** it offers what a member's does, with no Account. _(nav-17, new)_
+18. **Given** a desktop window, **When** the shell shows, **Then** the sidebar's own toggle is the only one; on a phone, the top bar's toggle opens the sheet. _(nav-18, new)_
+19. **Given** a page that has just shown, **When** the Admin mode switch is clicked once, **Then** the mode changes. _(nav-19, new)_
+20. **Given** the sidebar's rows and Favorites, **When** inspected, **Then** each is a link to its page. _(nav-20, new)_
+21. **Given** more than eight favorites, **When** the sidebar shows, **Then** Favorites ends in "Show N more", which lists the rest. _(nav-21, new)_
 
 ---
 
@@ -250,6 +303,11 @@ record, and the edits in History.
 23. **Given** more than a hundred tags, **When** the admin types in the tag picker or the Tags filter, **Then** the platform's search finds a tag beyond the first hundred. _(ppl-23, new)_
 24. **Given** the timeline composer, **When** Enter is pressed twice quickly, **Then** one activity is logged. _(ppl-24, new)_
 25. **Given** more deals, activities or members than one page holds, **When** the Deals tab, the timeline or an owner is shown, **Then** each pages through every record, and every owner reads "User #id", never a name from a capped list. _(ppl-25, new)_
+26. **Given** a person linked to a member, **When** Link to user picks that member again, **Then** nothing is sent, and the dialog says they are already linked. _(ppl-26, new)_
+27. **Given** New person's Email, or a record's Email, Other emails or Phones, **When** a malformed email or a phone without digits is entered, **Then** it is refused in place in the CRM's words, and nothing is sent. _(ppl-27, new)_
+28. **Given** New person, **When** the email typed belongs to an active person, **Then** a note links to them, and Create still works. _(ppl-28, new)_
+29. **Given** Merge duplicates, **When** candidates are listed, **Then** each shows its email, organization and created date. _(ppl-29, new)_
+30. **Given** a name with emoji and non-Latin letters, **When** its avatar shows in the list, on the record and among merge candidates, **Then** its initials are whole characters. _(ppl-30, new)_
 
 ---
 
@@ -315,6 +373,9 @@ table, then win, lose, reopen and delete it from the deal page. History should r
 19. **Given** a stage with more deals than its column shows, **When** "N more deals" is followed, **Then** the table lists that stage's deals. _(deal-20)_
 20. **Given** a move the platform refuses, **When** a card is dropped, **Then** the card returns to its stage and the reason is shown. _(deal-21, new)_
 21. **Given** a platform without a default pipeline, **When** Deals or New deal opens, **Then** it says so plainly and picks no pipeline. _(deal-22, new)_
+22. **Given** the deal page's Value, **When** it is cleared, made negative or given more than twelve whole digits, **Then** it is refused in place, saying why, and nothing is sent. _(deal-23, new)_
+23. **Given** a closed deal, **When** Reopen is pressed, **Then** the question names the stage the deal left, and the deal returns there. _(deal-24, new)_
+24. **Given** the deal page's Currency, **When** opened, **Then** it offers New deal's list, the configured default first and the deal's own currency included. _(deal-25, new)_
 
 ---
 
@@ -346,6 +407,7 @@ delete it.
 11. **Given** a deleted activity, **When** the question closes, **Then** the focus moves to the next activity, not the page. _(act-11)_
 12. **Given** the sections, **When** inspected, **Then** each is a list of items, one row per item. _(act-12)_
 13. **Given** more activities than one page holds, **When** the page loads, **Then** each section shows the platform's most urgent items first (Done the last changed), with its own count and paging. _(act-13, new)_
+14. **Given** the Overdue range, **When** chosen, **Then** it lists the Overdue section's activities, and one scheduled earlier today is not among them. _(act-14, new)_
 
 ---
 
@@ -378,6 +440,7 @@ card.
 5. **Given** a platform without records, **When** Home opens, **Then** the getting-started card shows. _(dash-05)_
 6. **Given** any About button on Home, **When** inspected, **Then** its help is its accessible description. _(dash-06)_
 7. **Given** a 1280 px window, **When** Home shows, **Then** every stat label shows in full. _(dash-07)_
+8. **Given** Up next, **When** View all is followed, **Then** Activities opens for Everyone, as the panel is. _(dash-08, new)_
 
 ---
 
@@ -406,19 +469,23 @@ original, delete a stage and the pipeline, create and delete a lead source, then
 9. **Given** the default pipeline, **When** shown, **Then** it offers no Delete. _(set-09)_
 10. **Given** a pipeline with a Won stage, **When** Add stage offers Won again, **Then** it is refused. _(set-10)_
 11. **Given** Rotten after or a stage probability, **When** a value outside the allowed range is entered, **Then** it is refused in place with a message and nothing changes. _(set-11, new)_
+12. **Given** a stage that holds deals, **When** its outcome is changed, **Then** it is refused in place, saying how many deals to move first. _(set-12, new)_
+13. **Given** a Code field in New pipeline, Add stage or New lead source, **When** a dash or an underscore is typed, **Then** it stays. _(set-13, new)_
 
 ---
 
 ### User Story 9 - Work as a member, not an admin (Priority: P2)
 
 A member holding a CRM role works with records without any administration: no Settings, no Admin
-mode, no Management, no Account, and an inbox without alerts. Owners read "User #id" (FR-043).
+mode, no Management, no Account, and an inbox without alerts. Owners read "User #id" (FR-043). A
+Viewer also sees no control to write, but keeps the star and saved views (FR-004).
 
 **Why this priority**: Most users are members. Their view must hold up without admin rights.
 
 **Independent Test**: Sign in as the member account. Land on home with the six rows, find no
 admin controls, get sent home from `/settings` with the reason, create and delete a person, and
-see owners listed without errors.
+see owners listed without errors. Then sign in as the Viewer: no control to write shows, a write
+sent anyway is refused, and a star and a view are saved.
 
 **Acceptance Scenarios**:
 
@@ -430,6 +497,9 @@ see owners listed without errors.
 6. **Given** a member, **When** ⌘K opens, **Then** Go to offers no Settings. _(mem-06)_
 7. **Given** a member, **When** People shows, **Then** each owner reads "User #id", with no refusal and no console error. _(mem-07)_
 8. **Given** a member, **When** Notifications opens, **Then** only the Inbox shows, with no Alerts and no send tools. _(mem-08)_
+9. **Given** a CRM Viewer, **When** People, a person, Deals, a deal, Activities and Tags show, **Then** nothing offers to create, edit, delete, merge, link, invite, tag or move a stage, and the star and saved views remain. _(mem-09, new)_
+10. **Given** a CRM Viewer, **When** a write is sent outside the screens, **Then** the platform refuses it. _(mem-10, new)_
+11. **Given** a CRM Viewer, **When** they star a person and save a view, **Then** both are saved. _(mem-11, new)_
 
 ---
 
@@ -452,6 +522,7 @@ list fail and a write be refused. Save while offline, then reconnect.
 5. **Given** an unknown route, **When** opened, **Then** the app's own not-found page shows, with Go home and no sign-out. _(err-05)_
 6. **Given** an offline save, **When** it fails, **Then** the record stays on screen, and the message says there is no connection. _(err-06)_
 7. **Given** content that failed to load offline, **When** the connection returns, **Then** it loads again. _(err-07)_
+8. **Given** a save the platform itself fails on, **When** it fails, **Then** the message says the platform couldn't do it and nothing changed, and the control is ready to try again. _(err-08, new)_
 
 ---
 
@@ -473,6 +544,7 @@ should disappear from every record.
 4. **Given** a tagged person, **When** People is filtered by the tag, **Then** only tagged people are listed. _(tag-04)_
 5. **Given** a tag, **When** the admin deletes it, **Then** it is removed from every record it was on. _(tag-05)_
 6. **Given** New tag, **When** Enter is pressed twice or the custom hex is invalid, **Then** one tag is created, or Create waits for a valid colour. _(tag-06, new)_
+7. **Given** a tag's custom hex, **When** a colour is typed, **Then** one save is sent, on Enter or when the field is left, and none per keystroke. _(tag-07, new)_
 
 ---
 
@@ -521,6 +593,7 @@ name, and confirm a nonsense query lists nothing. Escape closes it, and focus re
 6. **Given** the palette, **When** Escape is pressed, **Then** it closes. _(pal-06)_
 7. **Given** a page's name typed, **When** Enter is pressed, **Then** that page opens. _(pal-07)_
 8. **Given** the palette opened from Search, **When** it closes, **Then** focus returns to Search. _(pal-08)_
+9. **Given** a palette closed with Escape after a search, **When** it opens again, **Then** its search is empty. _(pal-09, new)_
 
 ---
 
@@ -568,6 +641,7 @@ a short screen, and tap an About button.
 7. **Given** the sheet, **When** opened by an admin, **Then** it has the Admin mode switch and no language select. _(mob-07)_
 8. **Given** an About button, **When** tapped, **Then** its help shows. _(mob-08)_
 9. **Given** a phone, **When** every record page, the onboarding page, the platform preview, the sign-in landings, `/join`, the error notices and the not-found page show, **Then** nothing overflows sideways. _(mob-09, new)_
+10. **Given** a phone, **When** an activity row shows, **Then** its Edit is in view without a tap on the row. _(mob-10, new)_
 
 ---
 
@@ -657,12 +731,13 @@ Every route renders without console errors for admins and members, and meets WCA
 - contrast
 - visible focus
 - lists that are lists
+- names that start with the visible text, and nothing only on hover
 - loading screens that are the spinner alone, named for screen readers
 
 **Why this priority**: A constitution principle, checked on every page the journeys visit.
 
 **Independent Test**: Visit every route as an admin and as a member, with the console watched
-and the accessibility scan run on each.
+and the accessibility scan run on each, and on every dialog, menu, picker and sheet opened there.
 
 **Acceptance Scenarios**:
 
@@ -675,6 +750,8 @@ and the accessibility scan run on each.
 7. **Given** a sidebar row, **When** focused, **Then** its focus ring has 3:1 contrast with the sidebar. _(a11y-04)_
 8. **Given** every page route in the inventory, the platform preview included, **When** scanned, **Then** there are no serious or critical violations, colour contrast included. _(a11y-05, new)_
 9. **Given** any loading screen, **When** shown, **Then** it is the spinner alone, with no caption, named for screen readers. _(a11y-06, new)_
+10. **Given** every dialog, menu, picker and sheet, and the palette, **When** opened on a page with rows, **Then** the scan finds no serious or critical violations, colour contrast included. _(a11y-07, new)_
+11. **Given** every control, **When** inspected, **Then** its accessible name starts with its visible text, and edit cues and row actions show on keyboard focus, not only on hover. _(a11y-08, new)_
 
 ### Edge Cases
 
@@ -700,22 +777,29 @@ and the accessibility scan run on each.
   stages are all closed offers no stage for a new deal, and Reopen is unavailable.
 - A deal in a Lost stage placed after the Won stage does not show Won as a step already done.
 - Any change to a deal resets its staleness clock; Rotten after 0 means never stale.
-- Deals in mixed currencies add up unconverted, as the currency help says.
-- An activity scheduled earlier today is under Today, not Overdue, on the Activities page and in
-  Home's counts alike.
+- Deals in mixed currencies add up unconverted, as the currency help says, until the platform
+  totals by currency (Waiting on the Platform and the SDK).
+- An activity scheduled earlier today is under Today, not Overdue, on the Activities page, in its
+  Overdue range and in Home's counts alike.
 - An activity's deal must belong to its person, and an activity's end cannot come before its
   start.
 - A pipeline or stage that deals still use cannot be deleted. A pipeline has at most one Won and
   one Lost stage, and exactly one pipeline is the default.
 - The preview of a platform whose name has not loaded shows its key and does not wait.
-- A CRM Viewer sees every control, and each write is refused with the permission message. A CRM
-  Inviter can list only people: they enter, work with People and send invitations, and every
-  other list shows the permission message. Neither role has a journey account (FR-123): unit tests
-  prove the entry gate and the message.
+- A CRM Viewer sees no control to write but the star and saved views, and a write sent anyway is
+  refused by the platform (mem-09 to mem-11). A CRM Inviter can list only people: they enter,
+  work with People and send invitations, and every other list shows the permission message. The
+  Inviter has no journey account (FR-123): unit tests prove its entry gate, its hidden controls
+  and the message.
 - The sample answers an unknown record with the not-found state, like the platform does.
 - A user whose ibl.ai profile language is Spanish, French or Chinese sees the CRM in English. The
   SDK's Profile dialog still offers its language field; changing it changes their preference in
   other ibl.ai apps, not here.
+- Any name up to its limit, emoji and non-Latin letters included, fits wherever it shows: a toast
+  or a question quoting it stays on screen, a name or label cut short ends in "…" with its full
+  text available, an email breaks only after its @ or a dot, and a phone never breaks.
+- A merged duplicate reads Inactive, with no link to the person it was merged into (Waiting on
+  the Platform and the SDK).
 
 ## Requirements _(mandatory)_
 
@@ -732,8 +816,10 @@ and the accessibility scan run on each.
   (`/platform/[tenantKey]`). A user with a platform of their own never defaults to the community
   platform.
 - **FR-004**: What a user may do MUST follow their CRM role and admin status on that platform, as
-  the platform checks them. Controls show for every role; a refusal is shown where the user acted,
-  in one permission message.
+  the platform checks them. A control the user's role may not use is hidden, as the platform's
+  permissions say; the star and saved views show for every role. On the community platform every
+  control shows, since a write there opens the upgrade dialog (FR-100). The platform still
+  decides: a refusal is shown where the user acted, in one permission message.
 
 **Sign-in and entry**
 
@@ -744,7 +830,8 @@ and the accessibility scan run on each.
   other target as a bad request.
 - **FR-012**: The sign-in landing MUST store the session, then open the saved path if it is a
   plain path on this site naming the session's platform, and home otherwise. A missing or broken
-  payload opens the 400 notice. The native landing does the same for the apps.
+  payload opens the 400 notice. The native landing does the same for the apps, and stores only
+  the session's own keys from its payload, never another.
 - **FR-013**: The app root MUST open the user's platform: the remembered one if they still belong
   to it and it is not the community platform, else their first other platform, else the community
   platform. A signed-out visitor goes to sign-in.
@@ -781,15 +868,17 @@ and the accessibility scan run on each.
   - Settings, for those who may open it
   - the platform's footer
 
-  It collapses to a rail (⌘B), and the state is remembered. On a phone it is a sheet.
+  It collapses to a rail (⌘B), and the state is remembered. On a phone it is a sheet. Every row,
+  Favorites included, is a link to its page.
 
 - **FR-021**: The top bar MUST be 64 px tall, with:
-  - on the left, the sidebar toggle and the breadcrumbs
+  - on the left, the sidebar toggle (on a phone only, as in the OS; on desktop the sidebar has its
+    own) and the breadcrumbs
   - on the right, in order: the Admin mode switch (admins), the credit badge (desktop), the bell,
     the profile
 
-  The profile offers Profile, Account (admins), the platform chooser (more than one platform;
-  the sign-in app's chooser in a new tab), Help (web links only) and Log Out.
+  The profile offers Profile, Account (admins in Admin mode), the platform chooser (more than one
+  platform; the sign-in app's chooser in a new tab), Help (web links only) and Log Out.
 
 - **FR-022**: Breadcrumbs MUST start at the platform's name ("Platform {short key}" when it has
   none) and end at the page or record. The browser tab reads "{last crumb} · ibl.ai/crm". Notices
@@ -802,8 +891,10 @@ and the accessibility scan run on each.
   - Alerts and the send tools, including in the bell
   - Manage roles
   - Invite as admin
+  - Account, in the profile
 
-  Switching to User mode on Settings goes home and says why.
+  Switching to User mode on Settings goes home and says why. The switch takes the first click made
+  after the page shows.
 
 - **FR-024**: The footer's Management, Secrets, API and Advanced MUST open the platform's settings
   dialog on that page without changing the address. Notifications opens the inbox, and Support
@@ -843,7 +934,8 @@ and the accessibility scan run on each.
 
 - **FR-034**: New person MUST ask for:
   - Name: required, at most 255 characters
-  - Email: a valid format, at most 254
+  - Email: a valid format, checked by the CRM with its own message, at most 254. When an active
+    person already has that email, a note links to them, and Create still works.
   - Job title: at most 255
   - Organization: picked by search
   - Lifecycle stage: default Lead
@@ -857,9 +949,11 @@ and the accessibility scan run on each.
   - Header: the name (inline-editable, required), the lifecycle stage, "Linked to platform user"
     when linked, "Inactive" when archived.
   - Details: Email (a mail link plus Edit Email), Other emails and Phones (comma-separated plain
-    values; an entry another tool wrote as a label and value shows as "label: value"), Job title, Organization (a search picker with an Open
-    link), Owner, Lifecycle (Lead, Qualified, Opportunity, Customer, Churned), External id (at most
-    128 characters, unique on the platform), Tags, Created and Updated.
+    values; an entry another tool wrote as a label and value shows as "label: value"; a typed
+    email must be valid, and a typed phone holds digits and the usual separators: spaces, +, -,
+    dots and parentheses), Job title, Organization (a search picker with an Open link), Owner,
+    Lifecycle (Lead, Qualified, Opportunity, Customer, Churned), External id (at most 128
+    characters, unique on the platform), Tags, Created and Updated.
   - Tabs: Timeline (default), Deals, History.
 - **FR-036**: Inline editing MUST:
   - save on Enter or when focus leaves, and cancel on Escape
@@ -874,11 +968,12 @@ and the accessibility scan run on each.
   - offer Invite as admin only to an admin in Admin mode
   - report "invitation sent", "an invitation already exists" and "already linked" in distinct words
 - **FR-038**: Link to user MUST pick a platform member by search, or take a user id, and report a
-  person already linked to someone else. A linked person, whom the platform makes inactive, shows
-  as Linked and Inactive and leaves the People list and search.
+  person already linked to someone else. Picking the member the person is already linked to sends
+  nothing and says so. A linked person, whom the platform makes inactive, shows as Linked and
+  Inactive and leaves the People list and search.
 - **FR-039**: Merge MUST:
   - search the platform's active people, never offering the person themselves, and allow several
-    picks
+    picks, each listed with its email, organization and created date
   - confirm with the count, and that it cannot be undone
   - move the duplicates' deals, activities and tags onto this person and mark the duplicates
     inactive
@@ -920,16 +1015,20 @@ and the accessibility scan run on each.
   "Stage #id", "Source #id" or "Pipeline #id"; an empty owner reads "Unassigned".
 - **FR-044**: A record's Deals tab MUST show Deal (a link), Status (Open, Won, Lost), Value in the
   deal's currency, Stage and Expected close, paged, with New deal prefilled for the record. Its
-  History MUST list the platform's newest 200 changes (its route's own limit), newest first: the
-  actor (or "System"), the action, a relative time with the exact time on hover, and each changed
-  field shown old → new in the user's words, with
-  owners, stages, sources and pipelines as FR-043 names them. A merge leaves no entry.
+  History MUST list the platform's newest 200 changes (its route's own limit), newest first, and
+  say when older ones aren't shown: the actor (or "System"), the action, a relative time with the
+  exact time on hover, and each changed field shown old → new in the user's words (a list as its
+  items, comma-separated), with owners, stages, sources and pipelines as FR-043 names them. A
+  merge leaves no entry.
 - **FR-045**: The tag picker MUST:
   - attach and detach tags at once (a chip's × detaches without asking)
-  - search the platform's tags as the user types
+  - search the platform's tags as the user types, each shown with its colour
   - offer "Create “name”" when no tag has that exact name, creating it with the next palette colour
     and attaching it
   - stop the name at 64 characters
+- **FR-046**: An avatar's initials MUST be whole characters, never half an emoji or a letter: the
+  first letters of the first and last words that start with a letter, or the first two letters of
+  a one-word name.
 
 **Deals and pipelines**
 
@@ -973,7 +1072,7 @@ and the accessibility scan run on each.
   - Organization
   - Pipeline: required
   - Stage: required, one of the pipeline's open stages, defaulting to the first
-  - Value: 0 or more
+  - Value: 0 or more, with at most twelve digits before the decimal point
   - Currency: the configured default first, then USD, EUR, GBP, CAD, AUD, CHF, JPY, INR, BRL, MXN,
     SGD, ZAR
   - Source, Expected close, Owner (default the current user), Description
@@ -983,13 +1082,16 @@ and the accessibility scan run on each.
 - **FR-056**: A deal's record MUST show:
   - Header: the title (inline-editable, required, at most 255 characters), the status, the value,
     links to its person and organization, the pipeline, the expected close, the star, and Mark
-    won, Mark lost or Reopen (to the first open stage), plus Delete.
+    won, Mark lost or Reopen, plus Delete. Reopen returns the deal to the stage it left, read from
+    its History, or to the first open stage when that stage is gone or closed.
   - Stage pills in stage order: the current one marked, done stages checked, Won and Lost outlined.
     A closed deal shows "Closed won" or "Closed lost".
   - Details: Person (changing it carries the person's organization when the deal has one),
     Organization, Pipeline (changeable to another pipeline's open stage while the deal is open),
-    Stage (read-only, moved with the pills), Value, Currency, Source, Owner, Expected close, Closed
-    at and Lost reason (both read-only), Tags, Description, Created, Updated.
+    Stage (read-only, moved with the pills), Value (as in New deal; a blank is refused, since the
+    platform keeps no empty value), Currency (New deal's list, with the deal's own currency),
+    Source, Owner, Expected close, Closed at and Lost reason (both read-only), Tags, Description,
+    Created, Updated.
   - Tabs: Activity (default), History.
 
   Status and closed date are set only by the platform's move, win and loss actions.
@@ -1008,7 +1110,8 @@ and the accessibility scan run on each.
   - owner scope: Mine (default) or Everyone
   - status: Open (default), Done or All
   - type: Call, Meeting, Email, Note, Task, Lunch, Deadline
-  - range: Overdue, Today, This week (Monday to Sunday), Next 7 days, All dates (default)
+  - range: Overdue (the Overdue section's own query), Today, This week (Monday to Sunday), Next 7
+    days, All dates (default)
 
   Every change returns to the first page. Mine without the user's id says so and offers
   Everyone.
@@ -1063,7 +1166,8 @@ and the accessibility scan run on each.
 - **FR-072**: Home MUST show these panels:
   - Deals by stage: the default pipeline's open stages, by value, with Open board
   - Won vs lost: the last six months, by month
-  - Up next: the soonest six open scheduled activities on the platform, with View all
+  - Up next: the soonest six open scheduled activities on the platform, with View all, which
+    opens Activities for Everyone
   - Recently added people (five) and Recent deals (five), each with View all
 
   Each panel has its own loading, empty and failure states. With no people, organizations or open
@@ -1084,23 +1188,24 @@ and the accessibility scan run on each.
 - **FR-082**: Stages MUST:
   - list in board order, reordered by dragging or by keyboard
   - each have a name, a code, a probability of 0–100 (anything else refused in place) and an
-    outcome (In flight, Won, Lost; one Won and one Lost per pipeline)
+    outcome (In flight, Won, Lost; one Won and one Lost per pipeline), fixed while deals sit in
+    the stage, which the editor says with their count
   - each have Delete, refused while deals sit in the stage
 
   Add stage appends with a name, a code, a probability (default 50) and an outcome.
 
 - **FR-083**: New pipeline MUST ask for:
   - Name: required, at most 255 characters
-  - Code: generated from the name until edited; lowercase letters, digits and dashes; at most 50
-    characters
+  - Code: generated from the name until edited; lowercase letters, digits, dashes and
+    underscores, as the platform allows, kept as typed; at most 50 characters
   - Rotten after: default 30
   - Make it the default
 
   A missing name or code is named in a message, not only outlined in red.
 
 - **FR-084**: Lead sources MUST list name (inline, required, at most 128 characters), code and
-  created date. A new one takes a name and a code (generated). Delete confirms that deals keep
-  their data but lose the source.
+  created date. A new one takes a name and a code (generated, as in FR-083). Delete confirms that
+  deals keep their data but lose the source.
 - **FR-085**: About MUST show:
   - the platform's name and key, the API base, and the app name with its community platform
   - Docs and Support links (new tab)
@@ -1127,7 +1232,8 @@ and the accessibility scan run on each.
   - Delete, with a confirmation that it leaves every record it was on
 
   Recolouring takes one of twelve swatches (#0058cc, #00b0ef, #0891b2, #059669, #65a30d, #f59e0b,
-  #ea580c, #dc2626, #db2777, #7c3aed, #4f46e5, #64748b) or a valid six-digit hex, saved at once.
+  #ea580c, #dc2626, #db2777, #7c3aed, #4f46e5, #64748b), saved at once, or a valid six-digit hex,
+  saved once, on Enter or when the field is left.
 
 - **FR-091**: New tag MUST ask for a name (required, at most 64 characters) and a colour (the
   default rotates through the palette), show a preview, and create one tag per submission. An
@@ -1147,11 +1253,12 @@ and the accessibility scan run on each.
   "Any owner" for no filter. Clear filters removes the chips.
 - **FR-094**: People, organizations and deals MUST be starrable from their record header (the
   star states "Add to favorites" or "Remove from favorites"). The sidebar's Favorites MUST list the
-  user's newest eight from the platform:
+  user's newest eight from the platform, then "Show N more", which lists the rest, paged:
   - hidden when there are none
   - one star flyout when the sidebar is a rail
   - each row opening its record and highlighted on it
-- **FR-095**: The palette MUST open on ⌘K or Ctrl+K anywhere, and from the sidebar's Search. It:
+- **FR-095**: The palette MUST open on ⌘K or Ctrl+K anywhere, and from the sidebar's Search, with
+  an empty search every time. It:
   - searches active people, organizations and deals on the platform (six of each, after 250 ms,
     from one character)
   - lists Create (New person, organization, deal, activity) and Go to (Home, People,
@@ -1208,8 +1315,8 @@ and the accessibility scan run on each.
   - Every user-visible string, screen-reader text included, comes from one English catalog.
   - There is no language choice, detection or sync.
   - The SDK's own components are pinned to English, whatever the user's profile language.
-  - The copy check fails on a key used but missing, an empty value, a banned word, an ASCII
-    apostrophe or `...`, or copy hard-coded in a component.
+  - The copy check fails on a key used but missing, a key no code uses, an empty value, a banned
+    word, an ASCII apostrophe or `...`, or copy hard-coded in a component.
 - **FR-111**: The vocabulary MUST be the CRM's own: people, organizations, deals, pipelines and
   stages, activities, tags and lead sources. What a user signs in to is a platform. No screen says
   "tenant" or "company".
@@ -1218,8 +1325,9 @@ and the accessibility scan run on each.
 - **FR-113**: A refusal MUST read in the user's words:
   - the field's label, then a known message (invalid email or address, already in use on this
     platform, too long with the limit, required, a number, a stage of another pipeline) or the
-    platform's own text
-  - one message for a permission refusal, and one for no connection
+    platform's own text, never its field names or nested error data
+  - one message for a permission refusal, one for no connection, and one for a failure of the
+    platform itself, saying nothing changed
   - the count, when deals still reference a record being deleted
 
   A failed load shows "Couldn’t load this" with the reason, never an empty state.
@@ -1233,13 +1341,18 @@ and the accessibility scan run on each.
 **Accessibility and rendering**
 
 - **FR-116**: Every route MUST meet WCAG 2.1 AA:
-  - every control named, every dialog field named by its label
+  - every control named, its name starting with its visible text, and every dialog field named
+    by its label
   - keyboard reach, with focus returned where it was
   - text contrast of 4.5:1, focus rings of 3:1
   - About buttons carrying their help as their description
   - lists of items marked as lists
+  - what navigates is a link, and what acts is a button
+  - edit cues, row actions and help shown on keyboard focus and on touch, never only on hover, and
+    no help that exists only as a hover tooltip
 
-  No serious or critical violation is allowed on any route, colour contrast included.
+  No serious or critical violation is allowed on any route, or in any dialog, menu, picker or
+  sheet opened on a page with rows, colour contrast included.
 
 - **FR-117**: Every route MUST render without console errors for an admin and for a member.
 
@@ -1256,9 +1369,11 @@ and the accessibility scan run on each.
 
   Hooks are never skipped.
 
-- **FR-121**: Every pull request MUST run the journeys on a throwaway platform in desktop Chrome,
-  and journey 14 on a phone too, and name that run. A feature is done only when its journeys pass there. A
-  whole-app touch test is driven live in headless Chrome, one command at a time.
+- **FR-121**: The journeys MUST run locally, on a production build against a throwaway platform,
+  in desktop Chrome, and journey 14 on a phone too; the run is named where the feature is
+  announced, and CI runs none. A feature is done only when its journeys pass there. A
+  whole-app touch test is driven live in headless Chrome, one command at a time, as the QA pass
+  ([QA passes](#qa-passes)).
 - **FR-122**: Every checkpoint in this spec MUST be one test, titled by its id and actor-first, in
   its numbered journey. The registry lists each journey's checkpoints and the routes and code it
   covers, and its check fails when:
@@ -1269,11 +1384,13 @@ and the accessibility scan run on each.
 
   A retired checkpoint is marked deprecated, never deleted. A known defect is marked pending.
 
-- **FR-123**: The journeys MUST run as two accounts created by script on a throwaway platform,
-  never `main`: an admin, and a member holding the CRM User role. Credentials are never printed.
-  Every record a journey creates is named `E2E …` and swept at the end of the run, and a failed
-  sweep fails loudly. Journeys never send a real checkout or invitation, never log out, and never
-  fake an expired session.
+- **FR-123**: The journeys MUST run as three accounts created by script on a throwaway platform,
+  never `main`: an admin, a member holding the CRM User role, and a member holding only the CRM
+  Viewer role. Credentials are never printed. Every record a journey creates is named `E2E …` and
+  swept at the end of the run, and a failed sweep fails loudly. The records include the hard
+  cases: a name at its length limit, emoji and non-Latin text, more rows than one page holds, and
+  deals in two currencies. Journeys never send a real checkout or invitation, never log out, and
+  never fake an expired session.
 - **FR-124**: Security checks MUST run on every pull request, and on every push to and weekly on
   the default branch:
   - a dependency audit that blocks on critical issues
@@ -1370,8 +1487,9 @@ Each change is required by the constitution or fixes a defect found in the first
   scanned eight pages and only reported contrast: its muted grey measured 4.39:1. Console, phone-fit
   and accessibility checks now cover the record pages, onboarding, the platform preview, the sign-in
   landings, `/join`, the error notices and the not-found page.
-- Journeys run on every pull request against a throwaway platform, and coverage is ≥ 95 % lines
-  per touched file (Principle VI). The first CRM ran no journeys in CI and gated 13 files at 85 %.
+- Journeys run on a production build against a throwaway platform before anything is called done,
+  and coverage is ≥ 95 % lines per touched file (Principle VI). Like the first CRM, CI runs no
+  journeys; the first CRM gated 13 files at 85 %.
 - Silent redirects say why: a member or User-mode admin sent away from Settings is told the reason,
   and ⌘K no longer offers Settings to those who cannot open it (Principle III).
 - The bell follows User mode, as the Notifications page already did.
@@ -1393,6 +1511,7 @@ Each change is required by the constitution or fixes a defect found in the first
   - staleness "no movement" (any change resets it)
   - "close date is cleared" (the closed date is)
   - "it starts in the first stage" (any open stage can be chosen)
+  - the About footnote's "Users & roles" screen (Management's tab is Users)
 - New activity logs a note as done, as its help says. An activity's end can no longer come before
   its start, a deal's value cannot be negative, and the activity dialog finds deals by search.
 - A confirmation stays open when the platform refuses the action. On the deal page it used to
@@ -1411,6 +1530,39 @@ Each change is required by the constitution or fixes a defect found in the first
   - the Windows and Linux sign-in window completes on the configured sign-in host, not a fixed one
   - the iOS project is committed
   - the Windows Store package has its full icon set and the shell's version
+- Controls a role may not use are hidden; the first CRM showed every control to every role and
+  let the platform refuse (Principle IV). The journeys gain a third account, a CRM Viewer.
+- User mode hides Account, as a member's menu has none. The top bar's sidebar toggle shows only on
+  a phone, as in the OS; the first CRM had two on desktop. The Admin mode switch takes the first
+  click after the page shows, and sidebar rows and Favorites are links (Principle I).
+- The palette opens empty; the first CRM kept the last query after Escape.
+- The native sign-in landing stores only the session's keys; the first CRM kept every key its
+  address carried on the device (Principle IV).
+- Initials are whole characters from words that start with a letter; the first CRM split emoji
+  and took a title's digits.
+- Reopen returns a deal to the stage it left; the first CRM sent it to the first open stage.
+- A deal's Value refuses a blank or more than twelve whole digits in place, and the deal page's
+  Currency offers New deal's list, the default included. The first CRM stored a blank as 0 and
+  showed the platform's raw message (Principle III).
+- A stage's outcome can't change while deals sit in it, and codes keep a typed dash or underscore.
+  The first CRM left deals open in a Won stage, and dropped typed dashes from codes that can't be
+  changed (Principle III).
+- A tag's typed hex saves once, on Enter or when the field is left; the first CRM saved on every
+  valid keystroke (Principle III).
+- Up next's View all opens everyone's activities, as the panel lists them, and the Overdue range
+  is the Overdue section's own query. The first CRM opened Mine, and its range counted from now.
+- New person notes an active person with the same email, and merge candidates show their
+  organization and created date. Picking the member a person is already linked to sends nothing;
+  the first CRM reported it linked.
+- Favorites offers the rest past eight, and History says when older changes aren't shown
+  (Principle II).
+- Refusals never show the platform's field names or nested error data, and a failure of the
+  platform itself says nothing changed. Typed phones and other emails are checked, and the tag
+  picker shows each tag's colour.
+- A control's accessible name starts with its visible text (the About tab's links did not), edit
+  cues and row actions show on focus and on touch, and the accessibility scan covers dialogs,
+  menus, pickers and sheets opened on pages with rows (Principle I).
+- The copy check also fails on a key no code uses.
 - Not carried, because nothing used them:
   - the shell's platform-lock and in-app-purchase build flags (read by nothing)
   - the runtime-settings override with no loader
@@ -1436,10 +1588,26 @@ lands after all and the CRM has taken its release.
 | "Platform" in the SDK's profile menu and account dialog (FR-021, FR-111) | the SDK shows "Organizations" and "Organization settings"                               | the SDK's catalog change                                                         | none planned |
 | The credit badge's plan picker opening the CRM's checkout (FR-104)       | the badge's own picker passes no checkout address                                       | `checkoutUrl` on the SDK's `CreditBalance`                                       | none planned |
 | The SDK's prompt-gallery dialog closing cleanly                          | `components/radix-pointer-events-guard.tsx` clears the `pointer-events: none` it leaves | the SDK fix                                                                      | none planned |
-| The SDK's voice input under React Strict Mode                            | Strict Mode is off (`reactStrictMode: false`)                                           | the SDK fix                                                                      | none planned |
 | The SDK no longer logging session tokens (FR-018)                        | the SDK's token log lines are muted in every environment                                | the SDK fix                                                                      | none planned |
 | The SDK's muted grey passing contrast (FR-116)                           | the CRM's copy of the SDK styles uses a darker grey                                     | the SDK and base change                                                          | none planned |
 | The SDK depending on the Tauri packages it imports                       | the CRM lists `@tauri-apps/api` and `@tauri-apps/plugin-os` as its own dependencies     | web-utils declaring them as dependencies, not optional peers                     | none planned |
+| Totals by currency (FR-051, FR-071)                                      | stage totals and Home's money figures add currencies unconverted, in the top one        | a currency filter on deals, or per-currency totals on the board and overview     | none planned |
+| History's actor by name (FR-044)                                         | the actor reads as the platform's username                                              | the actor's name in the history route                                            | none planned |
+| Tag changes in History (FR-044)                                          | attaching or detaching a tag leaves no History entry                                    | history kept for tag attach and detach                                           | none planned |
+| The person a duplicate was merged into (FR-039)                          | a merged duplicate reads Inactive, with no link to that person                          | the merge recorded on the duplicate                                              | none planned |
+| A sign-in only this browser started (FR-012)                             | an address carrying someone else's session signs this browser in as them                | a value the sign-in app issues and the landing checks on return                  | none planned |
+| The SDK's sign-in landing storing only the session (FR-012)              | the SDK's web landing stores every key its address carries                              | the SDK fix                                                                      | none planned |
+| Notifications opening on the Inbox for admins (FR-096)                   | admins open on Alerts, which lists LMS and agent templates by internal names            | a default tab in the SDK, and per-app templates with display names               | none planned |
+| The SDK's own names for its controls (FR-116)                            | the profile button reads "More options"; two info buttons name another field            | the SDK fix                                                                      | none planned |
+| Names in Management's Users table (FR-116)                               | cells are named by a raw key, and a nameless user's controls end mid-phrase             | the SDK fix                                                                      | none planned |
+| The phone sheet's title and close control (FR-020)                       | the sheet is a dialog titled "Sidebar", closed only by "Collapse sidebar"               | the SDK fix                                                                      | none planned |
+| Onboarding copy about agents (FR-103)                                    | the SDK's wizard offers to suggest agents and to collaborate on agents                  | the SDK's copy, or a prop for it                                                 | none planned |
+| One main landmark on Notifications (FR-116)                              | the SDK's panel brings a second main landmark inside the shell's                        | the SDK fix                                                                      | none planned |
+| A platform's own logo, or none (FR-020)                                  | a platform without a logo shows ibl.ai's under its own name                             | the logo route saying there is none                                              | none planned |
+| Service accounts in member search (FR-043)                               | owner pickers list the platform's service accounts by username                          | the members route leaving them out                                               | none planned |
+| The credit badge's visible label (FR-104)                                | the SDK's badge is an icon whose words are only its accessible name                     | the SDK fix                                                                      | none planned |
+| The inbox list on the content line (FR-027)                              | the SDK's inbox list starts at the main column's edge, 24 px left of the title          | the SDK fix                                                                      | none planned |
+| The bell's menu closing on View all (FR-096)                             | `components/crm/top-bar.tsx` mounts a fresh bell after View all, closing the menu       | the SDK fix (it closes on a single notification already)                         | none planned |
 
 ### Key Entities
 
@@ -1480,11 +1648,12 @@ lands after all and the CRM has taken its release.
 ### Measurable Outcomes
 
 - **SC-001**: 100 % of the routes in the route inventory are exercised by at least one passing
-  checkpoint in the pull request's journey run.
+  checkpoint in a named local journey run.
 - **SC-002**: All checkpoints listed in this spec (the first CRM's 177, plus the new ones) pass
   on desktop Chrome, journey 14's on a phone too, before the feature is called done.
-- **SC-003**: Every route shows zero serious or critical accessibility violations, colour contrast
-  included, and zero console errors for an admin and for a member.
+- **SC-003**: Every route, and every dialog, menu, picker and sheet the journeys open on it, shows
+  zero serious or critical accessibility violations, colour contrast included, and zero console
+  errors for an admin and for a member.
 - **SC-004**: 100 % of user-visible strings come from the English catalog, with zero banned words
   and zero ASCII apostrophes.
 - **SC-005**: Every file a change touches has at least 95 % of its lines covered by unit tests.
@@ -1500,8 +1669,11 @@ lands after all and the CRM has taken its release.
 - **SC-009**: Each of the five native apps completes a password sign-in and a Google sign-in and
   returns to the app, on its touch checklist, and the shell smoke test passes on every shell change.
 - **SC-010**: No list, picker or name in the app depends on a capped list, except History, which
-  shows the platform's newest 200 changes (FR-044). A record, tag, member or view beyond the first
-  page is found, named and paged (ppl-23, ppl-25, org-10, act-13, view-10).
+  shows the platform's newest 200 changes and says so (FR-044). A record, tag, member, view or
+  favorite beyond the first page is found, named and paged (ppl-23, ppl-25, org-10, act-13,
+  view-10, nav-21).
+- **SC-011**: Every finding of every QA pass in [qa.md](qa.md) has a disposition, and none rated
+  High is without a fix or a recorded decision when the feature is called done.
 
 ## Assumptions
 
@@ -1536,7 +1708,7 @@ lands after all and the CRM has taken its release.
 
   The full list is in [contracts/platform-api.md](contracts/platform-api.md).
 
-- The SDK is pinned to one exact version (3.1.0 in the first CRM). SDK gaps, such as the SDK's own
+- The SDK is pinned to one exact version (3.1.0 in the first CRM, 3.6.0 here). SDK gaps, such as the SDK's own
   "Organization" wording, stay as they are and are listed: this rebuild changes no SDK
   (constitution 2.4.0).
 - The sign-in app knows the CRM as the `crm` app. The native apps return through the `iblai-crm`
@@ -1548,5 +1720,6 @@ lands after all and the CRM has taken its release.
   `crm.ibl.ai` comes later.
 - Native installers are built by hand, as in the first CRM since 1.9.1. Signed release pipelines
   are out of scope until the production host is live.
-- The pull request's journey run has a throwaway platform's credentials available to CI.
+- The journey accounts exist on the throwaway platform, their credentials only on the machine that
+  runs the journeys.
 - Data retention, backups and permission enforcement belong to the platform.

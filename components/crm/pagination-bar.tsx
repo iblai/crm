@@ -4,6 +4,7 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import type { Paginated } from "@/lib/crm/types";
+import { cn } from "@/lib/utils";
 
 /** Page-number pagination for the CRM's `{count, next_page, previous_page}` envelope. */
 export function PaginationBar({
@@ -12,12 +13,14 @@ export function PaginationBar({
   pageSize,
   onPageChange,
   label,
+  className,
 }: {
   data?: Paginated<unknown>;
   page: number;
   pageSize: number;
   onPageChange: (page: number) => void;
   label?: string;
+  className?: string;
 }) {
   const t = useTranslations("fields");
   const tc = useTranslations("common");
@@ -26,7 +29,12 @@ export function PaginationBar({
   const end = Math.min(page * pageSize, data.count);
   const noun = label ?? t("pagination.items");
   return (
-    <div className="text-muted-foreground flex items-center justify-between gap-3 border-t border-gray-100 bg-white px-4 py-2 text-xs md:px-6">
+    <div
+      className={cn(
+        "text-muted-foreground flex items-center justify-between gap-3 border-t border-gray-100 bg-white px-4 py-2 text-xs md:px-6",
+        className,
+      )}
+    >
       <span>
         {data.count === 0
           ? t("pagination.none", { label: noun })

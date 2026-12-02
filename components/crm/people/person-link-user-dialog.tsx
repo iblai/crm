@@ -16,19 +16,13 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Spinner } from "@iblai/iblai-js/web-containers";
-import { SimpleSelect } from "@/components/crm/simple-select";
+import { OwnerSelect } from "@/components/crm/owner-select";
 import { useToastApiError } from "@/components/crm/people/crm-error";
-import { useMemberLabel, useMembers } from "@/hooks/use-members";
-import { useSession } from "@/hooks/use-session";
 import { errorMessage, errorStatus, useLinkPersonUserMutation } from "@/lib/crm/api";
 import type { Person } from "@/lib/crm/types";
 import { truncate } from "@/lib/crm/format";
 
-/**
- * Link a person to an existing platform account. Picks from the org's member
- * directory when it is readable, and always accepts a raw user id so members
- * without directory access can still link a known account.
- */
+/** Link a person to an existing platform account: a member found by search, or a user id. */
 export function PersonLinkUserDialog({
   open,
   onOpenChange,
@@ -41,20 +35,17 @@ export function PersonLinkUserDialog({
   const t = useTranslations("people");
   const tc = useTranslations("common");
   const toastApiError = useToastApiError();
-  const { tenantKey } = useSession();
-  const { members, isLoading: loadingMembers } = useMembers(tenantKey, { skip: !open });
-  const memberLabel = useMemberLabel();
   const [linkUser, { isLoading }] = useLinkPersonUserMutation();
-  const [selected, setSelected] = useState("");
+  const [selected, setSelected] = useState<number | null>(null);
   const [manualId, setManualId] = useState("");
 
   useEffect(() => {
     if (!open) return;
-    setSelected(person.platform_user ? String(person.platform_user) : "");
+    setSelected(person.platform_user);
     setManualId("");
   }, [open, person.platform_user]);
 
-  const userId = Number(manualId.trim() || selected);
+  const userId = Number(manualId || selected);
   const valid = Number.isFinite(userId) && userId > 0;
 
   const submit = async () => {
@@ -93,19 +84,14 @@ export function PersonLinkUserDialog({
         >
           <div className="grid gap-1.5">
             <Label>{tc("member")}</Label>
-            <SimpleSelect
+            <OwnerSelect
               value={selected}
-              onChange={(v) => {
-                setSelected(v);
+              onChange={(id) => {
+                setSelected(id);
                 setManualId("");
               }}
-              options={members.map((m) => ({ value: String(m.id), label: memberLabel(m) }))}
-              allowEmpty
               emptyLabel={t("linkUser.chooseMember")}
-              placeholder={
-                loadingMembers ? t("linkUser.loadingMembers") : t("linkUser.chooseMember")
-              }
-              aria-label={tc("member")}
+              label={tc("member")}
             />
           </div>
 

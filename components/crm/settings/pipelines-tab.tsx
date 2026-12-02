@@ -34,7 +34,6 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
-import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@iblai/iblai-js/web-containers";
 import {
   Dialog,
@@ -51,7 +50,10 @@ import { InfoTip } from "@/components/crm/info-tip";
 import { ConfirmDialog } from "@/components/crm/confirm-dialog";
 import { InlineText } from "@/components/crm/inline-field";
 import { SimpleSelect } from "@/components/crm/simple-select";
-import { slugify, useToastSettingsError } from "@/components/crm/settings/utils";
+import { PaginationBar } from "@/components/crm/pagination-bar";
+import { useToastApiError } from "@/components/crm/people/crm-error";
+import { codeOf, slugify, wholeNumber } from "@/components/crm/settings/utils";
+import { LoadingScreen } from "@/components/loading-screen";
 import {
   errorStatus,
   useCreatePipelineMutation,
@@ -107,10 +109,20 @@ function terminalBody(value: Terminal) {
   return { is_won: value === "won", is_lost: value === "lost" };
 }
 
+/** The pipelines list's page, as the platform's lists page. */
+const PAGE_SIZE = 50;
+
 export function PipelinesTab() {
   const t = useTranslations("settings");
-  const { data, isLoading, error } = useListPipelinesQuery({ page_size: 100 });
+  const [page, setPage] = useState(1);
+  const { data, isLoading, isFetching, error } = useListPipelinesQuery({
+    page,
+    page_size: PAGE_SIZE,
+  });
   const pipelines = useMemo(() => data?.results ?? [], [data]);
+  // The default, asked for by itself: it may sit on another page of the list.
+  const { data: defaults } = useListPipelinesQuery({ is_default: true });
+  const currentDefault = defaults?.results[0];
   const [pickedId, setSelectedId] = useState<number | null>(null);
   const [creating, setCreating] = useState(false);
 
@@ -120,14 +132,7 @@ export function PipelinesTab() {
     pipelines.find((p) => p.id === pickedId) ?? pipelines.find((p) => p.is_default) ?? pipelines[0];
   const selectedId = selected?.id ?? null;
 
-  if (isLoading) {
-    return (
-      <div className="grid gap-4 lg:grid-cols-[18rem_minmax(0,1fr)]">
-        <Skeleton className="h-64 w-full rounded-xl" />
-        <Skeleton className="h-96 w-full rounded-xl" />
-      </div>
-    );
-  }
+  if (isLoading) return <LoadingScreen className="h-96 min-h-0" />;
 
   if (error) return <LoadError error={error} />;
 
@@ -148,14 +153,17 @@ export function PipelinesTab() {
           open={creating}
           onOpenChange={setCreating}
           onCreated={setSelectedId}
-          currentDefault={pipelines.find((p) => p.is_default)}
+          currentDefault={currentDefault}
         />
       </>
     );
   }
 
   return (
-    <div className="grid gap-4 lg:grid-cols-[18rem_minmax(0,1fr)]">
+    <div
+      className="grid gap-4 lg:grid-cols-[18rem_minmax(0,1fr)]"
+      aria-busy={isFetching || undefined}
+    >
       <aside className="flex flex-col gap-2 rounded-xl border border-[var(--border-color,#e5e7eb)] bg-white p-2 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
         <ul className="flex flex-col gap-1">
           {pipelines.map((p) => (
@@ -193,6 +201,16 @@ export function PipelinesTab() {
             </li>
           ))}
         </ul>
+        {data?.next_page || data?.previous_page ? (
+          <PaginationBar
+            data={data}
+            page={page}
+            pageSize={PAGE_SIZE}
+            onPageChange={setPage}
+            label={t("pipelines.paginationLabel", { count: data.count })}
+            className="border-t-0 bg-transparent px-1 py-1 md:px-1"
+          />
+        ) : null}
         <Button
           variant="outline"
           size="sm"
@@ -206,7 +224,7 @@ export function PipelinesTab() {
       {selected ? (
         <PipelineEditor
           pipeline={selected}
-          currentDefault={pipelines.find((p) => p.is_default)}
+          currentDefault={currentDefault}
           onDeleted={() => setSelectedId(null)}
         />
       ) : null}
@@ -215,7 +233,7 @@ export function PipelinesTab() {
         open={creating}
         onOpenChange={setCreating}
         onCreated={setSelectedId}
-        currentDefault={pipelines.find((p) => p.is_default)}
+        currentDefault={currentDefault}
       />
     </div>
   );
@@ -233,7 +251,7 @@ function PipelineEditor({
 }) {
   const t = useTranslations("settings");
   const tc = useTranslations("common");
-  const toastSettingsError = useToastSettingsError();
+  const toastSettingsError = useToastApiError();
   const [update] = useUpdatePipelineMutation();
   const [remove, { isLoading: removing }] = useDeletePipelineMutation();
   const [confirm, setConfirm] = useState(false);
@@ -338,11 +356,11 @@ function PipelineEditor({
                 <InlineText
                   value={String(pipeline.rotten_days ?? 30)}
                   type="number"
-                  onSave={(v) => {
-                    const n = Number(v);
-                    if (!Number.isFinite(n) || n < 0) return;
-                    return patch({ rotten_days: Math.round(n) });
-                  }}
+                  label={t("pipelines.rottenAfter")}
+                  validate={(v) =>
+                    wholeNumber(v) === null ? t("pipelines.rottenInvalid") : undefined
+                  }
+                  onSave={(v) => patch({ rotten_days: Number(v) })}
                 />
               </div>
               <span className="text-muted-foreground text-xs">{t("pipelines.rottenUnit")}</span>
@@ -386,7 +404,7 @@ function PipelineEditor({
 
 function StagesEditor({ pipeline }: { pipeline: Pipeline }) {
   const t = useTranslations("settings");
-  const toastSettingsError = useToastSettingsError();
+  const toastSettingsError = useToastApiError();
   const {
     currentData: data,
     isLoading,
@@ -432,7 +450,10 @@ function StagesEditor({ pipeline }: { pipeline: Pipeline }) {
   };
 
   return (
-    <div className="rounded-xl border border-[var(--border-color,#e5e7eb)] bg-white shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
+    <div
+      className="rounded-xl border border-[var(--border-color,#e5e7eb)] bg-white shadow-[0_1px_2px_rgba(16,24,40,0.04)]"
+      aria-busy={(isFetching && !isLoading) || undefined}
+    >
       <div className="flex items-center justify-between gap-3 border-b border-gray-100 px-4 py-2.5">
         <div className="flex items-center gap-2">
           <Layers className="size-4 text-[#0058cc]" strokeWidth={1.75} />
@@ -446,11 +467,7 @@ function StagesEditor({ pipeline }: { pipeline: Pipeline }) {
       </div>
 
       {isLoading ? (
-        <div className="space-y-2 p-4">
-          {[0, 1, 2].map((i) => (
-            <Skeleton key={i} className="h-12 w-full rounded-lg" />
-          ))}
-        </div>
+        <LoadingScreen className="h-48 min-h-0 bg-transparent" />
       ) : error ? (
         <LoadError error={error} />
       ) : order.length === 0 ? (
@@ -500,7 +517,7 @@ function StageRow({
     id: stage.id,
   });
   const t = useTranslations("settings");
-  const toastSettingsError = useToastSettingsError();
+  const toastSettingsError = useToastApiError();
   const terminalOptions = useTerminalOptions(taken);
   const [updateStage] = useUpdateStageMutation();
   const [removeStage, { isLoading: removing }] = useDeleteStageMutation();
@@ -565,11 +582,11 @@ function StageRow({
             <InlineText
               value={String(probability)}
               type="number"
-              onSave={(v) => {
-                const n = Number(v);
-                if (!Number.isFinite(n)) return;
-                return patch({ probability: Math.max(0, Math.min(100, Math.round(n))) });
-              }}
+              label={t("stages.probabilityOf", { name: stage.name })}
+              validate={(v) =>
+                wholeNumber(v, 100) === null ? t("stages.probabilityInvalid") : undefined
+              }
+              onSave={(v) => patch({ probability: Number(v) })}
             />
           </div>
           <span className="text-muted-foreground flex items-center gap-1 text-[11px]">
@@ -658,7 +675,7 @@ function PipelineDialog({
 }) {
   const t = useTranslations("settings");
   const tc = useTranslations("common");
-  const toastSettingsError = useToastSettingsError();
+  const toastSettingsError = useToastApiError();
   const [create, { isLoading }] = useCreatePipelineMutation();
   const [update] = useUpdatePipelineMutation();
   const [name, setName] = useState("");
@@ -678,7 +695,9 @@ function PipelineDialog({
     setTouched(false);
   }, [open]);
 
-  const invalid = !name.trim() || !code.trim();
+  // 0 means never stale; an empty field keeps the 30-day default; anything else is refused.
+  const rotten = rottenDays.trim() === "" ? 30 : wholeNumber(rottenDays);
+  const invalid = !name.trim() || !code.trim() || rotten === null;
 
   const submit = async () => {
     setTouched(true);
@@ -688,9 +707,7 @@ function PipelineDialog({
       pipeline = await create({
         name: name.trim(),
         code: code.trim(),
-        // 0 means never stale; an empty field keeps the 30-day default.
-        rotten_days:
-          rottenDays.trim() === "" ? 30 : Math.max(0, Math.round(Number(rottenDays) || 0)),
+        rotten_days: rotten,
         // The DM keeps one default: created plain, then swapped in below.
         is_default: isDefault && !currentDefault,
       }).unwrap();
@@ -733,21 +750,23 @@ function PipelineDialog({
               className="h-8 text-sm"
               aria-invalid={touched && !name.trim()}
             />
+            <Missing show={touched && !name.trim()}>{t("nameRequired")}</Missing>
           </div>
           <div className="grid gap-1.5">
             <Label htmlFor="pipeline-code">{t("code")}</Label>
             <Input
               id="pipeline-code"
-              maxLength={64}
+              maxLength={50}
               value={code}
               onChange={(e) => {
                 setCodeTouched(true);
-                setCode(slugify(e.target.value));
+                setCode(codeOf(e.target.value));
               }}
               placeholder={t("pipelines.codeExample")}
               className="h-8 font-mono text-sm"
               aria-invalid={touched && !code.trim()}
             />
+            <Missing show={touched && !code.trim()}>{t("codeRequired")}</Missing>
             <p className="text-muted-foreground text-[11px]">{t("codeHint")}</p>
           </div>
           <div className="grid gap-1.5">
@@ -764,7 +783,9 @@ function PipelineDialog({
               value={rottenDays}
               onChange={(e) => setRottenDays(e.target.value)}
               className="h-8 w-28 text-sm"
+              aria-invalid={rotten === null || undefined}
             />
+            <Missing show={rotten === null}>{t("pipelines.rottenInvalid")}</Missing>
           </div>
           <div className="flex items-center justify-between gap-3 rounded-lg border border-[var(--border-color,#e5e7eb)] px-3 py-2">
             <div>
@@ -810,7 +831,7 @@ function AddStageDialog({
 }) {
   const t = useTranslations("settings");
   const tc = useTranslations("common");
-  const toastSettingsError = useToastSettingsError();
+  const toastSettingsError = useToastApiError();
   const terminalOptions = useTerminalOptions(taken);
   const [create, { isLoading }] = useCreateStageMutation();
   const [name, setName] = useState("");
@@ -830,7 +851,8 @@ function AddStageDialog({
     setTouched(false);
   }, [open]);
 
-  const invalid = !name.trim() || !code.trim();
+  const chance = wholeNumber(probability, 100);
+  const invalid = !name.trim() || !code.trim() || chance === null;
 
   const submit = async () => {
     setTouched(true);
@@ -841,7 +863,7 @@ function AddStageDialog({
         body: {
           name: name.trim(),
           code: code.trim(),
-          probability: Math.max(0, Math.min(100, Math.round(Number(probability) || 0))),
+          probability: chance,
           sort_order: nextSortOrder,
           ...terminalBody(terminal),
         },
@@ -876,21 +898,23 @@ function AddStageDialog({
               className="h-8 text-sm"
               aria-invalid={touched && !name.trim()}
             />
+            <Missing show={touched && !name.trim()}>{t("nameRequired")}</Missing>
           </div>
           <div className="grid gap-1.5">
             <Label htmlFor="stage-code">{t("code")}</Label>
             <Input
               id="stage-code"
-              maxLength={64}
+              maxLength={50}
               value={code}
               onChange={(e) => {
                 setCodeTouched(true);
-                setCode(slugify(e.target.value));
+                setCode(codeOf(e.target.value));
               }}
               placeholder={t("stages.codeExample")}
               className="h-8 font-mono text-sm"
               aria-invalid={touched && !code.trim()}
             />
+            <Missing show={touched && !code.trim()}>{t("codeRequired")}</Missing>
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div className="grid gap-1.5">
@@ -903,7 +927,9 @@ function AddStageDialog({
                 value={probability}
                 onChange={(e) => setProbability(e.target.value)}
                 className="h-8 text-sm"
+                aria-invalid={chance === null || undefined}
               />
+              <Missing show={chance === null}>{t("stages.probabilityInvalid")}</Missing>
             </div>
             <div className="grid gap-1.5">
               <Label>{t("stages.outcome")}</Label>
@@ -930,4 +956,9 @@ function AddStageDialog({
       </DialogContent>
     </Dialog>
   );
+}
+
+/** What a dialog field lacks, said in words, not only outlined in red (FR-083). */
+function Missing({ show, children }: { show: boolean; children: React.ReactNode }) {
+  return show ? <p className="text-destructive text-xs">{children}</p> : null;
 }

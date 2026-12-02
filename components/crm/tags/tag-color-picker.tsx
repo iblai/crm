@@ -36,7 +36,7 @@ export function nextTagColor(index: number): string {
   return TAG_PALETTE[index % TAG_PALETTE.length];
 }
 
-/** A grid of palette swatches plus a free-form hex field. */
+/** A grid of palette swatches plus a free-form hex field; `onChange` sees invalid hex too. */
 export function TagColorSwatches({
   color,
   onChange,
@@ -83,9 +83,9 @@ export function TagColorSwatches({
           onChange={(e) => {
             const v = e.target.value;
             setHex(v);
-            if (isValidHex(v)) onChange(v);
+            onChange(v);
           }}
-          placeholder="#0058cc"
+          placeholder={t("colorPicker.hexPlaceholder")}
           spellCheck={false}
           aria-invalid={!hexValid}
           className="h-8 font-mono text-sm"
@@ -131,7 +131,12 @@ export function TagColorPicker({
         <TooltipContent>{t("colorPicker.change")}</TooltipContent>
       </Tooltip>
       <PopoverContent className="w-60" align="start">
-        <TagColorSwatches color={color} onChange={onChange} />
+        <TagColorSwatches
+          color={color}
+          onChange={(c) => {
+            if (isValidHex(c)) onChange(c);
+          }}
+        />
       </PopoverContent>
     </Popover>
   );

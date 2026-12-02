@@ -76,6 +76,30 @@ test.describe("Journey 6: Deals — Admin", () => {
     });
   });
 
+  test("deal-21: admin's move the platform refuses puts the card back in its stage and says why", async ({
+    lists,
+    page,
+    shell,
+  }) => {
+    const deals = lists("deals");
+    await deals.goto();
+    await deals.searchFor(title);
+    await expect(deals.card(title).first()).toBeVisible({ timeout: 60_000 });
+    // A refusal the throwaway platform won't give on its own (R14).
+    await page.route(/\/api\/crm\/deals\/\d+\/move-stage\/$/, (route) =>
+      route.fulfill({ status: 400, json: { detail: "This deal is locked." } }),
+    );
+    await deals.moveCard(title, stages[0]);
+    await expect(shell.toast("This deal is locked.")).toBeVisible({ timeout: 20_000 });
+    await expect(
+      deals.stage(stages[1]).getByRole("button", { name: new RegExp(esc(title)) }),
+    ).toBeVisible();
+    await expect(
+      deals.stage(stages[0]).getByRole("button", { name: new RegExp(esc(title)) }),
+    ).toHaveCount(0);
+    await page.unrouteAll({ behavior: "ignoreErrors" });
+  });
+
   test("deal-04: the Table layout lists the deal and the choice survives a reload", async ({
     lists,
     page,
@@ -136,8 +160,9 @@ test.describe("Journey 6: Deals — Admin", () => {
     await expect(record.tabpanel.getByText("Stage", { exact: true }).first()).toBeVisible({
       timeout: 30_000,
     });
-    // The audit log keeps stage ids, status codes and UTC stamps; the tab reads them as the record does.
-    await expect(record.tabpanel).toContainText(`${stages[1]} → ${stages[0]}`);
+    // The audit log keeps stage ids, status codes and UTC stamps; with no DM change naming them, a
+    // stage reads "Stage #id" (FR-044), a status and a stamp as the record shows them.
+    await expect(record.tabpanel).toContainText(/Stage #\d+ → Stage #\d+/);
     await expect(record.tabpanel).toContainText("Open → Won");
     await expect(record.tabpanel).not.toContainText(/\d{4}-\d{2}-\d{2} \d{2}:\d{2}/);
   });
@@ -169,7 +194,7 @@ test.describe("Journey 6: Deals — Admin", () => {
     await expect(record.stepper).toBeVisible({ timeout: 60_000 });
     const won = await record.stepper.locator('[aria-current="step"] span.truncate').innerText();
     const lost = await record.stepper
-      .getByRole("button", { name: "Close this deal as lost" })
+      .getByRole("button", { name: /: close this deal as lost$/ })
       .locator("span.truncate")
       .innerText();
 
@@ -240,9 +265,10 @@ test.describe("Journey 6: Deals — Admin", () => {
     await dialogs.pick(record.field("Person"), new RegExp(esc(person)), other);
     await expect(personLink).toBeVisible({ timeout: 20_000 });
 
+    // Another pipeline takes the deal to its first open stage.
     const pipelineSelect = record.field("Pipeline").getByRole("combobox");
     const home = (await pipelineSelect.innerText()).trim();
-    await record.selectField("Pipeline", `${elsewhere} › Qualify`);
+    await record.selectField("Pipeline", elsewhere);
     await expect(record.currentStage("Qualify")).toBeVisible({ timeout: 20_000 });
 
     await page.reload();
@@ -251,7 +277,7 @@ test.describe("Journey 6: Deals — Admin", () => {
     await expect(personLink).toBeVisible();
 
     // Back home, so the new pipeline holds nothing and can go.
-    await record.selectField("Pipeline", `${home} › ${stages[0]}`);
+    await record.selectField("Pipeline", home);
     await expect(record.currentStage(stages[0])).toBeVisible({ timeout: 20_000 });
     await settings.goto();
     await settings.selectPipeline(elsewhere);
@@ -511,6 +537,39 @@ test.describe("Journey 6: Deals — touch pass", () => {
       await deals.board.click();
       await expect(deals.board).toHaveAttribute("aria-pressed", "true");
     }
+  });
+});
+
+test.describe("Journey 6: Deals — no default pipeline", () => {
+  test("deal-22: on a platform without a default pipeline, Deals and New deal say so and pick none", async ({
+    lists,
+    page,
+    dialogs,
+  }) => {
+    // A platform whose pipelines include no default one (R14).
+    await page.route(
+      (url) =>
+        url.pathname.endsWith("/api/crm/pipelines/") &&
+        url.searchParams.get("is_default") === "true",
+      (route) =>
+        route.fulfill({ json: { count: 0, next_page: null, previous_page: null, results: [] } }),
+    );
+    const deals = lists("deals");
+    await deals.goto();
+    await expect(deals.main.getByText("This platform has no default pipeline")).toBeVisible({
+      timeout: 60_000,
+    });
+    const pipeline = deals.main.getByRole("combobox", { name: "Pipeline" });
+    await expect(pipeline).toHaveText("Select…");
+    await expect(deals.stages()).toHaveCount(0);
+    await deals.newButton.click();
+    await expect(
+      dialogs.deal.getByText("This platform has no default pipeline: pick one."),
+    ).toBeVisible();
+    await expect(dialogs.deal.getByRole("combobox", { name: "Pipeline" })).toHaveText("Select…");
+    await expect(dialogs.deal.getByRole("button", { name: "Create deal" })).toBeDisabled();
+    await page.keyboard.press("Escape");
+    await page.unrouteAll({ behavior: "ignoreErrors" });
   });
 });
 

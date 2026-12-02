@@ -21,7 +21,7 @@ import { onboardingFlow, readTenants, readUsername } from "@/lib/iblai/house-jou
 
 /**
  * The app's `…/onboarding/[[...agentId]]` route: the SDK onboarding wizard,
- * inside the shell the way the LMS mounts it. Members get the platform's own
+ * full screen in its own shell, outside the app's (R10). Members get the platform's own
  * form (authored in Management › Onboarding) and its agent on the last step;
  * an admin's first run is the setup flow, which asks only what no official
  * app recorded yet (the SDK reads the platform's name and sector and the

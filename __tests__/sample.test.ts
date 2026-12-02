@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { buildSample } from "../lib/crm/sample/data";
+import { sectionParams, type Section } from "../lib/crm/activities";
 import { NOT_FOUND, sampleOf, sampleResponse, windowOf } from "../lib/crm/sample/respond";
 
 const now = new Date("2026-10-15T12:00:00Z");
@@ -40,6 +41,12 @@ describe("the CRM sample", () => {
 });
 
 describe("sampleResponse — lists", () => {
+  it("pages fifty to a page unless asked otherwise, as the platform does", () => {
+    expect(page("/persons/")).toMatchObject({ count: 24, next_page: null });
+    expect(page("/persons/").results).toHaveLength(24);
+    expect(page("/activities/").results).toHaveLength(30);
+  });
+
   it("pages, orders and searches people", () => {
     const first = page("/persons/", { page_size: 10 });
     expect(first).toMatchObject({ count: s.people.length, next_page: 2, previous_page: null });
@@ -117,10 +124,13 @@ describe("sampleResponse — lists", () => {
     const mine = page("/activities/", { owner: 42, is_done: false, page_size: 100 });
     expect(mine.count).toBeGreaterThan(0);
     expect(mine.results.every((r) => r.owner === 42 && r.is_done === false)).toBe(true);
-    const sorted = page("/activities/", { page_size: 100 }).results.map((r) =>
+    // Newest first unless asked otherwise, as the platform orders them.
+    const created = page("/activities/").results.map((r) => String(r.created_at));
+    expect(created).toEqual([...created].sort().reverse());
+    const soonest = page("/activities/", { ordering: "schedule_from" }).results.map((r) =>
       String(r.schedule_from),
     );
-    expect(sorted).toEqual([...sorted].sort());
+    expect(soonest).toEqual([...soonest].sort());
     expect(page("/activities/", { type: "call" }).results.every((r) => r.type === "call")).toBe(
       true,
     );
@@ -145,6 +155,13 @@ describe("sampleResponse — lists", () => {
     expect(page("/favorites/", { page_size: 100 }).count).toBe(3);
     expect(page("/favorites/", { person: s.people[0].id }).count).toBe(1);
     expect(page("/views/", { object_type: "deals" }).results[0]).toMatchObject({ type: "kanban" });
+    // Views live on People, Organizations and Deals only, paged and searched (FR-092).
+    expect(page("/views/", { object_type: "activities" }).count).toBe(0);
+    const first = page("/views/", { page: 1, page_size: 2 });
+    expect([first.count, first.results.length, first.next_page]).toEqual([3, 2, 2]);
+    expect(page("/views/", { search: "qualified" }).results.map((v) => v.name)).toEqual([
+      "Qualified people",
+    ]);
   });
 });
 
@@ -155,11 +172,18 @@ describe("sampleResponse — records, history and the derived reads", () => {
     expect(get("/deals/101/")).toMatchObject({ id: 101 });
     expect(get("/activities/201/")).toMatchObject({ id: 201 });
     expect(get("/pipelines/1/")).toBe(s.pipeline);
+    expect(get(`/tags/${s.tags[1].id}/`)).toBe(s.tags[1]);
+    expect(get(`/lead-sources/${s.sources[2].id}/`)).toBe(s.sources[2]);
+    // The default pipeline, asked for by itself (FR-057).
+    expect(page("/pipelines/", { is_default: true }).results).toEqual([s.pipeline]);
+    expect(page("/pipelines/", { is_default: false }).count).toBe(0);
     for (const url of [
       "/persons/nope/",
       "/organizations/nope/",
       "/deals/1/",
       "/activities/1/",
+      "/tags/999/",
+      "/lead-sources/999/",
       "/pipelines/2/",
       "/pipelines/2/stages/",
       "/unknown/",
@@ -173,8 +197,9 @@ describe("sampleResponse — records, history and the derived reads", () => {
     expect(person.map((e) => e.action)).toEqual(["update", "create"]);
     expect((get(`/persons/${s.people[4].id}/history/`) as unknown[]).length).toBe(1);
     expect((get(`/organizations/${s.organizations[0].id}/history/`) as unknown[]).length).toBe(1);
+    // The audit log keeps a stage by its id: Lead (11) to Negotiation (14).
     expect((get("/deals/101/history/") as { changes: unknown }[])[0].changes).toMatchObject({
-      stage: ["Lead", "Negotiation"],
+      stage: ["11", "14"],
     });
     expect(get("/deals/1/history/")).toBe(NOT_FOUND);
   });
@@ -225,8 +250,10 @@ describe("sampleResponse — records, history and the derived reads", () => {
     expect((get("/search/", { q: "zzz" }) as Record<string, unknown[]>).persons).toEqual([]);
   });
 
-  it("searches within each list", () => {
-    expect(page("/organizations/", { search: "lisbon" }).count).toBe(1);
+  it("searches within each list, over the fields the platform searches", () => {
+    // The platform searches an organization's name alone, never its city.
+    expect(page("/organizations/", { search: "alder" }).count).toBe(1);
+    expect(page("/organizations/", { search: "lisbon" }).count).toBe(0);
     expect(page("/activities/", { search: "kick-off" }).count).toBe(1);
     expect(page("/tags/", { search: "renew" }).count).toBe(1);
     expect(page("/pipelines/", { search: "sales" }).count).toBe(1);
@@ -249,14 +276,92 @@ describe("sampleResponse — records, history and the derived reads", () => {
 });
 
 describe("the sample's members", () => {
-  it("lists the visitor and the fictional colleagues, and filters by name or username", () => {
+  it("lists the visitor and the fictional colleagues by username, a page at a time", () => {
     const all = page("/members/");
     expect(all.count).toBe(4);
-    expect(all.results[0]).toMatchObject({ id: 42, username: "jane", name: "Jane Doe" });
-    expect(page("/members/", { query: "SOF" }).results.map((m) => m.username)).toEqual([
+    expect(all.results.map((m) => m.username)).toEqual([
+      "daniel.okafor",
+      "jane",
+      "liam.walsh",
       "sofia.marin",
     ]);
-    expect(page("/members/", { query: "jane", page_size: 200 }).count).toBe(1);
-    expect(page("/members/", { query: "nobody" }).results).toEqual([]);
+    expect(all.results[1]).toMatchObject({ id: 42, name: "Jane Doe" });
+    expect(page("/members/", { page: 2, page_size: 3 })).toMatchObject({
+      count: 4,
+      previous_page: 1,
+      next_page: null,
+      results: [{ username: "sofia.marin" }],
+    });
+  });
+
+  it("matches the query in a username, a name or an email, never across them", () => {
+    const usernames = (query: string) =>
+      page("/members/", { query }).results.map((m) => m.username);
+    expect(usernames(" SOF ")).toEqual(["sofia.marin"]);
+    expect(usernames("Jane Doe")).toEqual(["jane"]);
+    expect(usernames("@example.com")).toEqual(["daniel.okafor", "liam.walsh", "sofia.marin"]);
+    expect(usernames("walsh liam")).toEqual([]);
+    expect(usernames("nobody")).toEqual([]);
+  });
+});
+
+describe("the record tabs' reads", () => {
+  const ava = s.people[0];
+
+  it("pages a person's deals with the platform's count", () => {
+    const deals = page("/deals/", { person: s.people[1].id, page_size: 1 });
+    expect(deals.count).toBe(s.deals.filter((d) => d.person === s.people[1].id).length);
+    expect(deals.results).toHaveLength(1);
+    expect(page("/deals/", { person: ava.id, page: 9 }).results).toEqual([]);
+  });
+
+  it("answers a timeline's Open and History as two queries", () => {
+    const open = page("/activities/", {
+      person: ava.id,
+      is_done: false,
+      ordering: "schedule_from",
+    });
+    const done = page("/activities/", { person: ava.id, is_done: true, ordering: "-updated_at" });
+    const all = s.activities.filter((a) => a.person === ava.id);
+    expect(open.count + done.count).toBe(all.length);
+    expect(open.results.every((a) => a.is_done === false)).toBe(true);
+    expect(done.results.every((a) => a.is_done === true)).toBe(true);
+    const deal = page("/activities/", { deal: 109, is_done: true, ordering: "-updated_at" });
+    expect(deal.results.map((a) => a.title)).toEqual(["Renewal sign-off"]);
+  });
+
+  it("answers each Activities section's own query, as the platform would (FR-060)", () => {
+    const asked = (section: Section) =>
+      page("/activities/", { ...sectionParams(section, {}, now), page_size: 100 });
+    const overdue = asked("overdue");
+    const today = asked("today");
+    const upcoming = asked("upcoming");
+    const done = asked("done");
+    for (const open of [overdue, today, upcoming])
+      expect(open.results.every((a) => a.is_done === false)).toBe(true);
+    expect(done.results.every((a) => a.is_done === true)).toBe(true);
+    // Every activity of the sample is in exactly one section: none is undated.
+    expect(overdue.count + today.count + upcoming.count + done.count).toBe(s.activities.length);
+    expect(overdue.count).toBeGreaterThan(0);
+    // Most urgent first; Done by last change.
+    const starts = upcoming.results.map((a) => String(a.schedule_from));
+    expect(starts).toEqual([...starts].sort());
+    const changed = done.results.map((a) => String(a.updated_at));
+    expect(changed).toEqual([...changed].sort().reverse());
+  });
+
+  it("orders an empty value as the platform's database does: last ascending, first descending", () => {
+    const closed = (ordering: string) =>
+      page("/deals/", { ordering, page_size: 100 }).results.map((d) => d.closed_at);
+    const up = closed("closed_at");
+    const open = up.indexOf(null);
+    expect(open).toBeGreaterThan(0);
+    expect(up.slice(open).every((at) => at === null)).toBe(true);
+    expect(closed("-closed_at")[0]).toBeNull();
+  });
+
+  it("lists the newest favorites a page at a time, and finds tags by search", () => {
+    expect(page("/favorites/", { page_size: 2 }).results.map((f) => f.id)).toEqual([303, 302]);
+    expect(page("/tags/", { search: "PRIOR" }).results.map((t) => t.name)).toEqual(["Priority"]);
   });
 });

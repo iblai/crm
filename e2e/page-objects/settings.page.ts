@@ -27,10 +27,7 @@ export class SettingsPage {
     this.newLeadSource = this.main
       .getByRole("button", { name: "New lead source", exact: true })
       .first();
-    this.orgKey = this.main
-      .locator("dl > div")
-      .filter({ hasText: "Organization key" })
-      .locator("code");
+    this.orgKey = this.main.locator("dl > div").filter({ hasText: "Platform key" }).locator("code");
     this.manageRoles = this.main.getByRole("button", { name: "Manage roles", exact: true });
   }
 

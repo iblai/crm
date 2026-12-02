@@ -21,36 +21,41 @@ function SsoLoginComplete() {
     if (!valid) window.location.replace("/error/400");
   }, [valid]);
 
-  if (!valid) return <LoadingScreen message={t("completingSignIn")} />;
+  // SsoLogin renders nothing while it stores the session: the spinner stands for both.
   return (
-    <SsoLogin
-      localStorageKeys={{
-        CURRENT_TENANT: "current_tenant",
-        USER_DATA: "userData",
-        TENANTS: "tenants",
-        AXD_TOKEN: "axd_token",
-        AXD_TOKEN_EXPIRES: "axd_token_expires",
-        DM_TOKEN: "dm_token",
-        DM_TOKEN_EXPIRES: "dm_token_expires",
-        EDX_TOKEN_KEY: "edx_jwt_token",
-      }}
-      redirectPathKey="redirect-to"
-      defaultRedirectPath="/"
-      resolveRedirectPath={(resolved, parsedData) =>
-        resolveSsoRedirectPath(
-          resolved,
-          parsedData as Record<string, string>,
-          typeof window !== "undefined" ? window.location.search : "",
-        )
-      }
-    />
+    <>
+      {valid ? (
+        <SsoLogin
+          localStorageKeys={{
+            CURRENT_TENANT: "current_tenant",
+            USER_DATA: "userData",
+            TENANTS: "tenants",
+            AXD_TOKEN: "axd_token",
+            AXD_TOKEN_EXPIRES: "axd_token_expires",
+            DM_TOKEN: "dm_token",
+            DM_TOKEN_EXPIRES: "dm_token_expires",
+            EDX_TOKEN_KEY: "edx_jwt_token",
+          }}
+          redirectPathKey="redirect-to"
+          defaultRedirectPath="/"
+          resolveRedirectPath={(resolved, parsedData) =>
+            resolveSsoRedirectPath(
+              resolved,
+              parsedData as Record<string, string>,
+              typeof window !== "undefined" ? window.location.search : "",
+            )
+          }
+        />
+      ) : null}
+      <LoadingScreen label={t("completingSignIn")} />
+    </>
   );
 }
 
 export default function SsoLoginCompletePage() {
   const t = useTranslations("auth");
   return (
-    <Suspense fallback={<LoadingScreen message={t("completingSignIn")} />}>
+    <Suspense fallback={<LoadingScreen label={t("completingSignIn")} />}>
       <SsoLoginComplete />
     </Suspense>
   );

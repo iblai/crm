@@ -71,4 +71,43 @@ test.describe("Journey 8: Tags — Admin", () => {
     await expect(shell.toast("Tag deleted")).toBeVisible({ timeout: 20_000 });
     await expect(tags.tagDelete(tag)).toHaveCount(0);
   });
+
+  test("tag-06: admin gets one tag for Enter pressed twice, and Create stays disabled while the hex is invalid", async ({
+    lists,
+    dialogs,
+    shell,
+    page,
+  }) => {
+    const name = tagName();
+    const tags = lists("tags");
+    await tags.goto();
+    // Counted at the network: the platform refuses a second tag of the same name, so one card proves nothing.
+    const posts: string[] = [];
+    page.on("request", (r) => {
+      if (r.method() === "POST" && new URL(r.url()).pathname.endsWith("/api/crm/tags/"))
+        posts.push(r.url());
+    });
+    await tags.newButton.click();
+    const d = dialogs.tag;
+    const field = d.locator("#tag-name");
+    const create = d.getByRole("button", { name: "Create tag" });
+    await field.fill(name);
+    await d.locator("#tag-hex").fill("#db277");
+    await expect(create).toBeDisabled();
+    await expect(d.getByText("Use a 6-digit hex like #0058cc.")).toBeVisible();
+    await field.press("Enter");
+    await d.locator("#tag-hex").fill("#db2777");
+    await expect(create).toBeEnabled();
+    expect(posts).toHaveLength(0);
+    await field.press("Enter");
+    await field.press("Enter", { timeout: 1_000 }).catch(() => {}); // the dialog may already be gone
+    await expect(shell.toast(`Tag “${name}” created`)).toBeVisible({ timeout: 20_000 });
+    await page.waitForLoadState("networkidle", { timeout: 10_000 }).catch(() => {});
+    expect(posts).toHaveLength(1);
+    await tags.searchFor(name);
+    await expect(tags.tagColor(name)).toHaveCSS("background-color", "rgb(219, 39, 119)");
+    await tags.tagDelete(name).click();
+    await shell.confirm("Delete tag");
+    await expect(shell.toast("Tag deleted")).toBeVisible({ timeout: 20_000 });
+  });
 });

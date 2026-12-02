@@ -179,14 +179,12 @@ export default function PeoplePage() {
             }
           />
         ) : (
-          <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-[var(--border-color,#e5e7eb)] bg-white shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
+          <div
+            aria-busy={isFetching && !isLoading}
+            className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-[var(--border-color,#e5e7eb)] bg-white shadow-[0_1px_2px_rgba(16,24,40,0.04)]"
+          >
             <div className="min-h-0 flex-1 overflow-auto">
-              <PeopleTable
-                persons={rows}
-                isLoading={isLoading}
-                columns={columns}
-                skeletonRows={10}
-              />
+              <PeopleTable persons={rows} isLoading={isLoading} columns={columns} />
             </div>
             <PaginationBar
               data={data}

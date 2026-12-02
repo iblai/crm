@@ -10,10 +10,13 @@ import {
   formatDateTime,
   formatHistoryValue,
   formatRelative,
+  formatTime,
   initials,
+  isOverdue,
   scheduleState,
   sortStages,
   tagStyle,
+  toDate,
   truncate,
 } from "../lib/crm/format";
 
@@ -195,6 +198,20 @@ describe("avatarColor", () => {
     );
     expect(seen.size).toBeGreaterThan(1);
   });
+
+  it("only picks colours white initials read on at 4.5:1 or more (WCAG AA)", () => {
+    const luminance = (hex: string) => {
+      const [r, g, b] = [1, 3, 5].map((i) => {
+        const v = parseInt(hex.slice(i, i + 2), 16) / 255;
+        return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+      });
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    };
+    const palette = new Set(Array.from({ length: 400 }, (_, i) => avatarColor(`seed-${i}`)));
+    expect(palette.size).toBe(8);
+    for (const color of palette)
+      expect(1.05 / (luminance(color) + 0.05)).toBeGreaterThanOrEqual(4.5);
+  });
 });
 
 describe("contrastText", () => {
@@ -221,22 +238,20 @@ describe("contrastText", () => {
 });
 
 describe("tagStyle", () => {
-  it("tints the background and keeps the color", () => {
-    expect(tagStyle({ color: "#0058cc" })).toEqual({
-      backgroundColor: "#0058cc1f",
-      color: "#0058cc",
-      borderColor: "#0058cc55",
+  it("tints the background and border, and leaves the text to the page, readable on any tint", () => {
+    expect(tagStyle({ color: "#eab308" })).toEqual({
+      backgroundColor: "#eab3081f",
+      borderColor: "#eab30855",
     });
   });
 
   it("falls back to grey for a bad hex", () => {
     expect(tagStyle({ color: "blue" })).toEqual({
       backgroundColor: "#8888881f",
-      color: "#888888",
       borderColor: "#88888855",
     });
-    expect(tagStyle({ color: "" }).color).toBe("#888888");
-    expect(tagStyle({ color: "#12345" }).color).toBe("#888888");
+    expect(tagStyle({ color: "" }).backgroundColor).toBe("#8888881f");
+    expect(tagStyle({ color: "#12345" }).backgroundColor).toBe("#8888881f");
   });
 });
 
@@ -287,5 +302,29 @@ describe("truncate", () => {
     expect(truncate(undefined)).toBe("");
     expect(truncate(null)).toBe("");
     expect(truncate("")).toBe("");
+  });
+});
+
+describe("formatting in English, whatever the browser's locale (FR-112)", () => {
+  it("formats dates, times and amounts in English by default", () => {
+    const at = "2026-03-04T15:05:00Z";
+    expect(formatDate(at, undefined, { timeZone: "UTC", dateStyle: "medium" })).toBe("Mar 4, 2026");
+    expect(formatTime(at)).toMatch(/^\d{1,2}:\d{2}\s?[AP]M$/);
+    expect(formatCurrency(1234.5, "EUR")).toBe("€1,234.50");
+  });
+
+  it("reads no date from a value that isn't a string", () => {
+    expect(toDate(123 as unknown as string)).toBeNull();
+  });
+});
+
+describe("isOverdue", () => {
+  const now = new Date("2026-03-04T12:00:00Z");
+  it("is an open deal whose expected close date has passed", () => {
+    expect(isOverdue("2026-03-01", "open", now)).toBe(true);
+    expect(isOverdue("2026-03-01", undefined, now)).toBe(true);
+    expect(isOverdue("2026-03-09", "open", now)).toBe(false);
+    expect(isOverdue("2026-03-01", "won", now)).toBe(false);
+    expect(isOverdue(null, "open", now)).toBe(false);
   });
 });

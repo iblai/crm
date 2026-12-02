@@ -39,3 +39,12 @@ describe("renderWithProviders", () => {
 test.fails("fails a test whose request got no reply", async () => {
   await expect(fetch(`${CRM}/persons/`)).rejects.toThrow("No reply given");
 });
+
+test("holds a request open with a pending reply", async () => {
+  renderWithProviders(<p>page</p>, { replies: { [`GET ${CRM}/persons/`]: { pending: true } } });
+  const answer = await Promise.race([
+    fetch(`${CRM}/persons/`).then(() => "answered"),
+    new Promise((resolve) => setTimeout(resolve, 50, "pending")),
+  ]);
+  expect(answer).toBe("pending");
+});

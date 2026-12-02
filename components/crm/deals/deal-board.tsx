@@ -14,14 +14,14 @@ import {
   type DragStartEvent,
 } from "@dnd-kit/core";
 import { useLocale, useTranslations } from "next-intl";
-import { toast } from "sonner";
-import { Skeleton } from "@/components/ui/skeleton";
+import { LoadingScreen } from "@/components/loading-screen";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { InfoTip } from "@/components/crm/info-tip";
 import { ConfirmDialog } from "@/components/crm/confirm-dialog";
 import { DealCard, DraggableDealCard } from "@/components/crm/deals/deal-card";
 import { LostDialog } from "@/components/crm/deals/lost-dialog";
-import { errorMessage, useMarkDealLostMutation, useMoveDealStageMutation } from "@/lib/crm/api";
+import { useToastApiError } from "@/components/crm/people/crm-error";
+import { useMarkDealLostMutation, useMoveDealStageMutation, useOverviewQuery } from "@/lib/crm/api";
 import { stageTransition } from "@/lib/crm/deals";
 import { formatCompactCurrency } from "@/lib/crm/format";
 import config from "@/lib/iblai/config";
@@ -52,6 +52,10 @@ export function DealBoard({
   const deals = useMemo(() => (board?.stages ?? []).flatMap((s) => s.deals), [board]);
   const [moveStage, { isLoading: moving }] = useMoveDealStageMutation();
   const [markLost, { isLoading: losing }] = useMarkDealLostMutation();
+  const toastApiError = useToastApiError();
+  // One currency for every column, Home's: the overview's, else the configured default (R8).
+  const { data: overview } = useOverviewQuery({});
+  const currency = overview?.deals?.currency || config.defaultCurrency();
   const [activeId, setActiveId] = useState<number | null>(null);
   /** dealId → optimistic stage id, held until the server agrees. */
   const [pending, setPending] = useState<Record<number, number>>({});
@@ -112,7 +116,7 @@ export function DealBoard({
         delete next[deal.id];
         return next;
       });
-      toast.error(errorMessage(err, t("toast.moveFailed")));
+      toastApiError(err, t("toast.moveFailed"));
       return false;
     }
   };
@@ -162,19 +166,7 @@ export function DealBoard({
     if (deal) move(deal, stageId);
   };
 
-  if (isLoading && !board) {
-    return (
-      <div className={cn("flex h-full gap-3 overflow-hidden p-4", className)}>
-        {[0, 1, 2, 3].map((i) => (
-          <div key={i} className="flex w-72 shrink-0 flex-col gap-2">
-            <Skeleton className="h-9 w-full rounded-lg" />
-            <Skeleton className="h-24 w-full rounded-lg" />
-            <Skeleton className="h-24 w-full rounded-lg" />
-          </div>
-        ))}
-      </div>
-    );
-  }
+  if (isLoading && !board) return <LoadingScreen className={cn("h-full min-h-0", className)} />;
 
   if (!board || stages.length === 0) {
     return (
@@ -194,8 +186,9 @@ export function DealBoard({
         onDragEnd={onDragEnd}
       >
         <div
+          aria-busy={isLoading || undefined}
           className={cn(
-            "flex h-full min-h-0 items-stretch gap-3 overflow-x-auto overflow-y-hidden p-4",
+            "flex h-full min-h-0 items-stretch gap-3 overflow-x-auto overflow-y-hidden p-4 md:p-6",
             className,
           )}
         >
@@ -206,6 +199,7 @@ export function DealBoard({
               deals={rows}
               stages={stages}
               rottenDays={board.pipeline.rotten_days}
+              currency={currency}
               onMove={move}
               onShowAll={() => onShowStage(column.stage.id)}
             />
@@ -262,6 +256,7 @@ function BoardColumn({
   deals,
   stages,
   rottenDays,
+  currency,
   onMove,
   onShowAll,
 }: {
@@ -269,6 +264,8 @@ function BoardColumn({
   deals: Deal[];
   stages: DealBoardStage["stage"][];
   rottenDays?: number;
+  /** The unconverted sum's currency, one for the whole board. */
+  currency: string;
   onMove: (deal: Deal, stageId: number) => void;
   onShowAll: () => void;
 }) {
@@ -279,7 +276,6 @@ function BoardColumn({
     id: `stage-${stage.id}`,
     data: { stageId: stage.id },
   });
-  const currency = deals[0]?.currency || config.defaultCurrency();
   const tone = stage.is_won ? "won" : stage.is_lost ? "lost" : "open";
   const hidden = column.has_more ? Math.max(0, column.count - deals.length) : 0;
 
@@ -352,7 +348,7 @@ function BoardColumn({
         >
           {formatCompactCurrency(Number(column.total_value), currency, locale)}
         </TooltipTrigger>
-        <TooltipContent side="bottom">{t("board.totalHint")}</TooltipContent>
+        <TooltipContent side="bottom">{t("board.totalHint", { currency })}</TooltipContent>
       </Tooltip>
       <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto px-2 pb-3">
         {deals.map((deal) => (

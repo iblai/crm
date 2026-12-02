@@ -39,13 +39,16 @@ test.describe("Journey 13: Member View — Non-Admin", () => {
     await expect(shell.footer(SDK.management)).toHaveCount(0);
   });
 
-  test("mem-03: /settings sends the member home", async ({ memberPage }) => {
+  test("mem-03: /settings sends the member home, saying why", async ({ memberPage }) => {
     const shell = new Shell(memberPage);
     const org = await shell.goto("");
     await memberPage.goto(platformUrl(org, "/settings"));
     await memberPage.waitForURL(new RegExp(`/platform/${encodeURIComponent(org)}/?$`), {
       timeout: 30_000,
     });
+    await expect(shell.toast("Settings is for admins in Admin mode and CRM Managers.")).toBeVisible(
+      { timeout: 20_000 },
+    );
   });
 
   test("mem-04: member creates and deletes a person", async ({ memberPage }) => {
@@ -75,14 +78,12 @@ test.describe("Journey 13: Member View — Non-Admin", () => {
     await memberPage.keyboard.press("Escape");
   });
 
-  test("mem-06: ⌘K's Settings item bounces the member home", async ({ memberPage }) => {
+  test("mem-06: ⌘K's Go to offers the member no Settings", async ({ memberPage }) => {
     const shell = new Shell(memberPage);
-    const org = await shell.goto("");
-    await shell.paletteGo("Settings");
-    await memberPage.waitForURL(new RegExp(`/platform/${encodeURIComponent(org)}/?$`), {
-      timeout: 30_000,
-    });
-    await expect(shell.heading("Home")).toBeVisible();
+    await shell.goto("");
+    await shell.openPalette();
+    await expect(shell.paletteOption("People")).toBeVisible();
+    await expect(shell.paletteOption("Settings")).toHaveCount(0);
   });
 });
 
@@ -99,7 +100,7 @@ test.describe("Journey 13: Member View — touch pass", () => {
     );
   });
 
-  test("mem-07: a member sees each person's owner by name, with no 403 and no console error", async ({
+  test("mem-07: a member sees each person's owner as “User #id”, with no 403 and no console error", async ({
     memberPage,
   }) => {
     const errors: string[] = [];
@@ -120,7 +121,7 @@ test.describe("Journey 13: Member View — touch pass", () => {
     await expect
       .poll(async () => (await owner.innerText()).trim(), { timeout: 30_000 })
       .not.toBe("");
-    await expect(owner).not.toHaveText(/^User #\d+$/);
+    await expect(owner).toHaveText(/^(User #\d+|Unassigned)$/);
     expect(errors).toEqual([]);
   });
 });

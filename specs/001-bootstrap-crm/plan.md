@@ -26,7 +26,7 @@ Constitution v2.4.0 governs the port:
 - lists and names come from the platform
 - failures are loud
 - onboarding runs outside the shell
-- every route is journey-tested on every pull request
+- every route is journey-tested in a named local run; CI runs no journeys (rei, 2026-12-02)
 - every touched file has ≥ 95 % line coverage
 - the rebuild changes neither the DM nor the SDK (rei, 2026-12-01): a feature that needs a DM
   change stays out, SDK workarounds and words stay, and the spec lists each
@@ -35,7 +35,7 @@ Constitution v2.4.0 governs the port:
 
 - the SDK pin
 - the platform gaps, found and listed but not closed: no DM change
-- the pull-request journey run
+- the local journey run (no CI journeys)
 - the coverage gate
 - how the native fixes land
 
@@ -59,7 +59,7 @@ spec's "Waiting on the Platform and the SDK".
 
 - Carried from the first CRM:
   - Next.js 16 (App Router) and React 19
-  - `@iblai/iblai-js` pinned exactly: 3.1.0 for the copy, then 3.2.0 (the latest release) as
+  - `@iblai/iblai-js` pinned exactly: 3.1.0 for the copy, then 3.6.0 (the latest release) as
     the first change ([research.md](research.md) R2)
   - next-intl 4
   - Redux Toolkit / RTK Query (the SDK's store)
@@ -83,7 +83,7 @@ state, and the session's switch-back and first-run markers ([data-model.md](data
 
 - Vitest 4 with v8 coverage, gated at ≥ 95 % lines on every touched file (R5).
 - Playwright with axe-core: 19 journeys and 202 checkpoints on desktop Chrome, and journey 14 on
-  a phone, running on every pull request against a throwaway platform (R4).
+  a phone, run locally on a production build against a throwaway platform, never in CI (R4).
 - For the shell: `cargo test`, the headless smoke test, and a touch test per OS.
 
 **Target Platform**:
@@ -128,7 +128,7 @@ _GATE: Must pass before Phase 0 research. Re-check after Phase 1 design._ (Const
 | III. Fail loudly, never fake      | the spec's fixes for silent bounces, silent non-saves, double submits and misleading copy; refused moves roll back; the sample opens the upgrade dialog only; a platform without a default pipeline is told so (FR-057), and seeded roles and a default pipeline are probed before slice 3                                                                                                      | PASS                    | PASS                                                                           |
 | IV. Customer records stay private | the SDK and Auth SPA own credentials; no record in device storage, logs or third parties; synthetic fixtures; `E2E` records swept; admin surfaces need admin AND Admin mode except on `main`; the SDK's token log lines muted in every environment                                                                                                                                              | PASS                    | PASS                                                                           |
 | V. One vocabulary, in English     | one English catalog; the SDK pinned to English; no language choice, detection or sync; `pnpm copy:check` (keys used, empties, banned words, apostrophes); "platform" replaces "organization" for the platform; a wrong SDK word stays, listed in the spec                                                                                                                                       | PASS                    | PASS                                                                           |
-| VI. Done means proven end to end  | the copy and Phase 1 proven by the first CRM's own checks and journeys (the port rule), then the gates on every change; journeys on every pull request (R4); ≥ 95 % per touched file (R5); shell smoke in CI; desktop proven in a macOS VM; `pnpm test:coverage` is the per-file gate                                                                                                           | PASS, pending R4 and R5 | PASS                                                                           |
+| VI. Done means proven end to end  | the copy and Phase 1 proven by the first CRM's own checks and journeys (the port rule), then the gates on every change; journeys in a named local run, none in CI (R4); ≥ 95 % per touched file (R5); shell smoke in CI; desktop proven in a macOS VM; `pnpm test:coverage` is the per-file gate                                                                                                | PASS, pending R4 and R5 | PASS                                                                           |
 | VII. One pattern for every record | Organizations gains Columns; People, Organizations and Deals keep views, favorites, timeline and history                                                                                                                                                                                                                                                                                        | PASS                    | PASS                                                                           |
 | Stack constraints                 | Next.js App Router, TypeScript, exact SDK pin, next-intl, Vitest, Playwright, pnpm; only dev-only test and hook tools added (jsdom, Testing Library, husky), which no SDK, platform or browser feature covers; no `?app=`; the shell loads the deployed host with no dev hook                                                                                                                   | PASS                    | PASS                                                                           |
 | Development workflow              | Spec Kit end to end; this plan names its platform routes and sample answers (contracts/platform-api.md); no paired checkouts, since no DM or SDK change is made; gaps listed under the spec's "Waiting on the Platform and the SDK"; the copy's carried behaviour stays only until its slice (the port rule)                                                                                    | PASS                    | PASS                                                                           |
@@ -183,7 +183,7 @@ __tests__/                        # unit tests; utils/ holds the render helper
 e2e/                              # journeys/, page-objects/, fixtures/, utils/, coverage.json, COVERAGE.md, scripts/
 scripts/                          # copy check, coverage gate, shell smoke and touch tests, screenshots
 src-tauri/                        # native shell; gen/android and gen/apple committed
-.github/workflows/                # CI gates, PR journeys, security, shell check, release
+.github/workflows/                # CI gates, security, shell check, release
 .husky/                           # pre-push gates (R5)
 ```
 

@@ -7,7 +7,6 @@ import { toast } from "sonner";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import {
   Command,
-  CommandEmpty,
   CommandGroup,
   CommandInput,
   CommandItem,
@@ -16,12 +15,17 @@ import {
 } from "@/components/ui/command";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { useLookupSearch } from "@/components/crm/lookup-select";
 import { TagChip } from "@/components/crm/tag-chip";
-import { TAG_PALETTE } from "@/components/crm/tags/tag-color-picker";
-import { errorMessage, useCreateTagMutation, useListTagsQuery } from "@/lib/crm/api";
-import type { TagChip as TagChipType } from "@/lib/crm/types";
+import { nextTagColor } from "@/components/crm/tags/tag-color-picker";
+import { useFailureText, useToastApiError } from "@/components/crm/people/crm-error";
+import { useCreateTagMutation, useListTagsQuery } from "@/lib/crm/api";
+import type { Tag, TagChip as TagChipType } from "@/lib/crm/types";
 import { cn } from "@/lib/utils";
 import { truncate } from "@/lib/crm/format";
+
+/** Tag.name's limit on the platform (FR-045). */
+const NAME_MAX = 64;
 
 /**
  * Tag chips for a record plus a picker to attach existing tags or create a
@@ -42,37 +46,42 @@ export function TagPicker({
   compact?: boolean;
 }) {
   const tf = useTranslations("fields");
-  const tc = useTranslations("common");
+  const tp = useTranslations("picker");
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
-  const { data } = useListTagsQuery(undefined, { skip: !open });
+  const { items, q, settled, error } = useLookupSearch("tag", query, !open);
+  const found = items as Tag[];
+  // The platform's tag count picks the next palette colour; the same read as the first page.
+  const { data: firstPage } = useListTagsQuery(undefined, { skip: !open });
   const [createTag, { isLoading: creating }] = useCreateTagMutation();
+  const toastApiError = useToastApiError();
+  const errorText = useFailureText();
 
   const attached = useMemo(() => new Set(tags.map((t) => t.id)), [tags]);
-  const all = data?.results ?? [];
-  const q = query.trim().toLowerCase();
-  const exact = all.some((t) => t.name.toLowerCase() === q);
+  const exact = found.some((t) => t.name.toLowerCase() === q.toLowerCase());
+  const status = !settled
+    ? tp("searching")
+    : error
+      ? errorText(error)
+      : tf(q ? "tags.noMatch" : "tags.none");
 
   const toggle = async (tagId: number) => {
     try {
       if (attached.has(tagId)) await onDetach(tagId);
       else await onAttach(tagId);
     } catch (err) {
-      toast.error(errorMessage(err, tc("errorGeneric")));
+      toastApiError(err);
     }
   };
 
   const create = async () => {
-    const name = query.trim();
-    if (!name) return;
     try {
-      const color = TAG_PALETTE[all.length % TAG_PALETTE.length];
-      const tag = await createTag({ name, color }).unwrap();
+      const tag = await createTag({ name: q, color: nextTagColor(firstPage?.count ?? 0) }).unwrap();
       await onAttach(tag.id);
       setQuery("");
       toast.success(tf("tags.created", { name: truncate(tag.name) }));
     } catch (err) {
-      toast.error(errorMessage(err, tc("errorGeneric")));
+      toastApiError(err);
     }
   };
 
@@ -110,42 +119,50 @@ export function TagPicker({
             <TooltipContent>{tf("tags.pickerHint")}</TooltipContent>
           </Tooltip>
           <PopoverContent className="w-64 p-0" align="start">
-            <Command shouldFilter>
+            <Command shouldFilter={false}>
               <CommandInput
                 autoFocus
+                maxLength={NAME_MAX}
                 placeholder={tf("tags.search")}
                 value={query}
                 onValueChange={setQuery}
               />
               <CommandList>
-                <CommandEmpty>{q ? tf("tags.noMatch") : tf("tags.none")}</CommandEmpty>
-                <CommandGroup>
-                  {all.map((t) => (
-                    <CommandItem key={t.id} value={t.name} onSelect={() => void toggle(t.id)}>
-                      <span
-                        className="size-2.5 rounded-full"
-                        style={{ backgroundColor: t.color || "#888888" }}
-                        aria-hidden
-                      />
-                      <span className="truncate">{t.name}</span>
-                      {attached.has(t.id) ? (
-                        <Check className="ml-auto size-4 text-[#0058cc]" />
-                      ) : null}
-                    </CommandItem>
-                  ))}
-                </CommandGroup>
-                {q && !exact ? (
+                {found.length ? (
+                  <CommandGroup>
+                    {found.map((t) => (
+                      <CommandItem
+                        key={t.id}
+                        value={String(t.id)}
+                        onSelect={() => void toggle(t.id)}
+                      >
+                        <span
+                          className="size-2.5 shrink-0 rounded-full"
+                          style={{ backgroundColor: t.color || "#888888" }}
+                          aria-hidden
+                        />
+                        <span className="truncate">{t.name}</span>
+                        {attached.has(t.id) ? (
+                          <Check className="ml-auto size-4 text-[#0058cc]" />
+                        ) : null}
+                      </CommandItem>
+                    ))}
+                  </CommandGroup>
+                ) : (
+                  // Outside CommandEmpty: cmdk hides that while the Create row is mounted.
+                  <p className="text-muted-foreground px-3 py-6 text-center text-sm">{status}</p>
+                )}
+                {q && settled && !exact ? (
                   <>
                     <CommandSeparator />
-                    <CommandGroup forceMount>
+                    <CommandGroup>
                       <CommandItem
-                        value={`create-${q}`}
+                        value="__create"
                         onSelect={() => void create()}
                         disabled={creating}
-                        forceMount
                       >
                         <Plus className="size-4" />
-                        {tf("tags.create", { name: query.trim() })}
+                        {tf("tags.create", { name: q })}
                       </CommandItem>
                     </CommandGroup>
                   </>

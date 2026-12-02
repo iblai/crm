@@ -12,7 +12,7 @@ import {
   UserCog,
   Users,
 } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import {
   Table,
   TableBody,
@@ -27,12 +27,12 @@ import { useSession } from "@/hooks/use-session";
 import { isUnnamedTenant, tenantDisplayName } from "@/lib/iblai/tenant";
 import config from "@/lib/iblai/config";
 
-// `name` is the platform's seeded role name, so it stays untranslated.
+// The four roles the platform seeds, named and described from the catalog (FR-085).
 const ROLES = [
-  { id: "viewer", name: "CRM Viewer", icon: Eye },
-  { id: "user", name: "CRM User", icon: Users },
-  { id: "manager", name: "CRM Manager", icon: ShieldCheck },
-  { id: "inviter", name: "CRM Inviter", icon: Mail },
+  { id: "viewer", icon: Eye },
+  { id: "user", icon: Users },
+  { id: "manager", icon: ShieldCheck },
+  { id: "inviter", icon: Mail },
 ] as const;
 
 export function AboutTab() {
@@ -73,36 +73,27 @@ export function AboutTab() {
           </Row>
         </dl>
         <div className="mt-4 flex flex-wrap gap-2">
-          <Button
-            variant="outline"
-            size="sm"
-            render={
-              <a
-                href={config.documentationUrl()}
-                target="_blank"
-                rel="noreferrer noopener"
-                aria-label={t("docsLabel")}
-              />
-            }
+          {/* Links, not Buttons: Base UI would announce them as buttons. */}
+          <a
+            href={config.documentationUrl()}
+            target="_blank"
+            rel="noreferrer noopener"
+            aria-label={t("docsLabel")}
+            className={buttonVariants({ variant: "outline", size: "sm" })}
           >
             <BookOpen data-icon="inline-start" /> {t("docs")}
             <ExternalLink data-icon="inline-end" />
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            render={
-              <a
-                href={config.helpCenterUrl()}
-                target="_blank"
-                rel="noreferrer noopener"
-                aria-label={t("supportLabel")}
-              />
-            }
+          </a>
+          <a
+            href={config.helpCenterUrl()}
+            target="_blank"
+            rel="noreferrer noopener"
+            aria-label={t("supportLabel")}
+            className={buttonVariants({ variant: "outline", size: "sm" })}
           >
             <Plug data-icon="inline-start" /> {t("support")}
             <ExternalLink data-icon="inline-end" />
-          </Button>
+          </a>
         </div>
       </section>
 
@@ -127,13 +118,13 @@ export function AboutTab() {
           </TableHeader>
           <TableBody>
             {ROLES.map((role) => (
-              <TableRow key={role.name}>
+              <TableRow key={role.id}>
                 <TableCell className="py-2 align-top">
                   <span className="flex items-center gap-2 text-sm font-medium whitespace-nowrap text-gray-900">
                     <span className="flex size-6 items-center justify-center rounded-md bg-gray-100 text-gray-600">
                       <role.icon className="size-3.5" strokeWidth={1.75} />
                     </span>
-                    {role.name}
+                    {t(`roleNames.${role.id}`)}
                   </span>
                 </TableCell>
                 <TableCell className="text-muted-foreground py-2 text-xs whitespace-normal">

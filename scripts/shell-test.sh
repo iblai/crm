@@ -77,10 +77,20 @@ HTML
   sleep 1
   kill -0 "$SRV" 2>/dev/null || { echo "the test server did not start (is port 8765 busy?)" >&2; exit 1; }
 
+  # A refused host goes to the system browser (FR-131). On Linux the opener runs `xdg-open`
+  # from PATH: a recorder stands in for it, so the hand-off is seen and nothing launches.
+  # macOS runs /usr/bin/open, which can't stand in: there the browser opens both foreign pages.
+  OPENED=$PWD/$OUT/opened.log
+  : >"$OPENED"
+  mkdir -p "$OUT/bin"
+  printf '#!/bin/sh\necho "$*" >> "%s"\n' "$OPENED" >"$OUT/bin/xdg-open"
+  chmod +x "$OUT/bin/xdg-open"
+
   CAP=90
   echo "== headless run (up to $CAP s): $BIN against $HOST"
   if [[ $OS == Linux ]]; then
-    WEBKIT_DISABLE_COMPOSITING_MODE=1 setsid xvfb-run -a timeout "$CAP" "$BIN" >"$LOG" 2>&1 &
+    PATH="$PWD/$OUT/bin:$PATH" WEBKIT_DISABLE_COMPOSITING_MODE=1 \
+      setsid xvfb-run -a timeout "$CAP" "$BIN" >"$LOG" 2>&1 &
   else
     "$BIN" >"$LOG" 2>&1 &
   fi
@@ -90,6 +100,7 @@ HTML
     sleep 1
     t=$((t + 1))
   done
+  sleep 1 # the hand-off follows the log line
   if [[ $OS == Linux ]]; then kill -TERM -- -"$APP" 2>/dev/null || true; else kill "$APP" 2>/dev/null || true; fi
   wait "$APP" 2>/dev/null || true
   echo "stopped after ${t}s"
@@ -102,7 +113,13 @@ HTML
   chk "the foreign iframe was blocked"         "grep -q 'blocked navigation: https://example.com/' '$LOG'"
   chk "the iblai-mentor return landed"         "grep -q 'GET /sso-login-complete?data=x&redirect-path=/' '$SRVLOG'"
   chk "the $SCHEME return landed"              "grep -q 'GET /sso-login?data=y' '$SRVLOG'"
-  chk "the final redirect was blocked"         "grep -q 'blocked navigation: https://example.org/' '$LOG'"
+  if [[ $OS == Linux ]]; then
+    chk "the final redirect was blocked and handed to the opener" \
+      "grep -q 'blocked navigation: https://example.org/' '$LOG' && grep -q '^https://example.org/' '$OPENED'"
+  else
+    chk "the final redirect was blocked"       "grep -q 'blocked navigation: https://example.org/' '$LOG'"
+    echo "note: macOS hands it to /usr/bin/open, which the smoke can't stand in for; the hand-off is proven on Linux"
+  fi
   chk "nothing of the app's own origin was blocked" "! grep -Eq 'blocked navigation: (null|http://127.0.0.1|http://localhost)' '$LOG'"
   if [[ $ok == 1 ]]; then
     echo "PASS: the app, the allowed iframe and both sign-in returns were served; the foreign iframe and the redirect were blocked"
@@ -110,6 +127,7 @@ HTML
   fi
   echo "== $SRVLOG"; cat "$SRVLOG"
   echo "== $LOG"; cat "$LOG"
+  echo "== $OPENED"; cat "$OPENED"
   echo "FAIL: the shell did not behave as expected (logs above)" >&2
   exit 1
 fi

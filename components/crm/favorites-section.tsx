@@ -8,12 +8,11 @@ import {
   PlatformSidebarCollapsedLabelFlyout,
 } from "@iblai/iblai-js/web-containers/next";
 import { EntityAvatar } from "@/components/crm/entity-avatar";
+import { useFailureText } from "@/components/crm/people/crm-error";
 import { useSession } from "@/hooks/use-session";
-import { errorMessage, useListFavoritesQuery } from "@/lib/crm/api";
+import { useListFavoritesQuery } from "@/lib/crm/api";
 import type { Favorite } from "@/lib/crm/types";
 import { cn } from "@/lib/utils";
-
-const MAX_ROWS = 8;
 
 function pathFor(favorite: Favorite) {
   if (favorite.target_type === "person") return `/people/${favorite.person}`;
@@ -22,8 +21,8 @@ function pathFor(favorite: Favorite) {
 }
 
 /**
- * The sidebar's Favorites: the user's newest stars as rows (Twenty's
- * Favorites section). Renders nothing until something is starred.
+ * The sidebar's Favorites: the user's newest eight stars, from the platform, as rows (Twenty's
+ * Favorites section). Renders nothing until something is starred (FR-094).
  */
 export function FavoritesSection({
   collapsed,
@@ -35,18 +34,14 @@ export function FavoritesSection({
   onAfterNav: () => void;
 }) {
   const t = useTranslations("favorites");
-  const tc = useTranslations("common");
+  const errorText = useFailureText();
   const router = useRouter();
   const pathname = usePathname() ?? "";
   const { href } = useSession();
-  const { data, error } = useListFavoritesQuery();
-  const favorites = (data?.results ?? []).slice(0, MAX_ROWS);
+  const { data, error } = useListFavoritesQuery({ page_size: 8 });
+  const favorites = data?.results ?? [];
   if (error && !collapsed) {
-    return (
-      <p className="text-muted-foreground px-3 py-1 text-xs">
-        {errorMessage(error, tc("errorGeneric"))}
-      </p>
-    );
+    return <p className="text-muted-foreground px-3 py-1 text-xs">{errorText(error)}</p>;
   }
   if (favorites.length === 0) return null;
 

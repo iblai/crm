@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { format } from "date-fns";
 import { Briefcase, Building2, UserRound } from "lucide-react";
 import { useTranslations } from "next-intl";
@@ -24,13 +24,11 @@ import { InfoTip } from "@/components/crm/info-tip";
 import { SearchPicker } from "@/components/crm/search-picker";
 import { SimpleSelect } from "@/components/crm/simple-select";
 import { OwnerSelect } from "@/components/crm/owner-select";
+import { useToastApiError } from "@/components/crm/people/crm-error";
 import { useSession } from "@/hooks/use-session";
 import {
-  errorMessage,
-  errorStatus,
   useCreateActivityMutation,
   useGetDealQuery,
-  useListDealsQuery,
   useUpdateActivityMutation,
 } from "@/lib/crm/api";
 import { useCrmEnums } from "@/lib/crm/i18n";
@@ -114,6 +112,7 @@ export function ActivityDialog({
   const { userId } = useSession();
   const [create, { isLoading: creating }] = useCreateActivityMutation();
   const [update, { isLoading: updating }] = useUpdateActivityMutation();
+  const toastApiError = useToastApiError();
   const saving = creating || updating;
 
   const [draft, setDraft] = useState<DraftState>(() => draftFrom(activity, userId));
@@ -132,23 +131,10 @@ export function ActivityDialog({
     setTouched(false);
   }, [open, activity, userId, defaultPerson, defaultDeal, defaultOrganization]);
 
-  const { currentData: deals } = useListDealsQuery(
-    { page_size: 100, status: "open", person: draft.person || undefined },
-    { skip: !open },
-  );
-
-  // The picked deal itself: the open list above holds one person's deals only.
+  // The picked deal itself, to refuse one that belongs to another person.
   const { currentData: pickedDeal } = useGetDealQuery(Number(draft.deal), {
     skip: !open || !draft.deal,
   });
-
-  const dealOptions = useMemo(() => {
-    const options = (deals?.results ?? []).map((d) => ({ value: String(d.id), label: d.title }));
-    if (pickedDeal && !options.some((o) => o.value === String(pickedDeal.id))) {
-      options.unshift({ value: String(pickedDeal.id), label: pickedDeal.title });
-    }
-    return options;
-  }, [deals, pickedDeal]);
 
   const set = <K extends keyof DraftState>(key: K, value: DraftState[K]) =>
     setDraft((d) => ({ ...d, [key]: value }));
@@ -157,12 +143,19 @@ export function ActivityDialog({
   const linkMissing = !draft.person && !draft.deal && !draft.organization;
   // The DM refuses a deal whose person is not the chosen person.
   const dealMismatch = !!pickedDeal && !!draft.person && pickedDeal.person !== draft.person;
-  const invalid = titleMissing || linkMissing || dealMismatch;
+  const scheduleFrom = fromLocalInput(draft.scheduleFrom);
+  const scheduleTo = fromLocalInput(draft.scheduleTo);
+  const endsEarly = !!scheduleFrom && !!scheduleTo && scheduleTo < scheduleFrom;
+  const invalid = titleMissing || linkMissing || dealMismatch || endsEarly;
+  // A note is something that happened: it is logged done (FR-063).
+  const isDone = draft.isDone || draft.type === "note";
+  // Set before the first re-render: a second click can arrive while `saving` still reads false.
+  const sending = useRef(false);
 
   const submit = async () => {
     setTouched(true);
-    if (invalid) return;
-    const scheduleFrom = fromLocalInput(draft.scheduleFrom);
+    if (invalid || sending.current) return;
+    sending.current = true;
     const body = {
       type: draft.type,
       title: draft.title.trim(),
@@ -170,12 +163,12 @@ export function ActivityDialog({
       deal: draft.deal ? Number(draft.deal) : null,
       organization: draft.organization || null,
       schedule_from: scheduleFrom,
-      schedule_to: fromLocalInput(draft.scheduleTo),
+      schedule_to: scheduleTo,
       location: draft.location.trim(),
       comment: draft.comment.trim(),
       reminder_at: draft.reminder && scheduleFrom ? scheduleFrom : null,
       owner: draft.owner,
-      is_done: draft.isDone,
+      is_done: isDone,
     };
     try {
       const saved = activity
@@ -185,9 +178,9 @@ export function ActivityDialog({
       onSaved?.(saved);
       onOpenChange(false);
     } catch (err) {
-      toast.error(
-        errorStatus(err) === 403 ? tc("errorForbidden") : errorMessage(err, tc("errorGeneric")),
-      );
+      toastApiError(err);
+    } finally {
+      sending.current = false;
     }
   };
 
@@ -269,15 +262,13 @@ export function ActivityDialog({
             <Label>
               <Briefcase className="size-3" /> {t("dialog.deal")}
             </Label>
-            <SimpleSelect
-              value={draft.deal}
-              onChange={(v) => set("deal", v)}
-              options={dealOptions}
-              allowEmpty
-              emptyLabel={t("dialog.noDeal")}
+            <SearchPicker
+              kind="deal"
+              value={draft.deal || null}
+              onChange={(id) => set("deal", id ?? "")}
               placeholder={t("dialog.noDeal")}
               size="sm"
-              aria-label={t("dialog.deal")}
+              className="h-8"
             />
             {dealMismatch ? (
               <p className="text-xs text-red-500">{t("dialog.dealMismatch")}</p>
@@ -331,7 +322,14 @@ export function ActivityDialog({
               min={draft.scheduleFrom || undefined}
               onChange={(e) => set("scheduleTo", e.target.value)}
               className="h-8 text-sm"
+              aria-invalid={endsEarly || undefined}
+              aria-describedby={endsEarly ? "activity-to-error" : undefined}
             />
+            {endsEarly ? (
+              <p id="activity-to-error" className="text-xs text-red-500">
+                {t("dialog.endsBeforeStarts")}
+              </p>
+            ) : null}
           </div>
 
           <div className="grid gap-1.5 sm:col-span-2">
@@ -381,7 +379,8 @@ export function ActivityDialog({
           <div className="flex items-center gap-2 sm:col-span-2">
             <Checkbox
               id="activity-done"
-              checked={draft.isDone}
+              checked={isDone}
+              disabled={draft.type === "note"}
               onCheckedChange={(checked) => set("isDone", checked === true)}
             />
             <Label htmlFor="activity-done">{t("dialog.alreadyDone")}</Label>

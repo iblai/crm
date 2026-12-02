@@ -1,6 +1,7 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
+import { sectionParams } from "@/lib/crm/activities";
 import {
   useListActivitiesQuery,
   useListDealsQuery,
@@ -29,6 +30,11 @@ export function useDashboardData(period: DashboardPeriod, locale: string) {
     ordering: "schedule_from",
     page_size: 6,
   });
+  // "Due today" and its overdue hint count the Activities page's own Today and Overdue, for the
+  // whole platform as the overview does: never the overview's UTC-day figures (R6, FR-071).
+  const [now] = useState(() => new Date());
+  const dueToday = useListActivitiesQuery({ ...sectionParams("today", {}, now), page_size: 1 });
+  const overdue = useListActivitiesQuery({ ...sectionParams("overdue", {}, now), page_size: 1 });
 
   const data = overview.currentData;
   const dealStats = data?.deals;
@@ -67,12 +73,19 @@ export function useDashboardData(period: DashboardPeriod, locale: string) {
   return {
     overview: data,
     error: overview.error,
-    isLoading: overview.isLoading || (overview.isFetching && !overview.currentData),
+    isLoading:
+      overview.isLoading ||
+      (overview.isFetching && !overview.currentData) ||
+      dueToday.isLoading ||
+      overdue.isLoading,
     errors: { people: people.error, deals: deals.error, upNext: upNext.error },
     loading: { people: people.isLoading, deals: deals.isLoading, upNext: upNext.isLoading },
     isFetching: overview.isFetching,
     currency,
     won,
+    /** Undefined where the user may not list activities: the card reads "—". */
+    dueToday: dueToday.data?.count,
+    overdue: overdue.data?.count,
     stageBreakdown,
     wonLostByMonth,
     recentPeople: people.data?.results ?? [],

@@ -1,6 +1,14 @@
 import { afterEach, describe, expect, it } from "vitest";
 
-import { detailFromBody, errorNotice, protectedCount, setErrorWords } from "../lib/crm/errors";
+import {
+  detailFromBody,
+  errorMessage,
+  errorNotice,
+  errorStatus,
+  failureText,
+  protectedCount,
+  setErrorWords,
+} from "../lib/crm/errors";
 
 describe("detailFromBody", () => {
   it("reads the DM's detail, as a string or a list", () => {
@@ -78,5 +86,57 @@ describe("errorNotice", () => {
     expect(errorNotice("404")).toBe("notFound");
     for (const code of ["500", "", "constructor", "__proto__", "toString"])
       expect(errorNotice(code)).toBeUndefined();
+  });
+});
+
+describe("errorMessage and errorStatus", () => {
+  it("read the DM's detail, a thrown error's words, or the caller's fallback", () => {
+    expect(errorMessage({ status: 400, detail: "Bad." }, "x")).toBe("Bad.");
+    expect(errorMessage({ status: "CUSTOM_ERROR", error: "Oops" }, "x")).toBe("Oops");
+    expect(errorMessage(new Error("Thrown"), "x")).toBe("Thrown");
+    expect(errorMessage({ status: 500, detail: "" }, "x")).toBe("x");
+    expect(errorMessage(null, "x")).toBe("x");
+    expect(errorMessage("text", "x")).toBe("x");
+    expect(errorStatus({ status: 403 })).toBe(403);
+    expect(errorStatus({ status: "FETCH_ERROR" })).toBe("FETCH_ERROR");
+    expect(errorStatus(undefined)).toBeUndefined();
+    expect(errorStatus(7)).toBeUndefined();
+  });
+});
+
+describe("failureText", () => {
+  const words = {
+    forbidden: "<forbidden>",
+    network: "<network>",
+    protectedBy: (count: number) => `<${count} deals>`,
+  };
+
+  it("says one permission message for every 403, whatever the DM wrote", () => {
+    const refusal = { status: 403, detail: "You do not have permission to perform this action." };
+    expect(failureText(refusal, "x", words)).toBe("<forbidden>");
+    expect(failureText({ status: 403, detail: "" }, "x", words)).toBe("<forbidden>");
+  });
+
+  it("says there is no connection when the request never reached the platform", () => {
+    expect(failureText({ status: "FETCH_ERROR", error: "TypeError" }, "x", words)).toBe(
+      "<network>",
+    );
+  });
+
+  it("counts the deals that still reference a record, and reads a 409 without them as written", () => {
+    const blocked = { status: 409, detail: "", data: { protected_by: { deals: 2 } } };
+    expect(failureText(blocked, "x", words)).toBe("<2 deals>");
+    expect(failureText({ status: 409, detail: "Taken." }, "x", words)).toBe("Taken.");
+  });
+
+  it("keeps the DM's own words, else the caller's fallback", () => {
+    expect(failureText({ status: 400, detail: "Name: required" }, "x", words)).toBe(
+      "Name: required",
+    );
+    expect(failureText({ status: 500, detail: "" }, "fallback", words)).toBe("fallback");
+  });
+
+  it("says nothing for a sample write: the upgrade dialog answers it", () => {
+    expect(failureText({ status: "SAMPLE", detail: "" }, "x", words)).toBeNull();
   });
 });

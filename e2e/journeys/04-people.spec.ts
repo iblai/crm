@@ -10,7 +10,7 @@ import type { Page } from "@playwright/test";
 import { test, expect } from "../fixtures/crm-test";
 import type { Dialogs } from "../page-objects/dialogs.page";
 import type { ListPage } from "../page-objects/list.page";
-import { dealTitle, personName, tagName } from "../fixtures/test-data";
+import { activityTitle, dealTitle, personName, tagName } from "../fixtures/test-data";
 import { confirm, confirmDialog, esc } from "../utils/app";
 
 test.describe.configure({ mode: "serial" });
@@ -459,6 +459,187 @@ test.describe("Journey 4: People — inline editing", () => {
     await page.keyboard.press("Tab");
     await expect(read).toContainText("Moved on");
     expect(await page.evaluate(() => document.activeElement?.tagName)).not.toBe("BODY");
+    await record.deleteRecord("Delete person");
+  });
+});
+
+test.describe("Journey 4: People — beyond the first page", () => {
+  /** A fresh person's record and its id; the test deletes it. */
+  async function newPerson({
+    lists,
+    dialogs,
+    page,
+  }: {
+    lists: (kind: "people") => ListPage;
+    dialogs: Dialogs;
+    page: Page;
+  }) {
+    const who = personName();
+    const people = lists("people");
+    await people.goto();
+    await people.newButton.click();
+    await dialogs.createPerson({ name: who });
+    await page.waitForURL(/\/people\/[0-9a-f-]{36}$/, { timeout: 30_000 });
+    return { who, id: page.url().split("/").pop()! };
+  }
+  const crm = (url: URL, path: string) => url.pathname.endsWith(`/api/crm/${path}`);
+  const pageOf = (results: object[], count: number, at = 1) => ({
+    count,
+    next_page: at * 50 < count ? at + 1 : null,
+    previous_page: at > 1 ? at - 1 : null,
+    results,
+  });
+
+  test("ppl-23: admin finds a tag beyond the platform's first hundred through its search, in the tag picker and the Tags filter", async ({
+    lists,
+    dialogs,
+    page,
+    record,
+    shell,
+  }) => {
+    const { who } = await newPerson({ lists, dialogs, page });
+    const tag = tagName();
+    await record.addNewTag(tag);
+    await expect(record.tagChip(tag)).toBeVisible({ timeout: 20_000 });
+    await record.tagChip(tag).click();
+    await expect(record.tagChip(tag)).toHaveCount(0, { timeout: 20_000 });
+    // A platform with 140 tags: its first page is a hundred others, ours not among them (R14).
+    const others = Array.from({ length: 100 }, (_, i) => ({
+      id: 990_000 + i,
+      name: `Aardvark ${String(i).padStart(3, "0")}`,
+      color: "#64748b",
+    }));
+    await page.route(
+      (url) => crm(url, "tags/") && !url.searchParams.get("search"),
+      (route) => route.fulfill({ json: pageOf(others, 140) }),
+    );
+    await record
+      .field("Tags")
+      .getByRole("button", { name: /^Add( tag)?$/ })
+      .click();
+    await expect(page.getByRole("option", { name: "Aardvark 000" })).toBeVisible();
+    await expect(page.getByRole("option", { name: tag })).toHaveCount(0);
+    await page.getByPlaceholder("Find or create a tag…").fill(tag);
+    await page.getByRole("option", { name: tag, exact: true }).click();
+    await page.keyboard.press("Escape");
+    await expect(record.tagChip(tag)).toBeVisible({ timeout: 20_000 });
+
+    const people = lists("people");
+    await people.goto();
+    await people.filter.click();
+    await shell.menuItem("Tags").click();
+    await people.main.getByRole("combobox", { name: "Tags" }).click();
+    await expect(page.getByRole("option", { name: tag })).toHaveCount(0);
+    await page.getByPlaceholder("Type to search…").fill(tag);
+    await page.getByRole("option", { name: tag, exact: true }).click();
+    await expect(people.main.getByRole("combobox", { name: "Tags" })).toHaveText(tag);
+    await expect(people.row(who)).toHaveCount(1, { timeout: 30_000 });
+    await page.unrouteAll({ behavior: "ignoreErrors" });
+    await people.open(who);
+    await record.deleteRecord("Delete person");
+  });
+
+  test("ppl-24: admin pressing Enter twice in the timeline composer logs one activity", async ({
+    lists,
+    dialogs,
+    page,
+    record,
+  }) => {
+    await newPerson({ lists, dialogs, page });
+    const title = activityTitle();
+    // The create takes a moment on the way: the second Enter lands while it is in flight.
+    let posts = 0;
+    await page.route(
+      (url) => crm(url, "activities/"),
+      async (route) => {
+        if (route.request().method() !== "POST") return route.continue();
+        posts++;
+        await new Promise((resolve) => setTimeout(resolve, 1_500));
+        return route.continue();
+      },
+    );
+    await record.composerTitle.fill(title);
+    await record.composerTitle.press("Enter");
+    await record.composerTitle.press("Enter");
+    await expect(record.timelineRow(title)).toHaveCount(1, { timeout: 30_000 });
+    expect(posts, "activities created by two Enters").toBe(1);
+    await page.unrouteAll({ behavior: "ignoreErrors" });
+    await record.deleteRecord("Delete person");
+  });
+
+  test("ppl-25: admin pages the Deals tab and the timeline through every record, every owner read as “User #id”", async ({
+    lists,
+    dialogs,
+    page,
+    record,
+  }) => {
+    const { id } = await newPerson({ lists, dialogs, page });
+    // More of each than one page holds, owned by members no capped list names (R14).
+    const deal = (n: number) => ({
+      id: 980_000 + n,
+      title: `${dealTitle()} ${n}`,
+      status: "open",
+      lead_value: "100.00",
+      currency: "USD",
+      stage: 4_242,
+      expected_close_date: null,
+      owner: 4_100 + n,
+    });
+    const activity = (n: number) => ({
+      id: 970_000 + n,
+      title: `${activityTitle()} ${n}`,
+      type: "task",
+      schedule_from: null,
+      is_done: false,
+      owner: 4_100 + n,
+      person: id,
+      created_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+    });
+    const deals = Array.from({ length: 51 }, (_, n) => deal(n));
+    const open = Array.from({ length: 51 }, (_, n) => activity(n));
+    const at = (url: URL) => Number(url.searchParams.get("page") ?? 1);
+    await page.route(
+      (url) => crm(url, "deals/") && url.searchParams.get("person") === id,
+      (route) => {
+        const n = at(new URL(route.request().url()));
+        return route.fulfill({ json: pageOf(deals.slice((n - 1) * 50, n * 50), 51, n) });
+      },
+    );
+    await page.route(
+      (url) => crm(url, "activities/") && url.searchParams.get("is_done") === "false",
+      (route) => {
+        if (route.request().method() !== "GET") return route.continue();
+        const n = at(new URL(route.request().url()));
+        return route.fulfill({ json: pageOf(open.slice((n - 1) * 50, n * 50), 51, n) });
+      },
+    );
+    await page.reload();
+    const openSection = record.timelineSection("Open");
+    await expect(page.getByRole("heading", { name: /^Open · 51/ })).toBeVisible({
+      timeout: 30_000,
+    });
+    await expect(record.timelineRow(open[0].title)).toContainText("User #4100");
+    await expect(openSection.getByText("1–50 of 51 activities")).toBeVisible();
+    await openSection.getByRole("button", { name: "Next" }).click();
+    await expect(record.timelineRow(open[50].title)).toContainText("User #4150", {
+      timeout: 20_000,
+    });
+    await expect(record.timelineRow(open[0].title)).toHaveCount(0);
+
+    await record.tab("Deals");
+    await expect(record.tabpanel.getByText("51 deals", { exact: true })).toBeVisible({
+      timeout: 30_000,
+    });
+    await expect(record.tabpanel.getByRole("row", { name: deals[0].title })).toContainText(
+      "Stage #4242",
+    );
+    await record.tabpanel.getByRole("button", { name: "Next" }).click();
+    await expect(record.tabpanel.getByRole("link", { name: deals[50].title })).toBeVisible({
+      timeout: 20_000,
+    });
+    await expect(record.tabpanel.getByText("51–51 of 51 deals")).toBeVisible();
+    await page.unrouteAll({ behavior: "ignoreErrors" });
     await record.deleteRecord("Delete person");
   });
 });

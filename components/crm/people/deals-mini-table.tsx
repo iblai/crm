@@ -1,27 +1,32 @@
 "use client";
 
-import { useMemo } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Handshake, Plus } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
+import { LoadingScreen } from "@/components/loading-screen";
 import { EmptyState } from "@/components/crm/empty-state";
 import { LoadError } from "@/components/crm/load-error";
 import { DealStatusBadge } from "@/components/crm/badges";
+import { PaginationBar } from "@/components/crm/pagination-bar";
 import { useSession } from "@/hooks/use-session";
-import { useListDealsQuery, useListPipelinesQuery } from "@/lib/crm/api";
+import { useListDealsQuery } from "@/lib/crm/api";
 import { formatCurrency, formatDate } from "@/lib/crm/format";
+import { fallbackName } from "@/lib/crm/types";
 
 const th =
   "h-9 whitespace-nowrap px-4 text-left text-[11px] font-semibold tracking-wide text-muted-foreground uppercase";
 const td = "border-b border-gray-100 px-4 py-2 align-middle";
 
+/** The tab's page, as the platform's lists page. */
+const PAGE_SIZE = 50;
+
 /**
  * The deals attached to a person or an organization, as a compact table on
- * the record's "Deals" tab. Stage names come from the pipelines the org has
- * configured; the link goes to the Deals module.
+ * the record's "Deals" tab, paged by the platform. A deal row names no stage,
+ * so a stage reads by its id (FR-043); the link goes to the Deals module.
  */
 export function DealsMiniTable({
   person,
@@ -33,22 +38,16 @@ export function DealsMiniTable({
   emptyDescription?: string;
 }) {
   const t = useTranslations("people");
+  const tn = useTranslations("names");
+  const tDeals = useTranslations("deals");
   const locale = useLocale();
   const router = useRouter();
   const { href } = useSession();
-  const { data, isLoading, error } = useListDealsQuery(
-    { person, organization, page_size: 50 },
+  const [page, setPage] = useState(1);
+  const { data, isLoading, isFetching, error } = useListDealsQuery(
+    { person, organization, page, page_size: PAGE_SIZE },
     { skip: !person && !organization },
   );
-  const { data: pipelines } = useListPipelinesQuery({ page_size: 100 });
-
-  const stageNames = useMemo(() => {
-    const map = new Map<number, string>();
-    for (const p of pipelines?.results ?? []) {
-      for (const s of p.stages ?? []) map.set(s.id, s.name);
-    }
-    return map;
-  }, [pipelines]);
 
   const newDealHref = person
     ? href(`/deals?new=1&person=${person}`)
@@ -56,17 +55,9 @@ export function DealsMiniTable({
 
   const deals = data?.results ?? [];
 
-  if (isLoading) {
-    return (
-      <div className="space-y-2">
-        {[0, 1, 2].map((i) => (
-          <Skeleton key={i} className="h-11 w-full rounded-lg" />
-        ))}
-      </div>
-    );
-  }
+  if (isLoading) return <LoadingScreen className="h-48 min-h-0 bg-transparent" />;
 
-  if (error) return <LoadError error={error} />;
+  if (error && !data) return <LoadError error={error} />;
 
   if (!deals.length) {
     return (
@@ -84,7 +75,10 @@ export function DealsMiniTable({
   }
 
   return (
-    <div className="overflow-hidden rounded-xl border border-[var(--border-color,#e5e7eb)] bg-white shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
+    <div
+      aria-busy={isFetching}
+      className="overflow-hidden rounded-xl border border-[var(--border-color,#e5e7eb)] bg-white shadow-[0_1px_2px_rgba(16,24,40,0.04)]"
+    >
       <div className="flex items-center justify-between gap-3 border-b border-gray-100 px-4 py-2">
         <span className="text-muted-foreground text-xs font-medium">
           {t("dealsTable.count", { count: data?.count ?? deals.length })}
@@ -140,10 +134,7 @@ export function DealsMiniTable({
                 <td className={`${td} text-gray-700 tabular-nums`}>
                   {formatCurrency(d.lead_value, d.currency, locale)}
                 </td>
-                <td className={`${td} text-gray-700`}>
-                  {stageNames.get(d.stage) ??
-                    t("dealsTable.stageFallback", { id: String(d.stage) })}
-                </td>
+                <td className={`${td} text-gray-700`}>{fallbackName(tn, "stage", d.stage)}</td>
                 <td className={`${td} text-muted-foreground`}>
                   {d.expected_close_date ? formatDate(d.expected_close_date, locale) : "—"}
                 </td>
@@ -152,6 +143,17 @@ export function DealsMiniTable({
           </tbody>
         </table>
       </div>
+      {data?.next_page || data?.previous_page ? (
+        <PaginationBar
+          data={data}
+          // The page shown, which is the one asked for once it arrives.
+          page={(data.previous_page ?? 0) + 1}
+          pageSize={PAGE_SIZE}
+          onPageChange={setPage}
+          label={tDeals("list.paginationLabel", { count: data.count })}
+          className="md:px-4"
+        />
+      ) : null}
     </div>
   );
 }

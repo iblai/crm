@@ -37,7 +37,7 @@ export class RecordPage {
     this.deleteDeal = this.main.getByRole("button", { name: "Delete deal", exact: true });
   }
 
-  /** The record's name: an inline-editable button (record pages have no h1). */
+  /** The record's name: an inline-editable button inside the page's h1. */
   title(name: string): Locator {
     return this.main.getByRole("button", { name, exact: true }).first();
   }
@@ -130,12 +130,14 @@ export class RecordPage {
 
   stagePill(stage: string): Locator {
     return this.stepper.getByRole("button", {
-      name: new RegExp(`^Move this deal to ${esc(stage)}`),
+      name: new RegExp(`^${esc(stage)}( \\d+%)?: move this deal here$`),
     });
   }
 
   currentStage(stage: string): Locator {
-    return this.stepper.getByRole("button", { name: `This deal is in ${stage}`, exact: true });
+    return this.stepper.getByRole("button", {
+      name: new RegExp(`^${esc(stage)}( \\d+%)?: current stage$`),
+    });
   }
 
   /** Move an open deal to an open stage: the stepper moves at once, only won and reopen confirm. */

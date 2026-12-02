@@ -2,19 +2,14 @@
  * Organization (tenant) resolution for ibl.ai/crm — a MULTI-ORGANIZATION app.
  *
  * The organization the user is working in comes from the URL
- * (`/platform/[tenantKey]/…`). This module only answers "which org should we
- * land on when the URL names none?" and "is the signed-in user an admin of
- * org X?" from what the sign-in stored in localStorage:
+ * (`/platform/[tenantKey]/…`). This module answers "is the signed-in user an
+ * admin of org X?" and the like from what the sign-in stored in localStorage:
  *
  *   - `tenants`         every org the user belongs to (`key`, `is_admin`, …)
  *   - `current_tenant`  the org the session is scoped to (JSON object or key)
  *   - `tenant`          the org key the SDK last authenticated into
  *   - `userData`        the signed-in user (`user_nicename`, `user_email`, …)
- *
- * Relative import (not @/): vitest resolves no alias for lib files.
  */
-import config from "./config";
-
 export const PLATFORM_ROUTE_PREFIX = "/platform";
 
 export type TenantEntry = {
@@ -131,21 +126,6 @@ export function isTenantMember(tenantKey: string): boolean {
   return !!findTenant(tenantKey);
 }
 
-/**
- * Where to land when the URL names no organization: the remembered org unless
- * it is the community one, else the first org the user belongs to that is not
- * the community one, else the community one itself (the trial-gated shell);
- * null only when signed out.
- */
-export function pickLandingTenant(
-  stored: string,
-  tenants: ReadonlyArray<Pick<TenantEntry, "key">>,
-  main: string = config.mainTenantKey(),
-): string | null {
-  if (stored && stored !== main) return stored;
-  return tenants.find((t) => t.key && t.key !== main)?.key ?? (tenants.length ? main : null);
-}
-
 /** Path of a page inside an organization: `/platform/<org>/<path>`. */
 export function tenantHref(tenantKey: string, path = ""): string {
   const clean = path.startsWith("/") ? path : path ? `/${path}` : "";
@@ -188,19 +168,21 @@ export function shortTenantKey(key?: string | null): string {
 }
 
 /**
- * Display name for an org: its real name when it has one, otherwise a friendly
- * label ("Organization"). Pair with `shortTenantKey` in lists where several
- * unnamed organizations must stay distinguishable.
+ * A platform's own name; "" when it has none. The SDK fills `name` with the org key when the
+ * platform has no name, and a generated key is no name either.
  */
 export function tenantDisplayName(t?: TenantEntry | null): string {
   if (!t) return "";
-  const candidates = [t.platform_name, t.name, t.org, t.key] as Array<string | undefined>;
-  const named = candidates.find((c) => c && !isHashLike(c));
-  return named ?? "Organization";
+  const named = (c?: string): c is string => !!c && c !== t.key && c !== t.org && !isHashLike(c);
+  return [t.platform_name, t.name].find(named) ?? "";
 }
 
-/** `true` when the org has no human name (its label is the generic fallback). */
+/** `true` when the platform has no name of its own. */
 export function isUnnamedTenant(t?: TenantEntry | null): boolean {
-  if (!t) return false;
-  return tenantDisplayName(t) === "Organization";
+  return !!t && !tenantDisplayName(t);
+}
+
+/** A platform as the app names it (FR-022): its own name, else "{unnamed} {short key}". */
+export function platformLabel(key: string, unnamed: string, t?: TenantEntry | null): string {
+  return tenantDisplayName(t) || `${unnamed} ${shortTenantKey(key)}`;
 }

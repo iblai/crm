@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
-import { usePathname, useRouter } from "next/navigation";
+import { useState, type ReactNode } from "react";
+import { usePathname } from "next/navigation";
 import { SidebarInset, SidebarProvider } from "@iblai/iblai-js/web-containers/next";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { AccountSheetProvider } from "@/components/crm/account-sheet";
@@ -9,8 +9,7 @@ import { AppSidebar } from "@/components/crm/app-sidebar";
 import { TopBar } from "@/components/crm/top-bar";
 import { BreadcrumbProvider } from "@/components/crm/breadcrumbs";
 import { CommandPaletteProvider } from "@/components/crm/command-palette";
-import { AdminModeProvider, useCanManageCrm } from "@/components/crm/admin-mode";
-import { LanguagePreferenceSync } from "@/components/language-preference-sync";
+import { AdminModeProvider } from "@/components/crm/admin-mode";
 import { LoadingScreen } from "@/components/loading-screen";
 import { FirstRunGate } from "@/components/house/first-run-gate";
 import { OrganizationPreview } from "@/components/house/organization-preview";
@@ -33,24 +32,34 @@ function readSidebarOpen(): boolean {
  * Everything under `/platform/[tenantKey]` — the authenticated, org-scoped
  * CRM shell: the SDK sidebar and inset around the top bar and the page. The
  * providers above us have already verified the session and the membership.
- * An organization the user does not belong to is previewed (/iblai-vibe-house-journeys).
+ * An organization the user does not belong to is previewed (/iblai-vibe-house-journeys),
+ * and onboarding runs without the shell.
  */
 export default function TenantLayout({ children }: { children: ReactNode }) {
   const { isAdmin, tenantKey, tenants, href } = useSession();
   const [sidebarOpen] = useState(readSidebarOpen);
   const sample = useSampleMode();
+  const pathname = usePathname() ?? "";
 
   if (!tenantKey) return <LoadingScreen />;
   const entry = decideEntry({ routeOrg: tenantKey, stored: readStoredTenantKey(), tenants });
   if (entry.kind === "preview" && entry.preview) {
     return <OrganizationPreview org={entry.preview} app={config.iblPlatform()} />;
   }
+  // Onboarding is the SDK's own full-screen shell, outside the app's (R10, FR-103).
+  if (pathname.startsWith(href("/onboarding"))) {
+    return (
+      <>
+        <UpgradeModal org={tenantKey} app={config.iblPlatform()} />
+        {children}
+      </>
+    );
+  }
 
   // The community organization shows the sample to everyone as its admin; the SDK
   // (sidebar footer, profile menu, first run) still sees the session's own role.
   return (
     <AdminModeProvider isAdmin={isAdmin || sample} tenantKey={tenantKey}>
-      <LanguagePreferenceSync />
       <UpgradeModal org={tenantKey} app={config.iblPlatform()} />
       <TooltipProvider>
         <AccountSheetProvider>
@@ -66,20 +75,18 @@ export default function TenantLayout({ children }: { children: ReactNode }) {
                     <div>
                       <TopBar />
                       {sample ? <SampleNotice /> : null}
-                      <AdminGate>
-                        <main
-                          id="main-content"
-                          className="flex min-h-0 flex-1 flex-col md:overflow-hidden"
+                      <main
+                        id="main-content"
+                        className="flex min-h-0 flex-1 flex-col md:overflow-hidden"
+                      >
+                        <FirstRunGate
+                          org={tenantKey}
+                          isAdmin={isAdmin}
+                          onboardingPath={href("/onboarding")}
                         >
-                          <FirstRunGate
-                            org={tenantKey}
-                            isAdmin={isAdmin}
-                            onboardingPath={href("/onboarding")}
-                          >
-                            {children}
-                          </FirstRunGate>
-                        </main>
-                      </AdminGate>
+                          {children}
+                        </FirstRunGate>
+                      </main>
                     </div>
                   </SidebarInset>
                 </SidebarProvider>
@@ -90,20 +97,4 @@ export default function TenantLayout({ children }: { children: ReactNode }) {
       </TooltipProvider>
     </AdminModeProvider>
   );
-}
-
-/** `/settings` opens to org admins in Admin mode and to CRM Managers. */
-function AdminGate({ children }: { children: ReactNode }) {
-  const canManage = useCanManageCrm();
-  const pathname = usePathname() ?? "";
-  const router = useRouter();
-  const { href } = useSession();
-  const allowed = /\/platform\/[^/]+\/settings(\/|$)/.test(pathname) ? canManage : true;
-
-  useEffect(() => {
-    if (!allowed) router.replace(href());
-  }, [allowed, router, href]);
-
-  if (!allowed) return null;
-  return <>{children}</>;
 }

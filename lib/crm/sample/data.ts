@@ -423,12 +423,6 @@ export function buildSample(now: Date, visitor: SampleVisitor): Sample {
       type: "kanban",
       sorts: [{ field: "expected_close_date", dir: "asc" }],
     }),
-    view(404, "activities", "Open calls", {
-      filters: [
-        { field: "type", op: "is", value: "call" },
-        { field: "is_done", op: "is", value: false },
-      ],
-    }),
   ];
 
   let historyId = 500;
@@ -472,10 +466,11 @@ export function buildSample(now: Date, visitor: SampleVisitor): Sample {
       deals.map((d) => [
         d.id,
         [
+          // The DM's audit log keeps a stage by its id.
           ...(d.stage !== stages[0].id
             ? [
                 entry(d.updated_at, "update", ownerName(slotOf(d.owner)), {
-                  stage: [stages[0].name, stages.find((s) => s.id === d.stage)!.name],
+                  stage: [String(stages[0].id), String(d.stage)],
                 }),
               ]
             : []),

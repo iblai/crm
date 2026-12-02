@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslations, type Messages } from "next-intl";
 import {
   ArrowDownAZ,
@@ -33,12 +33,13 @@ import { ConfirmDialog } from "@/components/crm/confirm-dialog";
 import { OwnerSelect } from "@/components/crm/owner-select";
 import { SearchPicker } from "@/components/crm/search-picker";
 import { SimpleSelect, type SelectOption } from "@/components/crm/simple-select";
+import { LookupSelect } from "@/components/crm/lookup-select";
+import { useFailureText, useToastApiError } from "@/components/crm/people/crm-error";
+import { useDebounced } from "@/hooks/use-debounced";
 import {
-  errorMessage,
   useCreateSavedViewMutation,
   useDeleteSavedViewMutation,
   useListSavedViewsQuery,
-  useListTagsQuery,
   useUpdateSavedViewMutation,
 } from "@/lib/crm/api";
 import { useCrmEnums } from "@/lib/crm/i18n";
@@ -53,6 +54,9 @@ import {
 } from "@/lib/crm/views";
 import { cn } from "@/lib/utils";
 import { truncate } from "@/lib/crm/format";
+
+/** The picker's page of views: a menu, not a list page. */
+const VIEW_PAGE = 20;
 
 /** A `fields.<object>.<id>` label; `views.test.ts` proves every view field has one. */
 type FieldLabelKey = {
@@ -70,7 +74,6 @@ export function ViewBar({
   onChange,
   onSelectView,
   stageOptions,
-  sourceOptions,
   defaultDraft,
   canKanban = false,
   className,
@@ -81,7 +84,6 @@ export function ViewBar({
   /** `null` = back to the default (unsaved) view. */
   onSelectView: (view: SavedView | null) => void;
   stageOptions?: SelectOption[];
-  sourceOptions?: SelectOption[];
   /** The page's unsaved starting view, when it is not the empty one. */
   defaultDraft?: ViewDraft;
   canKanban?: boolean;
@@ -90,12 +92,30 @@ export function ViewBar({
   const t = useTranslations("views");
   const tc = useTranslations("common");
   const tf = useTranslations("fields");
-  const { data: views, error: viewsError } = useListSavedViewsQuery({ object_type: objectType });
+  // The user's views, paged and searched on the platform (FR-092); a new search starts on page 1.
+  const [viewSearch, setViewSearch] = useState("");
+  const viewQuery = useDebounced(viewSearch.trim(), 250);
+  const [viewPaging, setViewPaging] = useState({ query: "", page: 1 });
+  const { data: views, error: viewsError } = useListSavedViewsQuery({
+    object_type: objectType,
+    search: viewQuery || undefined,
+    page: viewPaging.query === viewQuery ? viewPaging.page : 1,
+    page_size: VIEW_PAGE,
+  });
   const [createView, { isLoading: creating }] = useCreateSavedViewMutation();
   const [updateView, { isLoading: updating }] = useUpdateSavedViewMutation();
   const [deleteView, { isLoading: deleting }] = useDeleteSavedViewMutation();
+  const toastApiError = useToastApiError();
+  const errorText = useFailureText();
   const [confirmDelete, setConfirmDelete] = useState(false);
-  const saved = views?.results.find((v) => v.id === draft.id);
+  // The view picked last, which may sit on no page the picker shows now.
+  const [picked, setPicked] = useState<SavedView | null>(null);
+  const saved =
+    picked && picked.id === draft.id ? picked : views?.results.find((v) => v.id === draft.id);
+  const select = (view: SavedView | null) => {
+    setPicked(view);
+    onSelectView(view);
+  };
   const dirty = isDirty(draft, saved, defaultDraft);
   const fields = VIEW_FIELDS[objectType];
   const fieldLabel = (id: string) => tf(`${objectType}.${id}` as FieldLabelKey);
@@ -119,10 +139,10 @@ export function ViewBar({
       const view = await createView({ ...payload, name: trimmed }).unwrap();
       setNaming(false);
       setName("");
-      onSelectView(view);
+      select(view);
       toast.success(t("saved", { name: truncate(view.name) }));
     } catch (err) {
-      toast.error(errorMessage(err, tc("errorGeneric")));
+      toastApiError(err);
     }
   };
 
@@ -130,10 +150,10 @@ export function ViewBar({
     if (!saved) return;
     try {
       const view = await updateView({ id: saved.id, body: payload }).unwrap();
-      onSelectView(view);
+      select(view);
       toast.success(t("updated", { name: truncate(view.name) }));
     } catch (err) {
-      toast.error(errorMessage(err, tc("errorGeneric")));
+      toastApiError(err);
     }
   };
 
@@ -142,10 +162,10 @@ export function ViewBar({
     try {
       await deleteView(saved.id).unwrap();
       setConfirmDelete(false);
-      onSelectView(null);
+      select(null);
       toast.success(t("deleted", { name: truncate(saved.name) }));
     } catch (err) {
-      toast.error(errorMessage(err, tc("errorGeneric")));
+      toastApiError(err);
     }
   };
 
@@ -173,21 +193,30 @@ export function ViewBar({
               <DropdownMenuLabel className="text-muted-foreground text-xs">
                 {t("pickerTitle")}
               </DropdownMenuLabel>
-              {viewsError ? (
-                <p className="text-muted-foreground px-2 py-1 text-xs">
-                  {errorMessage(viewsError, tc("errorGeneric"))}
-                </p>
+              {(views?.count ?? 0) > VIEW_PAGE || viewSearch ? (
+                <div className="px-1 pb-1">
+                  <Input
+                    value={viewSearch}
+                    onChange={(event) => setViewSearch(event.target.value)}
+                    // The menu's type-to-select would take the letters: they belong to the search.
+                    onKeyDown={(event) => {
+                      if (event.key.length === 1) event.stopPropagation();
+                    }}
+                    placeholder={t("findViewPlaceholder")}
+                    aria-label={t("findView")}
+                    className="h-7 text-xs"
+                  />
+                </div>
               ) : null}
-              <DropdownMenuItem onClick={() => onSelectView(null)} className="gap-2">
+              {viewsError ? (
+                <p className="text-muted-foreground px-2 py-1 text-xs">{errorText(viewsError)}</p>
+              ) : null}
+              <DropdownMenuItem onClick={() => select(null)} className="gap-2">
                 <span className="flex-1 truncate">{t("allRecords")}</span>
                 {!saved ? <Check className="size-4 text-[#0058cc]" /> : null}
               </DropdownMenuItem>
               {(views?.results ?? []).map((view) => (
-                <DropdownMenuItem
-                  key={view.id}
-                  onClick={() => onSelectView(view)}
-                  className="gap-2"
-                >
+                <DropdownMenuItem key={view.id} onClick={() => select(view)} className="gap-2">
                   {view.type === "kanban" ? (
                     <KanbanSquare className="text-muted-foreground size-4" strokeWidth={1.75} />
                   ) : (
@@ -197,6 +226,25 @@ export function ViewBar({
                   {view.id === saved?.id ? <Check className="size-4 text-[#0058cc]" /> : null}
                 </DropdownMenuItem>
               ))}
+              {/* Paging keeps the menu open: the user is still choosing. */}
+              {views?.previous_page ? (
+                <DropdownMenuItem
+                  closeOnClick={false}
+                  onClick={() => setViewPaging({ query: viewQuery, page: views.previous_page! })}
+                  className="text-muted-foreground"
+                >
+                  {t("previousViews")}
+                </DropdownMenuItem>
+              ) : null}
+              {views?.next_page ? (
+                <DropdownMenuItem
+                  closeOnClick={false}
+                  onClick={() => setViewPaging({ query: viewQuery, page: views.next_page! })}
+                  className="text-muted-foreground"
+                >
+                  {t("moreViews")}
+                </DropdownMenuItem>
+              ) : null}
             </DropdownMenuGroup>
             <DropdownMenuSeparator />
             <DropdownMenuItem onClick={() => setNaming(true)} className="gap-2">
@@ -251,7 +299,7 @@ export function ViewBar({
           </div>
         ) : null}
 
-        <div className="ml-auto flex flex-wrap items-center justify-end gap-1">
+        <div className="-mr-2.5 ml-auto flex flex-wrap items-center justify-end gap-1">
           {/* --------------------------------------------------------- filter */}
           <DropdownMenu>
             <DropdownMenuTrigger render={<Button variant="ghost" size="sm" />}>
@@ -385,12 +433,12 @@ export function ViewBar({
             if (!field) return null;
             return (
               <FilterChip
-                key={`${filter.field}-${index}`}
+                // Another view remounts its chips: a text chip keeps no stale draft.
+                key={`${draft.id ?? ""}-${filter.field}-${index}`}
                 field={field}
                 filter={filter}
                 label={fieldLabel(field.id)}
                 stageOptions={stageOptions}
-                sourceOptions={sourceOptions}
                 onChange={(next) => setFilter(index, next)}
                 onRemove={() => removeFilter(index)}
               />
@@ -442,7 +490,6 @@ function FilterChip({
   filter,
   label,
   stageOptions,
-  sourceOptions,
   onChange,
   onRemove,
 }: {
@@ -450,13 +497,11 @@ function FilterChip({
   filter: ViewFilter;
   label: string;
   stageOptions?: SelectOption[];
-  sourceOptions?: SelectOption[];
   onChange: (filter: ViewFilter) => void;
   onRemove: () => void;
 }) {
   const t = useTranslations("views");
   const enums = useCrmEnums();
-  const { data: tags } = useListTagsQuery(undefined, { skip: field.relation !== "tag" });
   const needsValue = !["isEmpty", "isNotEmpty"].includes(filter.op);
   const value = filter.value as string | number | boolean | null | undefined;
 
@@ -477,11 +522,10 @@ function FilterChip({
   if (needsValue) {
     if (field.kind === "text") {
       input = (
-        <Input
+        <TextFilterInput
           value={typeof value === "string" ? value : ""}
-          onChange={(event) => onChange({ ...filter, value: event.target.value })}
-          className="h-7 w-40 text-xs"
-          aria-label={label}
+          onChange={(text) => onChange({ ...filter, value: text })}
+          label={label}
         />
       );
     } else if (field.kind === "date") {
@@ -524,6 +568,7 @@ function FilterChip({
         <OwnerSelect
           value={typeof value === "number" ? value : null}
           onChange={(owner) => onChange({ ...filter, value: owner ?? undefined })}
+          emptyLabel={t("anyOwner")}
           size="sm"
           className="w-44"
         />
@@ -538,26 +583,26 @@ function FilterChip({
           className="w-48"
         />
       );
-    } else if (field.relation === "stage" || field.relation === "source") {
+    } else if (field.relation === "stage") {
+      // The stages of the pipeline the page shows: one pipeline's, never a capped list.
       input = (
         <SimpleSelect
           value={value === undefined || value === null ? "" : String(value)}
           onChange={(v) => onChange({ ...filter, value: v ? Number(v) : undefined })}
-          options={(field.relation === "stage" ? stageOptions : sourceOptions) ?? []}
+          options={stageOptions ?? []}
           size="sm"
           className="w-44"
           aria-label={label}
         />
       );
-    } else if (field.relation === "tag") {
+    } else if (field.relation === "tag" || field.relation === "source") {
       input = (
-        <SimpleSelect
-          value={value === undefined || value === null ? "" : String(value)}
-          onChange={(v) => onChange({ ...filter, value: v ? Number(v) : undefined })}
-          options={(tags?.results ?? []).map((tag) => ({ value: String(tag.id), label: tag.name }))}
-          size="sm"
-          className="w-40"
-          aria-label={label}
+        <LookupSelect
+          kind={field.relation}
+          value={value === undefined || value === null || value === "" ? null : Number(value)}
+          onChange={(id) => onChange({ ...filter, value: id ?? undefined })}
+          label={label}
+          className={field.relation === "tag" ? "w-40" : "w-44"}
         />
       );
     } else {
@@ -594,5 +639,38 @@ function FilterChip({
         <X className="size-3" />
       </Button>
     </div>
+  );
+}
+
+/** A text chip's value, applied once typing pauses for 300 ms: one request, not one per key (FR-093). */
+function TextFilterInput({
+  value,
+  onChange,
+  label,
+}: {
+  value: string;
+  onChange: (value: string) => void;
+  label: string;
+}) {
+  const [text, setText] = useState(value);
+  const pause = useRef<ReturnType<typeof setTimeout>>(undefined);
+  // The pause ends on the draft as it is then: a sort picked meanwhile stays.
+  const apply = useRef(onChange);
+  useEffect(() => {
+    apply.current = onChange;
+  });
+  useEffect(() => () => clearTimeout(pause.current), []);
+  return (
+    <Input
+      value={text}
+      onChange={(event) => {
+        const next = event.target.value;
+        setText(next);
+        clearTimeout(pause.current);
+        pause.current = setTimeout(() => apply.current(next), 300);
+      }}
+      className="h-7 w-40 text-xs"
+      aria-label={label}
+    />
   );
 }

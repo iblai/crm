@@ -11,15 +11,15 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { Skeleton } from "@/components/ui/skeleton";
 import { DealStatusBadge } from "@/components/crm/badges";
 import { EntityAvatar } from "@/components/crm/entity-avatar";
 import { TagList } from "@/components/crm/tag-chip";
 import { OwnerName } from "@/components/crm/owner-select";
+import { LoadingScreen } from "@/components/loading-screen";
 import { useSession } from "@/hooks/use-session";
 import { isOverdue } from "@/components/crm/deals/deal-card";
 import { formatCurrency, formatDate } from "@/lib/crm/format";
-import type { Deal, PipelineStage } from "@/lib/crm/types";
+import { fallbackName, type Deal, type PipelineStage } from "@/lib/crm/types";
 import { cn } from "@/lib/utils";
 
 /** View field id → table column key (`fields.*` message). */
@@ -45,23 +45,25 @@ const DEFAULT_COLUMNS = Object.keys(COLUMN_FOR_FIELD);
 export function DealsTable({
   deals,
   isLoading,
-  stageById,
-  sourceName,
+  stages = [],
   columns = DEFAULT_COLUMNS,
 }: {
   deals: Deal[];
   isLoading?: boolean;
-  stageById: Map<number, PipelineStage>;
-  sourceName: (id?: number | null) => string;
+  /** The loaded pipeline's stages: a stage outside them, and every source, reads as FR-043 says. */
+  stages?: PipelineStage[];
   /** Visible view field ids, in order (see `lib/crm/views.ts`). */
   columns?: readonly string[];
 }) {
   const t = useTranslations("deals");
   const tc = useTranslations("common");
+  const tn = useTranslations("names");
   const locale = useLocale();
   const router = useRouter();
   const { href } = useSession();
   const HEAD = columns.map((id) => COLUMN_FOR_FIELD[id]).filter(Boolean);
+
+  if (isLoading && deals.length === 0) return <LoadingScreen className="h-full min-h-0" />;
 
   return (
     <div className="overflow-hidden rounded-xl border border-[var(--border-color,#e5e7eb)] bg-white shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
@@ -76,101 +78,93 @@ export function DealsTable({
           </TableRow>
         </TableHeader>
         <TableBody>
-          {isLoading && deals.length === 0
-            ? Array.from({ length: 6 }, (_, i) => (
-                <TableRow key={`s-${i}`}>
-                  {HEAD.map((h) => (
-                    <TableCell key={h}>
-                      <Skeleton className="h-4 w-20" />
-                    </TableCell>
-                  ))}
-                </TableRow>
-              ))
-            : deals.map((deal) => {
-                const stage = stageById.get(deal.stage);
-                const overdue = isOverdue(deal.expected_close_date, deal.status);
-                const org = deal.organization_name ?? "";
-                const source = sourceName(deal.source);
-                return (
-                  <TableRow
-                    key={deal.id}
-                    onClick={() => router.push(href(`/deals/${deal.id}`))}
-                    className="cursor-pointer"
+          {deals.map((deal) => {
+            const stage = stages.find((s) => s.id === deal.stage);
+            const overdue = isOverdue(deal.expected_close_date, deal.status);
+            const org = deal.organization_name ?? "";
+            return (
+              <TableRow
+                key={deal.id}
+                onClick={() => router.push(href(`/deals/${deal.id}`))}
+                className="cursor-pointer"
+              >
+                {HEAD.map((h) => (
+                  <TableCell
+                    key={h}
+                    className={cn(
+                      h === "title" && "max-w-[16rem] font-medium text-gray-900",
+                      h === "value" && "text-right font-medium tabular-nums",
+                      (h === "person" || h === "organization" || h === "tags") && "max-w-[12rem]",
+                      (h === "owner" || h === "source") && "text-gray-700",
+                      h === "expectedClose" &&
+                        (overdue ? "font-medium text-rose-600" : "text-gray-700"),
+                      h === "created" && "text-muted-foreground",
+                    )}
                   >
-                    {HEAD.map((h) => (
-                      <TableCell
-                        key={h}
+                    {h === "title" ? (
+                      <Link
+                        href={href(`/deals/${deal.id}`)}
+                        onClick={(e) => e.stopPropagation()}
+                        className="focus-visible:ring-ring/50 block truncate rounded-sm outline-none focus-visible:ring-[3px]"
+                      >
+                        {deal.title}
+                      </Link>
+                    ) : h === "stage" ? (
+                      <span
                         className={cn(
-                          h === "title" && "max-w-[16rem] font-medium text-gray-900",
-                          h === "value" && "text-right font-medium tabular-nums",
-                          (h === "person" || h === "organization" || h === "tags") &&
-                            "max-w-[12rem]",
-                          (h === "owner" || h === "source") && "text-gray-700",
-                          h === "expectedClose" &&
-                            (overdue ? "font-medium text-rose-600" : "text-gray-700"),
-                          h === "created" && "text-muted-foreground",
+                          "inline-flex items-center gap-1.5 rounded-md px-1.5 py-0.5 text-[11px] font-medium",
+                          stage?.is_won
+                            ? "bg-emerald-50 text-emerald-700"
+                            : stage?.is_lost
+                              ? "bg-rose-50 text-rose-700"
+                              : "bg-gray-100 text-gray-700",
                         )}
                       >
-                        {h === "title" ? (
-                          <Link
-                            href={href(`/deals/${deal.id}`)}
-                            onClick={(e) => e.stopPropagation()}
-                            className="focus-visible:ring-ring/50 block truncate rounded-sm outline-none focus-visible:ring-[3px]"
-                          >
-                            {deal.title}
-                          </Link>
-                        ) : h === "stage" ? (
-                          <span
-                            className={cn(
-                              "inline-flex items-center gap-1.5 rounded-md px-1.5 py-0.5 text-[11px] font-medium",
-                              stage?.is_won
-                                ? "bg-emerald-50 text-emerald-700"
-                                : stage?.is_lost
-                                  ? "bg-rose-50 text-rose-700"
-                                  : "bg-gray-100 text-gray-700",
-                            )}
-                          >
-                            {stage?.name ?? t("fields.stageFallback", { id: deal.stage })}
-                          </span>
-                        ) : h === "status" ? (
-                          <DealStatusBadge status={deal.status} />
-                        ) : h === "value" ? (
-                          formatCurrency(deal.lead_value, deal.currency, locale)
-                        ) : h === "person" ? (
-                          <span className="flex min-w-0 items-center gap-1.5">
-                            <EntityAvatar name={deal.person_name} seed={deal.person} size="xs" />
-                            <span className="truncate">{deal.person_name}</span>
-                          </span>
-                        ) : h === "organization" ? (
-                          org ? (
-                            <span className="block truncate text-gray-700">{org}</span>
-                          ) : (
-                            <span className="text-muted-foreground">—</span>
-                          )
-                        ) : h === "owner" ? (
-                          <OwnerName ownerId={deal.owner} />
-                        ) : h === "source" ? (
-                          source || <span className="text-muted-foreground">—</span>
-                        ) : h === "expectedClose" ? (
-                          deal.expected_close_date ? (
-                            formatDate(deal.expected_close_date, locale)
-                          ) : (
-                            "—"
-                          )
-                        ) : h === "tags" ? (
-                          deal.tags?.length ? (
-                            <TagList tags={deal.tags} size="xs" max={2} />
-                          ) : (
-                            <span className="text-muted-foreground">—</span>
-                          )
-                        ) : (
-                          formatDate(deal.created_at, locale)
-                        )}
-                      </TableCell>
-                    ))}
-                  </TableRow>
-                );
-              })}
+                        {stage?.name ?? fallbackName(tn, "stage", deal.stage)}
+                      </span>
+                    ) : h === "status" ? (
+                      <DealStatusBadge status={deal.status} />
+                    ) : h === "value" ? (
+                      formatCurrency(deal.lead_value, deal.currency, locale)
+                    ) : h === "person" ? (
+                      <span className="flex min-w-0 items-center gap-1.5">
+                        <EntityAvatar name={deal.person_name} seed={deal.person} size="xs" />
+                        <span className="truncate">{deal.person_name}</span>
+                      </span>
+                    ) : h === "organization" ? (
+                      org ? (
+                        <span className="block truncate text-gray-700">{org}</span>
+                      ) : (
+                        <span className="text-muted-foreground">—</span>
+                      )
+                    ) : h === "owner" ? (
+                      <OwnerName ownerId={deal.owner} />
+                    ) : h === "source" ? (
+                      deal.source ? (
+                        fallbackName(tn, "source", deal.source)
+                      ) : (
+                        <span className="text-muted-foreground">—</span>
+                      )
+                    ) : h === "expectedClose" ? (
+                      deal.expected_close_date ? (
+                        formatDate(deal.expected_close_date, locale)
+                      ) : (
+                        "—"
+                      )
+                    ) : h === "tags" ? (
+                      deal.tags?.length ? (
+                        <TagList tags={deal.tags} size="xs" max={2} />
+                      ) : (
+                        <span className="text-muted-foreground">—</span>
+                      )
+                    ) : (
+                      formatDate(deal.created_at, locale)
+                    )}
+                  </TableCell>
+                ))}
+              </TableRow>
+            );
+          })}
         </TableBody>
       </Table>
     </div>

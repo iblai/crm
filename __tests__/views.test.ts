@@ -47,9 +47,26 @@ describe("filtersToParams", () => {
     expect(filtersToParams("deals", saved.filters)).toEqual({
       status: "open",
       owner: 42,
-      search: "renewal",
       expected_close_date__gte: "2026-06-01",
     });
+  });
+
+  it("filters Organizations' Name on names alone, through its own parameter", () => {
+    expect(
+      filtersToParams("organizations", [{ field: "name", op: "contains", value: " Alder " }]),
+    ).toEqual({ name: "Alder" });
+  });
+
+  it("offers People and Deals no text chip: the DM would match it across every field (FR-093)", () => {
+    for (const [object, ids] of [
+      ["persons", ["name", "primary_email", "job_title"]],
+      ["deals", ["title"]],
+    ] as const) {
+      for (const id of ids) {
+        const field = VIEW_FIELDS[object].find((f) => f.id === id)!;
+        expect(nextFilterOp(field, []), `${object}.${id}`).toBeNull();
+      }
+    }
   });
 
   it("ignores empty values and unknown fields", () => {
@@ -87,7 +104,20 @@ describe("resolveColumns", () => {
       "created_at",
     ]);
     expect(columns.every((c) => c.visible)).toBe(true);
-    expect(resolveColumns("organizations")).toEqual([]);
+    // Organizations has People's Columns: every column but Name (FR-040, Principle VII).
+    expect(resolveColumns("organizations")).toEqual([
+      { id: "location", visible: true },
+      { id: "owner", visible: true },
+      { id: "tags", visible: true },
+      { id: "created_at", visible: true },
+    ]);
+    expect(resolveColumns("activities")).toEqual([]);
+  });
+
+  it("filters Organizations on what the platform filters, never on Location", () => {
+    expect(
+      filtersToParams("organizations", [{ field: "location", op: "contains", value: "Oslo" }]),
+    ).toEqual({});
   });
 
   it("keeps the view's order and appends the rest hidden", () => {
@@ -138,9 +168,9 @@ describe("sort-only fields", () => {
 });
 
 describe("search terms and date bounds", () => {
-  it("joins every contains filter into one search", () => {
+  it("joins the contains filters of a field without a parameter into one search", () => {
     expect(
-      filtersToParams("deals", [
+      filtersToParams("activities", [
         { field: "title", op: "contains", value: "renewal" },
         { field: "title", op: "contains", value: " acme " },
       ]),
@@ -160,8 +190,8 @@ describe("search terms and date bounds", () => {
 });
 
 describe("older saved views", () => {
-  it("drops operators the DM cannot evaluate", () => {
-    expect(draftFrom(saved).filters.map((f) => f.op)).toEqual(["is", "is", "contains", "isAfter"]);
+  it("drops operators the DM cannot evaluate, and the text chips the list no longer offers", () => {
+    expect(draftFrom(saved).filters.map((f) => f.op)).toEqual(["is", "is", "isAfter"]);
   });
 
   it("compares an unsaved draft against the page's own default", () => {
@@ -174,10 +204,12 @@ describe("older saved views", () => {
 describe("nextFilterOp", () => {
   const field = (id: string) => VIEW_FIELDS.persons.find((f) => f.id === id)!;
 
-  it("adds another contains term but one is per field", () => {
-    expect(nextFilterOp(field("name"), [{ field: "name", op: "contains", value: "a" }])).toBe(
-      "contains",
-    );
+  it("adds another search term, but one chip per field with its own parameter, and one is", () => {
+    const title = VIEW_FIELDS.activities.find((f) => f.id === "title")!;
+    const name = VIEW_FIELDS.organizations.find((f) => f.id === "name")!;
+    expect(nextFilterOp(title, [{ field: "title", op: "contains", value: "a" }])).toBe("contains");
+    expect(nextFilterOp(name, [])).toBe("contains");
+    expect(nextFilterOp(name, [{ field: "name", op: "contains", value: "a" }])).toBeNull();
     expect(nextFilterOp(field("tags"), [])).toBe("is");
     expect(nextFilterOp(field("tags"), [{ field: "tags", op: "is", value: "1" }])).toBeNull();
   });

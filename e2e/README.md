@@ -60,7 +60,7 @@ e2e/
   Titles start with the actor. Add the id to `coverage.json` and `COVERAGE.md` in the same change.
 - Locators through the page objects, `getByRole` first. `#main-content` scopes the page (the SDK's
   notifications panel adds a second `main`); dialogs by name; the h1 through `shell.heading()` (its
-  name carries a count badge); record pages have no h1, their name is a button.
+  name carries a count badge); a record page's h1 holds its name, an edit button.
 - Every record a test creates is named by a `fixtures/test-data.ts` generator (`E2E …`), so the
   sweeper finds it. Tests that change shared state (language, Admin mode, the default pipeline, the
   sidebar, the deals layout) restore it in `finally` and run serially.
@@ -68,7 +68,7 @@ e2e/
 - A known app defect: `// fixme: <reason>` above `test.fixme(...)`, `status: "pending"` in the
   registry. Never `isVisible({ timeout }).catch()`; use `isVisibleWithin()` from `utils/app.ts`.
 - Anonymous checks: `test.use({ storageState: { cookies: [], origins: [] } })`.
-- Nothing clicks "Log Out", "Sign out", "Sign in again" or "Create your organization"; the fixtures
+- Nothing clicks "Log Out", "Sign out", "Sign in again" or "Create your platform"; the fixtures
   abort the checkout and invitation requests as a backstop. Never mock a 401 (the API client logs out).
 
 ## Traps

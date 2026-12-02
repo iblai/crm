@@ -74,3 +74,31 @@ describe("decideEntry", () => {
     expect(decideEntry([member], noView, "acme", null)).toBe("register");
   });
 });
+
+describe("decideEntry for the seeded CRM roles (FR-015, FR-085)", () => {
+  const objects = ["persons", "organizations", "pipelines", "deals", "activities", "tags"];
+  const views = objects.map((o) => `can_view_crm_${o}`);
+  const writes = objects.filter((o) => o !== "pipelines").map((o) => `can_write_crm_${o}`);
+  const holding = (flags: string[], on = true) => ({
+    "/platforms/acme/": Object.fromEntries(flags.map((flag) => [flag, on])),
+  });
+  const member = { key: "acme", is_admin: false };
+
+  it("lets a Viewer, a User, a Manager and an Inviter in", () => {
+    const user = [...views, ...writes];
+    const roles = {
+      viewer: views,
+      user,
+      manager: [...user, "can_write_crm_pipelines", "can_crm_invite"],
+      inviter: ["can_view_crm_persons", "can_crm_invite"],
+    };
+    for (const flags of Object.values(roles))
+      expect(decideEntry([member], holding(flags), "acme")).toBe("enter");
+  });
+
+  it("keeps out invite or write flags alone, and view flags that are off", () => {
+    expect(decideEntry([member], holding(["can_crm_invite"]), "acme")).toBe("register");
+    expect(decideEntry([member], holding(writes), "acme")).toBe("register");
+    expect(decideEntry([member], holding(views, false), "acme")).toBe("register");
+  });
+});

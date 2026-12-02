@@ -14,7 +14,6 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { ActivityTimeline } from "@/components/crm/activity-timeline";
@@ -35,6 +34,7 @@ import { PersonInviteDialog } from "@/components/crm/people/person-invite-dialog
 import { PersonLinkUserDialog } from "@/components/crm/people/person-link-user-dialog";
 import { PersonMergeDialog } from "@/components/crm/people/person-merge-dialog";
 import { SearchPicker } from "@/components/crm/search-picker";
+import { LoadingScreen } from "@/components/loading-screen";
 import { useSession } from "@/hooks/use-session";
 import {
   errorStatus,
@@ -46,17 +46,24 @@ import {
 } from "@/lib/crm/api";
 import { formatDateTime, formatRelative, truncate } from "@/lib/crm/format";
 import { useCrmEnums } from "@/lib/crm/i18n";
-import type { LifecycleStage, PersonInput } from "@/lib/crm/types";
+import type { LabelledValue, LifecycleStage, PersonInput } from "@/lib/crm/types";
 
 const CARD =
   "rounded-xl border border-[var(--border-color,#e5e7eb)] bg-white shadow-[0_1px_2px_rgba(16,24,40,0.04)]";
 
-/** Split a comma-separated field back into the API's string array. */
-function toList(value: string) {
+type Entry = string | LabelledValue;
+
+/** An entry as the field shows it: a plain value, or a labelled one as "label: value" (R7). */
+const shown = (e: Entry) =>
+  typeof e === "string" ? e : [e.label, e.email ?? e.number].filter(Boolean).join(": ");
+
+/** The comma-separated field back to a list: entries left as shown go back as written. */
+function toList(value: string, before: Entry[] = []) {
   return value
     .split(",")
     .map((v) => v.trim())
-    .filter(Boolean);
+    .filter(Boolean)
+    .map((v) => before.find((e) => shown(e) === v) ?? v);
 }
 
 /** Person "show page": the record, its fields, its timeline and its deals. */
@@ -73,7 +80,7 @@ export default function PersonDetailPage() {
   const router = useRouter();
   const { href } = useSession();
 
-  const { data: person, isLoading, error } = useGetPersonQuery(id, { skip: !id });
+  const { data: person, isLoading, isFetching, error } = useGetPersonQuery(id, { skip: !id });
   const [updatePerson] = useUpdatePersonMutation();
   const [deletePerson, { isLoading: deleting }] = useDeletePersonMutation();
   const [attachTag] = useAttachPersonTagMutation();
@@ -126,31 +133,21 @@ export default function PersonDetailPage() {
     );
   }
 
-  if (isLoading || !person) {
-    return (
-      <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-auto p-4 md:p-6">
-        <Skeleton className="h-28 w-full rounded-xl" />
-        <div className="flex flex-col gap-4 lg:grid lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)]">
-          <Skeleton className="h-96 rounded-xl" />
-          <Skeleton className="h-96 rounded-xl" />
-        </div>
-      </div>
-    );
-  }
+  if (isLoading || !person) return <LoadingScreen className="min-h-0 flex-1" />;
 
   const canInvite = Boolean(person.primary_email) && !person.platform_user;
   const inviteHint = person.platform_user ? t("detail.alreadyLinked") : t("detail.needsEmail");
   const stages = Object.fromEntries(lifecycleOptions.map((o) => [o.value, o.label]));
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col overflow-auto p-4 md:p-6">
+    <div className="flex min-h-0 flex-1 flex-col overflow-auto p-4 md:p-6" aria-busy={isFetching}>
       <div className="mx-auto flex w-full max-w-[96rem] flex-col gap-4">
         {/* ------------------------------------------------------ header */}
         <div className={`${CARD} flex flex-wrap items-start justify-between gap-4 p-4 md:p-5`}>
           <div className="flex min-w-0 items-center gap-4">
             <EntityAvatar name={person.name} seed={person.id} kind="person" size="xl" />
             <div className="min-w-0">
-              <div className="text-lg font-semibold text-gray-900">
+              <h1 className="text-lg font-semibold text-gray-900">
                 <InlineText
                   value={person.name}
                   maxLength={255}
@@ -159,7 +156,7 @@ export default function PersonDetailPage() {
                   onSave={(v) => save({ name: v.trim() })}
                   placeholder={t("detail.unnamed")}
                 />
-              </div>
+              </h1>
               <div className="mt-1 flex flex-wrap items-center gap-2">
                 {/* Edited in Details; the header only shows it. */}
                 <LifecycleBadge stage={person.lifecycle_stage ?? "lead"} />
@@ -273,15 +270,15 @@ export default function PersonDetailPage() {
               </FieldRow>
               <FieldRow label={t("detail.otherEmails")} hint={t("detail.commaSeparated")}>
                 <InlineText
-                  value={(person.emails ?? []).join(", ")}
-                  onSave={(v) => save({ emails: toList(v) })}
+                  value={(person.emails ?? []).map(shown).join(", ")}
+                  onSave={(v) => save({ emails: toList(v, person.emails) })}
                   placeholder={t("detail.addEmails")}
                 />
               </FieldRow>
               <FieldRow label={t("detail.phones")} hint={t("detail.commaSeparated")}>
                 <InlineText
-                  value={(person.contact_numbers ?? []).join(", ")}
-                  onSave={(v) => save({ contact_numbers: toList(v) })}
+                  value={(person.contact_numbers ?? []).map(shown).join(", ")}
+                  onSave={(v) => save({ contact_numbers: toList(v, person.contact_numbers) })}
                   placeholder={t("detail.addPhones")}
                 />
               </FieldRow>

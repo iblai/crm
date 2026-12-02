@@ -18,7 +18,7 @@
  * without `tenant=` and the Auth SPA picks the user's own.
  */
 
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { Provider as ReduxProvider, useDispatch, useSelector } from "react-redux";
 import { useParams, usePathname, useRouter } from "next/navigation";
 import { initializeDataLayer, useLazyGetUserTenantsQuery } from "@iblai/iblai-js/data-layer";
@@ -63,9 +63,44 @@ import {
   SWITCH_FROM,
 } from "@/lib/iblai/auth-utils";
 
-// The SDK logs the session tokens with console.log; production keeps warnings and errors only.
-if (process.env.NODE_ENV === "production" && typeof window !== "undefined") {
-  console.log = console.info = console.debug = () => {};
+const TOKEN_KEYS = [
+  LOCAL_STORAGE_KEYS.AXD_TOKEN,
+  LOCAL_STORAGE_KEYS.DM_TOKEN,
+  LOCAL_STORAGE_KEYS.EDX_TOKEN_KEY,
+];
+
+/** A console argument as text, to look for a token in it; "" when it can't be read. */
+function asText(value: unknown): string {
+  if (typeof value === "string") return value;
+  try {
+    return `${String(value)} ${JSON.stringify(value)}`;
+  } catch {
+    return "";
+  }
+}
+
+/**
+ * The SDK logs the session tokens to the console (FR-018): every environment drops a line that
+ * carries a stored one, and production keeps warnings and errors only.
+ */
+export function muteSessionTokens(target: Console, production: boolean) {
+  for (const method of ["log", "info", "debug", "warn", "error"] as const) {
+    const write = target[method];
+    target[method] =
+      production && method !== "warn" && method !== "error"
+        ? () => {}
+        : (...args: unknown[]) => {
+            const tokens = TOKEN_KEYS.map((key) => localStorage.getItem(key)).filter(
+              (token): token is string => !!token,
+            );
+            const leaks = args.some((arg) => tokens.some((token) => asText(arg).includes(token)));
+            if (!leaks) write.apply(target, args);
+          };
+  }
+}
+
+if (typeof window !== "undefined") {
+  muteSessionTokens(console, process.env.NODE_ENV === "production");
 }
 
 const storageService = LocalStorageService.getInstance();
@@ -75,9 +110,12 @@ const PUBLIC_ROUTES = new Map<RegExp, () => Promise<boolean>>([
   [new RegExp("^/sso-login"), async () => false],
   [new RegExp("^/mobile-sso-login"), async () => false],
   [new RegExp("^/error/([0-9]+)"), async () => false],
-  [new RegExp("^/version"), async () => false],
   [new RegExp("^/join$"), async () => false],
 ]);
+
+/** Whether the platform's permissions have arrived, or failed to: the SDK renders before they do. */
+const PermissionsLoaded = createContext(false);
+export const usePermissionsLoaded = () => useContext(PermissionsLoaded);
 
 /** One retry of the sign-in without an organization, when a remembered one refused the user. */
 const REAUTH_WITHOUT_ORG = "crm_reauth_without_org";
@@ -204,12 +242,12 @@ function Providers({ children }: { children: ReactNode }) {
       .catch(() => setFetched([]));
   }, [needFetch, fetched, fetchUserTenants]);
   const tenants = needFetch ? fetched : storedTenants;
+  const [permissionsLoaded, setPermissionsLoaded] = useState(false);
 
   const isPublicRoute =
     pathname.startsWith("/sso-login") ||
     pathname.startsWith("/mobile-sso-login") ||
     pathname.startsWith("/error/") ||
-    pathname.startsWith("/version") ||
     pathname === "/join";
 
   // Cross-SPA cookie sync mirrors the session into `ibl_*` cookies on the
@@ -296,6 +334,7 @@ function Providers({ children }: { children: ReactNode }) {
                 (permissions ?? {}) as Parameters<typeof updateRbacPermissions>[0],
               ),
             );
+            setPermissionsLoaded(true);
           }}
           onTenantMismatch={() => {
             // A stale tab legitimately sees its old route != the new session
@@ -305,11 +344,13 @@ function Providers({ children }: { children: ReactNode }) {
           }}
           fallback={LOADING}
         >
-          {isPublicRoute || entry.kind === "preview" ? (
-            children
-          ) : (
-            <OrganizationGate tenantKey={requestedTenant}>{children}</OrganizationGate>
-          )}
+          <PermissionsLoaded.Provider value={permissionsLoaded}>
+            {isPublicRoute || entry.kind === "preview" ? (
+              children
+            ) : (
+              <OrganizationGate tenantKey={requestedTenant}>{children}</OrganizationGate>
+            )}
+          </PermissionsLoaded.Provider>
         </TenantProvider>
       </AuthProvider>
     </>

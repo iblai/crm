@@ -26,6 +26,7 @@
       "detailsPlaceholder": "Agenda, outcome, next steps…",
       "editTitle": "Edit activity",
       "ends": "Ends",
+      "endsBeforeStarts": "Ends can’t come before Starts.",
       "linkHint": "Pick a person, a deal or an organization.",
       "linkRequired": "Attach the activity to a person, an organization or a deal.",
       "noOrganization": "No organization",
@@ -40,7 +41,7 @@
       "saveChanges": "Save changes",
       "starts": "Starts",
       "startsAbout": "About the start time",
-      "startsHint": "Leave empty for unscheduled work; a time is needed for reminders",
+      "startsHint": "Leave empty for undated work, which shows on its records’ timelines only; reminders need a time",
       "titleLabel": "Title",
       "titlePlaceholder": "Intro call with the team…",
       "titleRequired": "A title is required.",
@@ -86,8 +87,6 @@
       "overdueInfo": "Scheduled before today and still not done.",
       "todayAbout": "About today",
       "todayInfo": "Scheduled for today and still open.",
-      "unscheduledAbout": "About unscheduled",
-      "unscheduledInfo": "Open work with no date yet — newest first.",
       "upcoming": "Upcoming",
       "upcomingAbout": "About upcoming",
       "upcomingInfo": "Scheduled after today."
@@ -177,7 +176,9 @@
     "errorLoadTitle": "Couldn’t load this",
     "errorProtectedByDeals": "{count, plural, one {# deal still references} other {# deals still reference}} this record.",
     "errorNetwork": "No connection to the server.",
-    "required": "This can’t be empty."
+    "required": "This can’t be empty.",
+    "close": "Close",
+    "logoAlt": "ibl.ai"
   },
   "organizations": {
     "actions": {
@@ -300,7 +301,7 @@
       "upNext": {
         "description": "Open, scheduled work",
         "empty": "Nothing scheduled. You are all caught up.",
-        "info": "The soonest open activities scheduled across the organization.",
+        "info": "The soonest open activities scheduled across the platform.",
         "title": "Up next",
         "titleText": "up next"
       },
@@ -337,7 +338,7 @@
       },
       "people": {
         "hint": "contacts on record",
-        "info": "Every active contact in this organization.",
+        "info": "Every active contact on this platform.",
         "label": "People",
         "labelText": "people"
       },
@@ -371,12 +372,14 @@
       "countInStage": "{count, plural, one {# deal in this stage} other {# deals in this stage}}",
       "dropHint": "Drag a deal here to move it to {stage}",
       "moreCards": "{count, plural, one {# more deal} other {# more deals}}",
-      "noStages": "This pipeline has no stages yet. An admin can add them in Settings.",
+      "noStages": "This pipeline has no stages yet. Stages are added in Settings.",
       "probabilityHint": "Win probability used for the weighted pipeline",
       "probabilityLabel": "What {probability}% means",
       "stageLabel": "{stage} stage",
-      "totalHint": "Total value of the deals in this stage",
-      "noPipeline": "No pipeline yet. An admin can create one in Settings.",
+      "totalHint": "Total value of the deals in this stage, in {currency}, added as they are",
+      "noDefault": "This platform has no default pipeline",
+      "noDefaultHint": "Pick a pipeline above, or make one the default in Settings.",
+      "noPipeline": "No pipeline yet. Pipelines are set up in Settings.",
       "showAllHint": "List every deal in {stage}"
     },
     "card": {
@@ -384,8 +387,8 @@
       "moveLabel": "Move deal to another stage",
       "moveTo": "Move to…",
       "stale": "Stale",
-      "staleHint": "{days, plural, one {No movement for # day — the pipeline’s rotten threshold} other {No movement for # days — the pipeline’s rotten threshold}}",
-      "staleHintNoDays": "No movement since the pipeline’s rotten threshold"
+      "staleHint": "{days, plural, one {No change for # day — the pipeline’s rotten threshold} other {No change for # days — the pipeline’s rotten threshold}}",
+      "staleHintNoDays": "No change for longer than the pipeline’s rotten threshold"
     },
     "closeDate": {
       "closes": "Closes {date}",
@@ -400,7 +403,7 @@
       "moveDescription": "“{title}” moves to {stage}.",
       "moveTitle": "Move to {stage}?",
       "moveWonDescription": "“{title}” moves to {stage} and closes as won.",
-      "reopenDescription": "The deal reopens in “{stage}” and its close date is cleared.",
+      "reopenDescription": "The deal reopens in “{stage}” and its closed date is cleared.",
       "reopenTitle": "Reopen this deal?",
       "stage": "stage",
       "thisStage": "this stage",
@@ -420,7 +423,7 @@
       "markWonHint": "Close the deal as won at its current value",
       "noDate": "No date",
       "noValue": "No value",
-      "notFoundDescription": "This deal may have been deleted, or it belongs to another organization.",
+      "notFoundDescription": "This deal may have been deleted, or it belongs to another platform.",
       "notFoundTitle": "Deal not found",
       "openOrganization": "Open organization",
       "openPerson": "Open person",
@@ -439,11 +442,13 @@
       "personHint": "Every deal belongs to one person; add them first under People",
       "personPlaceholder": "Search for a person…",
       "pipelineHint": "The set of stages this deal moves through",
-      "sourceHint": "Where the deal came from; admins manage the list in Settings",
+      "sourceHint": "Where the deal came from; CRM Managers and admins keep the list in Settings",
       "stageHint": "Deals start here; move them from the board",
       "submit": "Create deal",
       "titlePlaceholder": "Enterprise licence — 25 seats",
       "valueHint": "What the deal is worth; it feeds the pipeline totals",
+      "valueInvalid": "Enter 0 or more, with at most twelve digits before the point.",
+      "noDefault": "This platform has no default pipeline: pick one.",
       "noStages": "This pipeline has no open stage to start a deal in."
     },
     "fields": {
@@ -458,21 +463,19 @@
       "pipeline": "Pipeline",
       "pipelineStage": "{pipeline} › {stage}",
       "source": "Source",
-      "sourceFallback": "Source #{id}",
       "stage": "Stage",
-      "stageFallback": "Stage #{id}",
       "status": "Status",
       "title": "Title",
       "value": "Value"
     },
     "list": {
       "description": "Opportunities moving through your pipeline stages",
-      "emptyDescription": "Open a deal for a person — it starts in the first stage, and you move it along the board as things progress.",
+      "emptyDescription": "Open a deal for a person in any open stage, then move it along the board as things progress.",
       "emptyTitle": "No deals yet",
-      "newHint": "Open a deal for a person; it starts in the first stage",
+      "newHint": "Open a deal for a person, in any open stage",
       "noMatches": "No deals match these filters.",
       "paginationLabel": "{count, plural, one {deal} other {deals}}",
-      "searchLabel": "Search deals by title",
+      "searchLabel": "Search deals by title and description",
       "searchPlaceholder": "Search deals…"
     },
     "lost": {
@@ -489,19 +492,16 @@
       "title": "Mark this deal lost?"
     },
     "newDeal": "New deal",
-    "owner": {
-      "me": "Me",
-      "unassigned": "Unassigned"
-    },
     "stepper": {
-      "closeLost": "Close this deal as lost",
-      "closeWon": "Close this deal as won",
+      "closeLost": "{stage}: close this deal as lost",
+      "closeWon": "{stage}: close this deal as won",
       "closedLost": "Closed lost",
       "closedWon": "Closed won",
-      "current": "This deal is in {stage}",
+      "current": "{stage}: current stage",
+      "currentWithProbability": "{stage} {probability}%: current stage",
       "label": "Pipeline stage",
-      "move": "Move this deal to {stage}",
-      "moveWithProbability": "Move this deal to {stage} ({probability}%)"
+      "move": "{stage}: move this deal here",
+      "moveWithProbability": "{stage} {probability}%: move this deal here"
     },
     "toast": {
       "createFailed": "Could not create the deal",
@@ -545,8 +545,8 @@
     "code": "Error {code}",
     "fallbackBody": "Please try again.",
     "forbidden": {
-      "body": "Your account is not a member of the organization you asked for, or the organization refused the sign-in. Switch to another organization or sign in with a different account.",
-      "title": "No access to this organization"
+      "body": "Your account is not a member of the platform you asked for, or the platform refused the sign-in. Switch to another platform or sign in with a different account.",
+      "title": "No access to this platform"
     },
     "goHome": "Go home",
     "notFound": {
@@ -596,6 +596,7 @@
     },
     "organizations": {
       "created_at": "Created",
+      "location": "Location",
       "name": "Name",
       "owner": "Owner",
       "tags": "Tags",
@@ -605,9 +606,7 @@
     },
     "owner": {
       "me": "Me",
-      "meOption": "{name} (me)",
-      "unassigned": "Unassigned",
-      "user": "User #{id}"
+      "meOption": "{name} (me)"
     },
     "pagination": {
       "items": "items",
@@ -659,10 +658,17 @@
     "system": "System"
   },
   "join": {
-    "body": "The CRM lives inside an ibl.ai organization you administer. Creating one is free and takes a minute.",
-    "create": "Create your organization",
+    "body": "The CRM lives inside an ibl.ai platform you administer. Creating one is free and takes a minute.",
+    "create": "Create your platform",
     "signOut": "Sign out",
-    "title": "Create your organization"
+    "title": "Create your platform"
+  },
+  "names": {
+    "owner": "User #{id}",
+    "pipeline": "Pipeline #{id}",
+    "source": "Source #{id}",
+    "stage": "Stage #{id}",
+    "unassigned": "Unassigned"
   },
   "nav": {
     "activities": "Activities",
@@ -689,7 +695,8 @@
     "placeholder": "Search people, organizations, deals…",
     "toClose": "to close",
     "toNavigate": "to navigate",
-    "toOpen": "to open"
+    "toOpen": "to open",
+    "esc": "esc"
   },
   "people": {
     "actions": {
@@ -704,7 +711,6 @@
       "expectedClose": "Expected close",
       "newDeal": "New deal",
       "stage": "Stage",
-      "stageFallback": "Stage #{id}",
       "status": "Status",
       "value": "Value"
     },
@@ -723,7 +729,7 @@
       "deleteHint": "A person with deals cannot be deleted; merge the person or delete their deals first. Their activities and tag assignments go with them.",
       "deleteTitle": "Delete {name}?",
       "externalId": "External id",
-      "externalIdHint": "Id from another system, unique per organization.",
+      "externalIdHint": "Id from another system, unique on this platform.",
       "inactive": "Inactive",
       "inactiveHint": "Archived — kept for history, not worked any more",
       "invite": "Invite to platform",
@@ -774,17 +780,16 @@
     },
     "linkUser": {
       "chooseMember": "Choose a member…",
-      "description": "Connect {name} to an account that already exists on this organization.",
+      "description": "Connect {name} to an account that already exists on this platform.",
       "error": "Could not link this person",
       "linked": "{name} is now linked to user #{id}",
-      "loadingMembers": "Loading members…",
       "manualHint": "Use this when the member directory is not available to you.",
       "manualLabel": "…or enter a user id",
       "manualPlaceholder": "e.g. 4821",
       "submit": "Link user",
       "title": "Link to a platform user",
       "alreadyLinked": "This person is already linked to another user.",
-      "notMember": "Not a member of this organization yet — invite them instead."
+      "notMember": "Not a member of this platform yet — invite them instead."
     },
     "list": {
       "addFirst": "Add your first person",
@@ -821,8 +826,10 @@
   },
   "picker": {
     "clear": "Clear",
+    "deal": "Pick a deal",
     "organization": "Pick an organization",
     "noMatches": "No matches",
+    "none": "None yet",
     "person": "Pick a person",
     "searchPlaceholder": "Type to search…",
     "searching": "Searching…",
@@ -832,7 +839,7 @@
     "about": {
       "apiBase": "API base",
       "app": "App",
-      "communityOrg": "community org",
+      "communityOrg": "community platform",
       "docs": "ibl.ai docs",
       "docsLabel": "Open the ibl.ai documentation",
       "manageRoles": "Manage roles",
@@ -843,18 +850,24 @@
         "user": "Full CRUD on people, organizations, deals, activities and tags; pipelines are read-only; cannot invite.",
         "viewer": "Reads everything in the CRM; writes only their own stars and saved views."
       },
-      "organizationKey": "Organization key",
+      "organizationKey": "Platform key",
       "role": "Role",
-      "rolesFootnote": "Roles are granted on the organization’s Users & roles screen. CRM Managers and organization admins can change pipelines, stages and lead sources.",
+      "rolesFootnote": "Roles are granted on the platform’s Users & roles screen. CRM Managers and platform admins can change pipelines, stages and lead sources.",
       "rolesTitle": "CRM roles",
       "support": "Support",
       "supportLabel": "Open ibl.ai support",
-      "thisOrganization": "This organization"
+      "thisOrganization": "This platform",
+      "roleNames": {
+        "inviter": "CRM Inviter",
+        "manager": "CRM Manager",
+        "user": "CRM User",
+        "viewer": "CRM Viewer"
+      }
     },
     "code": "Code",
     "codeHint": "The stable identifier used by the API — it cannot be changed later.",
     "deleteTitle": "Delete “{name}”?",
-    "description": "Pipelines, stages and lead sources of this organization",
+    "description": "Pipelines, stages and lead sources of this platform",
     "pipelines": {
       "codeExample": "new-business",
       "create": "Create pipeline",
@@ -867,7 +880,7 @@
       "deleteHint": "Only possible when no deals reference this pipeline",
       "deleted": "Pipeline deleted",
       "dialogDescription": "A pipeline holds the stages a deal moves through. Add its stages next.",
-      "emptyDescription": "A pipeline is the set of stages a deal moves through. Most organizations start with one.",
+      "emptyDescription": "A pipeline is the set of stages a deal moves through. Most platforms start with one.",
       "emptyTitle": "No pipelines yet",
       "inFlight": "In flight",
       "madeDefault": "“{name}” is now the default pipeline",
@@ -884,7 +897,9 @@
       "rottenLabel": "About the rotten threshold",
       "rottenTip": "Deals idle longer than this are flagged stale on the board",
       "rottenUnit": "days without movement",
-      "stageCount": "{count, plural, one {# stage} other {# stages}}"
+      "stageCount": "{count, plural, one {# stage} other {# stages}}",
+      "paginationLabel": "{count, plural, one {pipeline} other {pipelines}}",
+      "rottenInvalid": "Enter a whole number of days; 0 means never."
     },
     "sources": {
       "aboutLabel": "About lead sources",
@@ -896,13 +911,14 @@
       "deleteLabel": "Delete lead source {name}",
       "deleted": "Lead source deleted",
       "dialogDescription": "Where this kind of deal comes from.",
-      "emptyDescription": "Add the channels your deals arrive through so the dashboard can break revenue down by source.",
+      "emptyDescription": "Add the channels your deals arrive through, then pick one on each deal.",
       "emptyTitle": "No lead sources yet",
       "intro": "Where deals come from — referrals, inbound, events, partners.",
       "nameExample": "Partner referral",
       "namePlaceholder": "Lead source",
       "new": "New lead source",
-      "newHint": "Add a channel you can then pick on any deal"
+      "newHint": "Add a channel you can then pick on any deal",
+      "paginationLabel": "{count, plural, one {lead source} other {lead sources}}"
     },
     "stages": {
       "add": "Add stage",
@@ -930,23 +946,23 @@
       "probabilityTip": "Chance of winning from this stage — it drives the weighted pipeline",
       "reorderHint": "Drag to reorder — the order is the board’s column order.",
       "reorderLabel": "Reorder {name}",
-      "title": "Stages"
+      "title": "Stages",
+      "probabilityOf": "Probability of {name}",
+      "probabilityInvalid": "Enter a whole number from 0 to 100."
     },
     "tabs": {
       "about": "About",
       "pipelines": "Pipelines",
       "sources": "Lead sources"
-    }
+    },
+    "notAllowed": "Settings is for admins in Admin mode and CRM Managers.",
+    "nameRequired": "Enter a name.",
+    "codeRequired": "Enter a code."
   },
   "shell": {
     "adminMode": "Admin mode",
     "adminModeHint": "Admin mode shows Settings and Management; User mode is what members see",
-    "members": {
-      "unassigned": "Unassigned",
-      "user": "User {id}",
-      "userId": "User #{id}"
-    },
-    "organization": "Organization",
+    "organization": "Platform",
     "switchedBack": "You can’t see CRM data in {from}, so you’re in {to} now.",
     "toggleSidebar": "Toggle sidebar",
     "toggleSidebarHint": "Collapse or expand the sidebar (⌘B)"
@@ -966,6 +982,7 @@
     "colorPicker": {
       "change": "Change color",
       "customHex": "Custom hex",
+      "hexPlaceholder": "#0058cc",
       "invalidHex": "Use a 6-digit hex like #0058cc.",
       "use": "Use color {color}"
     },
@@ -995,13 +1012,17 @@
   "views": {
     "addFilter": "Add a filter",
     "allRecords": "All",
+    "anyOwner": "Any owner",
     "clearSort": "Clear sort",
     "columns": "Columns",
     "columnsHint": "Choose the columns to show",
     "deleteView": "Delete view",
     "deleted": "View “{name}” deleted",
     "filter": "Filter",
+    "findView": "Find a view",
+    "findViewPlaceholder": "Find a view…",
     "kanbanView": "Board",
+    "moreViews": "More views",
     "namePlaceholder": "View name",
     "no": "No",
     "op": {
@@ -1012,6 +1033,7 @@
     },
     "operand": "Condition",
     "pickerTitle": "Views",
+    "previousViews": "Previous views",
     "removeFilter": "Remove filter",
     "saveAsNew": "Save as new view",
     "saved": "View “{name}” saved",

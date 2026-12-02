@@ -5,6 +5,7 @@ import { useSelector } from "react-redux";
 import { selectRbacPermissions } from "@iblai/iblai-js/web-utils";
 import { useSession } from "@/hooks/use-session";
 import { canManageCrm } from "@/lib/crm/permissions";
+import { usePermissionsLoaded } from "@/providers/iblai-providers";
 
 /**
  * Org admins can view the CRM exactly as a member sees it (the OS's User /
@@ -52,10 +53,12 @@ export function useAdminMode() {
   return useContext(AdminModeContext);
 }
 
-/** Settings access: Admin mode, or the CRM Manager role. */
-export function useCanManageCrm() {
+/** Settings access: Admin mode, or the CRM Manager role; `undefined` until a member's permissions arrive. */
+export function useCanManageCrm(): boolean | undefined {
   const { isAdmin, adminMode } = useAdminMode();
   const { tenantKey } = useSession();
   const permissions = useSelector(selectRbacPermissions);
+  const loaded = usePermissionsLoaded();
+  if (!isAdmin && !loaded) return undefined;
   return canManageCrm(permissions, tenantKey, { isAdmin, adminMode });
 }

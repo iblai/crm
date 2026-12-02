@@ -4,10 +4,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { History } from "lucide-react";
 import { EmptyState } from "@/components/crm/empty-state";
 import { LoadError } from "@/components/crm/load-error";
-import { useDealLookups } from "@/components/crm/deals/use-lookups";
-import { Skeleton } from "@/components/ui/skeleton";
-import { useMemberLabel, useMembers } from "@/hooks/use-members";
-import { useSession } from "@/hooks/use-session";
+import { LoadingScreen } from "@/components/loading-screen";
 import {
   useDealHistoryQuery,
   useGetOrganizationQuery,
@@ -17,7 +14,7 @@ import {
 } from "@/lib/crm/api";
 import { formatDateTime, formatHistoryValue, formatRelative } from "@/lib/crm/format";
 import { useCrmEnums } from "@/lib/crm/i18n";
-import type { HistoryEntry } from "@/lib/crm/types";
+import { fallbackName, type HistoryEntry, type UnnamedKind } from "@/lib/crm/types";
 
 type Props =
   | { kind: "person"; id: string }
@@ -52,9 +49,10 @@ function LinkedName({ field, id }: { field: "person" | "organization"; id: strin
 /** The DM keeps raw columns: codes, ids and UTC times read as the record shows them. */
 function Value({ field, value, names }: { field: string; value: string; names: Names }) {
   const t = useTranslations("history");
+  const tn = useTranslations("names");
   const locale = useLocale();
   const text = formatHistoryValue(value, locale, names[field]);
-  if (text === null) return <>{t("empty")}</>;
+  if (text === null) return <>{field === "owner" ? tn("unassigned") : t("empty")}</>;
   if (field === "person" || field === "organization")
     return <LinkedName field={field} id={value} />;
   return <>{text}</>;
@@ -99,33 +97,25 @@ function Diff({
 export function HistoryTab(props: Props) {
   const t = useTranslations("history");
   const locale = useLocale();
-  const { data, isLoading, error } = useHistory(props);
+  const { data, isLoading, isFetching, error } = useHistory(props);
   const ns: FieldNamespace =
     props.kind === "person" ? "persons" : props.kind === "organization" ? "organizations" : "deals";
   const enums = useCrmEnums();
-  const { tenantKey } = useSession();
-  const lookups = useDealLookups({ skip: props.kind !== "deal" });
-  const { byId } = useMembers(tenantKey);
-  const memberLabel = useMemberLabel();
+  const tn = useTranslations("names");
+  // The history route keeps ids and names none of them (FR-044).
+  const unnamed = (kind: UnnamedKind) => (id: string) => fallbackName(tn, kind, id);
   const names: Names = {
     lifecycle_stage: enums.lifecycle,
     status: enums.dealStatus,
-    stage: (v) => lookups.stageById.get(Number(v))?.name,
-    pipeline: (v) => lookups.pipelineById.get(Number(v))?.name,
-    source: (v) => lookups.sourceById.get(Number(v))?.name,
-    owner: (v) => memberLabel(byId.get(Number(v)), Number(v)),
+    stage: unnamed("stage"),
+    pipeline: unnamed("pipeline"),
+    source: unnamed("source"),
+    owner: unnamed("owner"),
   };
 
-  if (isLoading) {
-    return (
-      <div className="flex flex-col gap-3">
-        {[0, 1, 2].map((i) => (
-          <Skeleton key={i} className="h-14 w-full rounded-lg" />
-        ))}
-      </div>
-    );
-  }
-  if (error) return <LoadError error={error} />;
+  if (isLoading) return <LoadingScreen className="h-48 min-h-0 bg-transparent" />;
+  // A failed refetch keeps what is on screen: the error shows only when there is nothing to keep.
+  if (error && !data) return <LoadError error={error} />;
   if (!data || data.length === 0) {
     return (
       <EmptyState
@@ -136,7 +126,10 @@ export function HistoryTab(props: Props) {
     );
   }
   return (
-    <ol className="divide-y divide-gray-100 rounded-xl border border-[var(--border-color,#e5e7eb)] bg-white">
+    <ol
+      aria-busy={isFetching}
+      className="divide-y divide-gray-100 rounded-xl border border-[var(--border-color,#e5e7eb)] bg-white"
+    >
       {data.map((entry) => (
         <li key={entry.id} className="px-4 py-3">
           <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 text-sm">

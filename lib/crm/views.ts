@@ -14,7 +14,7 @@ export type FilterOp = "contains" | "is" | "isAfter" | "isBefore";
 export interface FieldDef {
   id: string;
   kind: FieldKind;
-  /** Query parameter the DM filters on (defaults to `id`). */
+  /** Query parameter the DM filters on (defaults to `id`); a text field's own match, not `search`. */
   param?: string;
   /** Column that can be sorted on (defaults to `id` when sortable). */
   sortable?: boolean;
@@ -42,10 +42,11 @@ export const FILTER_OPERANDS: Record<FieldKind, readonly FilterOp[]> = {
 
 /** The fields each list can filter and sort, and the table columns it can toggle. */
 export const VIEW_FIELDS: Record<SavedViewObject, FieldDef[]> = {
+  // People's and Deals' text fields have no filter of their own on the DM: search covers them.
   persons: [
-    { id: "name", kind: "text", sortable: true },
-    { id: "primary_email", kind: "text", sortable: true },
-    { id: "job_title", kind: "text", sortable: true, column: true },
+    { id: "name", kind: "text", sortable: true, filter: false },
+    { id: "primary_email", kind: "text", sortable: true, filter: false },
+    { id: "job_title", kind: "text", sortable: true, column: true, filter: false },
     { id: "organization", kind: "relation", relation: "organization", column: true },
     { id: "lifecycle_stage", kind: "select", options: "lifecycle", sortable: true },
     { id: "owner", kind: "relation", relation: "owner", column: true },
@@ -55,14 +56,16 @@ export const VIEW_FIELDS: Record<SavedViewObject, FieldDef[]> = {
     { id: "updated_at", kind: "date", sortable: true, filter: false },
   ],
   organizations: [
-    { id: "name", kind: "text", sortable: true },
-    { id: "owner", kind: "relation", relation: "owner" },
-    { id: "tags", kind: "relation", relation: "tag" },
-    { id: "created_at", kind: "date", sortable: true, filter: false },
+    { id: "name", kind: "text", sortable: true, param: "name" },
+    // City and country, shown together: a column only.
+    { id: "location", kind: "text", column: true, filter: false },
+    { id: "owner", kind: "relation", relation: "owner", column: true },
+    { id: "tags", kind: "relation", relation: "tag", column: true },
+    { id: "created_at", kind: "date", sortable: true, column: true, filter: false },
     { id: "updated_at", kind: "date", sortable: true, filter: false },
   ],
   deals: [
-    { id: "title", kind: "text", sortable: true, column: true },
+    { id: "title", kind: "text", sortable: true, column: true, filter: false },
     { id: "stage", kind: "relation", relation: "stage", column: true },
     { id: "status", kind: "select", options: "dealStatus", sortable: true, column: true },
     { id: "lead_value", kind: "number", sortable: true, column: true, filter: false },
@@ -111,10 +114,10 @@ export function filtersToParams(objectType: SavedViewObject, filters: ViewFilter
         }
         break;
       case "contains":
-        if (typeof value === "string" && value.trim()) {
-          // DRF's SearchFilter ANDs whitespace-separated terms.
-          params.search = [params.search, value.trim()].filter(Boolean).join(" ");
-        }
+        if (typeof value !== "string" || !value.trim()) break;
+        if (field.param) params[field.param] = value.trim();
+        // DRF's SearchFilter ANDs whitespace-separated terms.
+        else params.search = [params.search, value.trim()].filter(Boolean).join(" ");
         break;
       case "isAfter":
         if (typeof value === "string" && value) params[`${name}__gte`] = value;
@@ -198,6 +201,10 @@ export function isDirty(draft: ViewDraft, saved?: SavedView, unsavedBase?: ViewD
 export function nextFilterOp(field: FieldDef, filters: ViewFilter[]): FilterOp | null {
   if (field.filter === false) return null;
   const used = new Set(filters.filter((f) => f.field === field.id).map((f) => f.op));
-  // "contains" terms AND through `search`; any other operator is one per field.
-  return FILTER_OPERANDS[field.kind].find((op) => op === "contains" || !used.has(op)) ?? null;
+  // "contains" terms AND through `search`; any other operator, or a field's own parameter, is one.
+  return (
+    FILTER_OPERANDS[field.kind].find(
+      (op) => (op === "contains" && !field.param) || !used.has(op),
+    ) ?? null
+  );
 }

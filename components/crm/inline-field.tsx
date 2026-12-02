@@ -73,6 +73,7 @@ export function InlineText({
   label,
   maxLength,
   required,
+  validate,
 }: {
   value?: string | null;
   onSave: (value: string) => Promise<unknown> | void;
@@ -91,6 +92,8 @@ export function InlineText({
   maxLength?: number;
   /** Refuse an empty value instead of saving it. */
   required?: boolean;
+  /** Refuses a value in place: the message to show, or nothing to save it. */
+  validate?: (value: string) => string | undefined;
 }) {
   const tc = useTranslations("common");
   const rowLabel = useContext(RowLabel);
@@ -98,17 +101,18 @@ export function InlineText({
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(value ?? "");
   const [saving, setSaving] = useState(false);
-  const [empty, setEmpty] = useState(false);
+  // Why the value is refused in place, as the field shows it.
+  const [problem, setProblem] = useState<string | null>(null);
   const ref = useRef<HTMLInputElement & HTMLTextAreaElement>(null);
   const readRef = useRef<HTMLButtonElement>(null);
   // One save at a time: a second Enter or the ✓ button must not send it again.
   const busy = useRef(false);
   // Back to the field after Enter, Escape, ✓ or ✕ — not after a blur to elsewhere.
   const refocus = useRef(false);
-  const emptyId = useId();
+  const problemId = useId();
   const edit = () => {
     setDraft(value ?? "");
-    setEmpty(false);
+    setProblem(null);
     setEditing(true);
   };
   const close = (back: boolean) => {
@@ -131,7 +135,8 @@ export function InlineText({
   const commit = async (back: boolean) => {
     if (busy.current) return;
     if (draft === (value ?? "")) return close(back);
-    if (required && !draft.trim()) return setEmpty(true);
+    const refused = required && !draft.trim() ? tc("required") : validate?.(draft);
+    if (refused) return setProblem(refused);
     busy.current = true;
     setSaving(true);
     try {
@@ -193,11 +198,11 @@ export function InlineText({
     // Read-only, not disabled: a disabled input drops focus mid-save.
     readOnly: saving,
     "aria-label": name,
-    "aria-invalid": empty || undefined,
-    "aria-describedby": empty ? emptyId : undefined,
+    "aria-invalid": problem ? true : undefined,
+    "aria-describedby": problem ? problemId : undefined,
     onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
       setDraft(e.target.value);
-      setEmpty(false);
+      setProblem(null);
     },
     onKeyDown: (e: React.KeyboardEvent) => {
       if (e.key === "Escape") {
@@ -245,9 +250,9 @@ export function InlineText({
           <X />
         </Button>
       </div>
-      {empty ? (
-        <p id={emptyId} className="text-destructive mt-1 text-xs">
-          {tc("required")}
+      {problem ? (
+        <p id={problemId} className="text-destructive mt-1 text-xs">
+          {problem}
         </p>
       ) : null}
     </div>

@@ -6,7 +6,6 @@ import { toast } from "sonner";
 import { useLocale, useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Skeleton } from "@/components/ui/skeleton";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { PageHeader } from "@/components/crm/page-header";
 import { EmptyState } from "@/components/crm/empty-state";
@@ -18,15 +17,11 @@ import { TagChip } from "@/components/crm/tag-chip";
 import { TagColorPicker, nextTagColor } from "@/components/crm/tags/tag-color-picker";
 import { TagDialog } from "@/components/crm/tags/tag-dialog";
 import { useBreadcrumbs } from "@/components/crm/breadcrumbs";
+import { LoadingScreen } from "@/components/loading-screen";
 import { useDebounced } from "@/hooks/use-debounced";
 import { useSession } from "@/hooks/use-session";
-import {
-  errorMessage,
-  errorStatus,
-  useDeleteTagMutation,
-  useListTagsQuery,
-  useUpdateTagMutation,
-} from "@/lib/crm/api";
+import { useToastApiError } from "@/components/crm/people/crm-error";
+import { useDeleteTagMutation, useListTagsQuery, useUpdateTagMutation } from "@/lib/crm/api";
 import { formatDate } from "@/lib/crm/format";
 import type { Tag } from "@/lib/crm/types";
 
@@ -45,7 +40,7 @@ export default function TagsPage() {
   const setPage = (next: number) => setPaging({ key: query, page: next });
   const [creating, setCreating] = useState(false);
 
-  const { data, currentData, isLoading, error } = useListTagsQuery({
+  const { data, currentData, isLoading, isFetching, error } = useListTagsQuery({
     page,
     page_size: PAGE_SIZE,
     search: query || undefined,
@@ -90,35 +85,36 @@ export default function TagsPage() {
         }
       />
 
-      <div className="flex min-h-0 flex-1 flex-col overflow-auto">
-        <div className="flex-1 p-4 md:p-6">
-          {isLoading ? (
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
-              {[0, 1, 2, 3, 4, 5].map((i) => (
-                <Skeleton key={i} className="h-28 w-full rounded-xl" />
-              ))}
-            </div>
-          ) : error && !currentData ? (
-            <LoadError error={error} />
-          ) : tags.length === 0 ? (
-            <EmptyState
-              icon={<TagIcon />}
-              title={query ? t("empty.noMatchTitle") : t("empty.title")}
-              description={query ? t("empty.noMatchDescription") : t("empty.description")}
-              action={
-                <Button className="ibl-button-primary" onClick={() => setCreating(true)}>
-                  <Plus data-icon="inline-start" /> {t("newTag")}
-                </Button>
-              }
-            />
-          ) : (
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
-              {tags.map((tag) => (
-                <TagCard key={tag.id} tag={tag} />
-              ))}
-            </div>
-          )}
-        </div>
+      <div
+        className="flex min-h-0 flex-1 flex-col overflow-auto"
+        aria-busy={isFetching && !isLoading}
+      >
+        {isLoading ? (
+          <LoadingScreen className="min-h-0 flex-1" />
+        ) : (
+          <div className="flex-1 p-4 md:p-6">
+            {error && !currentData ? (
+              <LoadError error={error} />
+            ) : tags.length === 0 ? (
+              <EmptyState
+                icon={<TagIcon />}
+                title={query ? t("empty.noMatchTitle") : t("empty.title")}
+                description={query ? t("empty.noMatchDescription") : t("empty.description")}
+                action={
+                  <Button className="ibl-button-primary" onClick={() => setCreating(true)}>
+                    <Plus data-icon="inline-start" /> {t("newTag")}
+                  </Button>
+                }
+              />
+            ) : (
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
+                {tags.map((tag) => (
+                  <TagCard key={tag.id} tag={tag} />
+                ))}
+              </div>
+            )}
+          </div>
+        )}
         <PaginationBar
           data={data}
           page={page}
@@ -146,10 +142,7 @@ function TagCard({ tag }: { tag: Tag }) {
   const [confirm, setConfirm] = useState(false);
   const color = tag.color || "#888888";
 
-  const saveError = (err: unknown) =>
-    toast.error(
-      errorStatus(err) === 403 ? tc("errorForbidden") : errorMessage(err, tc("errorGeneric")),
-    );
+  const saveError = useToastApiError();
 
   const patch = async (body: { name?: string; color?: string }) => {
     try {

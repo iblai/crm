@@ -33,7 +33,7 @@ function MobileSsoLoginContent() {
     window.location.href = `${window.location.origin}${target}`;
   }, [searchParams]);
 
-  return <LoadingScreen message={t("completingSignIn")} />;
+  return <LoadingScreen label={t("completingSignIn")} />;
 }
 
 export default function MobileSsoLoginPage() {

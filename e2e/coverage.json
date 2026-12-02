@@ -1,12 +1,12 @@
 {
   "version": 2,
-  "lastUpdated": "2026-12-01",
+  "lastUpdated": "2026-12-02",
   "summary": {
-    "totalCheckpoints": 177,
-    "coveredCheckpoints": 172,
-    "pendingCheckpoints": 5,
+    "totalCheckpoints": 202,
+    "coveredCheckpoints": 202,
+    "pendingCheckpoints": 0,
     "deprecatedCheckpoints": 0,
-    "percent": 97,
+    "percent": 100,
     "totalJourneys": 19,
     "activeJourneys": 19
   },
@@ -61,7 +61,7 @@
         },
         {
           "id": "auth-05",
-          "description": "/join shows the create-your-organization notice",
+          "description": "/join shows the create-your-platform notice",
           "status": "covered"
         },
         {
@@ -86,7 +86,7 @@
         },
         {
           "id": "auth-10",
-          "description": "/join's Create your organization opens the $0 checkout that returns to this app",
+          "description": "/join's Create your platform opens the $0 checkout that returns to this app",
           "status": "covered"
         },
         {
@@ -97,6 +97,16 @@
         {
           "id": "auth-12",
           "description": "the sign-in landing with nothing in its URL leads to the error page",
+          "status": "covered"
+        },
+        {
+          "id": "auth-13",
+          "description": "admin returns from sign-in with a malformed saved path and reaches home",
+          "status": "covered"
+        },
+        {
+          "id": "auth-14",
+          "description": "admin whose remembered platform they have left lands on one they belong to",
           "status": "covered"
         }
       ]
@@ -129,8 +139,6 @@
         "components/crm/admin-mode-switch.tsx",
         "components/crm/account-sheet.tsx",
         "components/crm/page-header.tsx",
-        "components/language-preference-sync.tsx",
-        "lib/locale-cookie.ts",
         "app/manifest.ts"
       ],
       "checkpoints": [
@@ -156,12 +164,12 @@
         },
         {
           "id": "nav-05",
-          "description": "admin switches the language to Spanish in the Profile dialog and back",
+          "description": "with a Spanish profile language, every screen and the SDK's parts stay in English",
           "status": "covered"
         },
         {
           "id": "nav-06",
-          "description": "User mode hides Settings and Management, survives a reload and bounces /settings home",
+          "description": "User mode hides Settings and Management, survives a reload and bounces /settings home, saying why",
           "status": "covered"
         },
         {
@@ -187,6 +195,31 @@
         {
           "id": "nav-11",
           "description": "the browser tab names the page, the record and the not-found page",
+          "status": "covered"
+        },
+        {
+          "id": "nav-12",
+          "description": "visitor finds the web app manifest naming the CRM, its icons and the page's one theme colour",
+          "status": "covered"
+        },
+        {
+          "id": "nav-13",
+          "description": "visitor gets the security headers on every response and an enforced content policy on pages",
+          "status": "covered"
+        },
+        {
+          "id": "nav-14",
+          "description": "visitor's every page declares English as its language",
+          "status": "covered"
+        },
+        {
+          "id": "nav-15",
+          "description": "admin on an unnamed platform reads Platform and its short key in the breadcrumb, the profile and the switch-back message",
+          "status": "covered"
+        },
+        {
+          "id": "nav-16",
+          "description": "on every page route, the header, the toolbar and the first row start on one left edge and the right cluster ends on its twin",
           "status": "covered"
         }
       ]
@@ -235,7 +268,7 @@
         },
         {
           "id": "pal-07",
-          "description": "typing a page’s name and Enter opens that page",
+          "description": "typing a page's name and Enter opens that page",
           "status": "covered"
         },
         {
@@ -355,7 +388,7 @@
         },
         {
           "id": "ppl-17",
-          "description": "a person’s email is a link of its own, and Edit Email opens the editor",
+          "description": "a person's email is a link of its own, and Edit Email opens the editor",
           "status": "covered"
         },
         {
@@ -381,6 +414,21 @@
         {
           "id": "ppl-22",
           "description": "an open editor is named after its field, and Escape, Enter and Tab keep the focus on the page",
+          "status": "covered"
+        },
+        {
+          "id": "ppl-23",
+          "description": "a tag beyond the platform's first hundred is found through its search, in the tag picker and the Tags filter",
+          "status": "covered"
+        },
+        {
+          "id": "ppl-24",
+          "description": "Enter twice in the timeline composer logs one activity",
+          "status": "covered"
+        },
+        {
+          "id": "ppl-25",
+          "description": "the Deals tab and the timeline page through every record, every owner read as “User #id”",
           "status": "covered"
         }
       ]
@@ -436,7 +484,17 @@
         },
         {
           "id": "org-08",
-          "description": "an organization’s name is a link: Tab reaches it, Enter opens the organization",
+          "description": "an organization's name is a link: Tab reaches it, Enter opens the organization",
+          "status": "covered"
+        },
+        {
+          "id": "org-09",
+          "description": "Location hides in Columns, and shows again",
+          "status": "covered"
+        },
+        {
+          "id": "org-10",
+          "description": "the People tab shows no count until the platform's arrives, then pages through every person",
           "status": "covered"
         }
       ]
@@ -523,7 +581,7 @@
         },
         {
           "id": "deal-13",
-          "description": "a deal’s title in the Table layout is a link: Tab reaches it, Enter opens the deal",
+          "description": "a deal's title in the Table layout is a link: Tab reaches it, Enter opens the deal",
           "status": "covered"
         },
         {
@@ -538,7 +596,7 @@
         },
         {
           "id": "deal-17",
-          "description": "every select in the deal page’s Details has a name",
+          "description": "every select in the deal page's Details has a name",
           "status": "covered"
         },
         {
@@ -553,7 +611,17 @@
         },
         {
           "id": "deal-20",
-          "description": "a stage’s “N more deals” lists that stage’s deals in the table",
+          "description": "a stage's “N more deals” lists that stage's deals in the table",
+          "status": "covered"
+        },
+        {
+          "id": "deal-21",
+          "description": "a move the platform refuses puts the card back in its stage and says why",
+          "status": "covered"
+        },
+        {
+          "id": "deal-22",
+          "description": "on a platform without a default pipeline, Deals and New deal say so and pick none",
           "status": "covered"
         }
       ]
@@ -617,7 +685,7 @@
         },
         {
           "id": "act-10",
-          "description": "without the session’s user id, Mine says so instead of listing everyone’s",
+          "description": "without the session's user id, Mine says so instead of listing everyone's",
           "status": "covered"
         },
         {
@@ -628,6 +696,11 @@
         {
           "id": "act-12",
           "description": "the Activities sections are lists of items, each row an item of its list",
+          "status": "covered"
+        },
+        {
+          "id": "act-13",
+          "description": "with more activities than one page holds, each section is the platform's own query, most urgent first, Done by last change, with its own count and paging",
           "status": "covered"
         }
       ]
@@ -666,6 +739,11 @@
         {
           "id": "tag-05",
           "description": "admin deletes the tag",
+          "status": "covered"
+        },
+        {
+          "id": "tag-06",
+          "description": "admin gets one tag for Enter pressed twice, and Create stays disabled while the hex is invalid",
           "status": "covered"
         }
       ]
@@ -718,6 +796,21 @@
         {
           "id": "view-07",
           "description": "Delete view asks first, naming the view, and Cancel keeps it",
+          "status": "covered"
+        },
+        {
+          "id": "view-08",
+          "description": "on Organizations and on Deals, a view saved with a filter and a sort restores both",
+          "status": "covered"
+        },
+        {
+          "id": "view-09",
+          "description": "the Organizations Name chip sends one request once typing pauses, and every row's name matches",
+          "status": "covered"
+        },
+        {
+          "id": "view-10",
+          "description": "with more saved views than one page holds, typing a view's name finds it through the platform's search",
           "status": "covered"
         }
       ]
@@ -784,6 +877,11 @@
         {
           "id": "set-10",
           "description": "a pipeline takes one Won stage: the second is refused in Add stage",
+          "status": "covered"
+        },
+        {
+          "id": "set-11",
+          "description": "Rotten after or a stage probability out of range is refused in place, and nothing is sent",
           "status": "covered"
         }
       ]
@@ -867,12 +965,17 @@
         },
         {
           "id": "notif-04",
-          "description": "in User mode the admin’s Notifications shows the Inbox only, with no Alerts tab and no send tools",
+          "description": "in User mode the admin's Notifications shows the Inbox only, with no Alerts tab and no send tools",
           "status": "covered"
         },
         {
           "id": "notif-05",
           "description": "switching to User mode while on Alerts leaves the Inbox only",
+          "status": "covered"
+        },
+        {
+          "id": "notif-06",
+          "description": "in User mode the admin's bell shows what a member sees: the inbox, no admin tools",
           "status": "covered"
         }
       ]
@@ -910,7 +1013,7 @@
         },
         {
           "id": "mem-03",
-          "description": "/settings sends the member home",
+          "description": "/settings sends the member home, saying why",
           "status": "covered"
         },
         {
@@ -925,17 +1028,17 @@
         },
         {
           "id": "mem-06",
-          "description": "⌘K's Settings item bounces the member home",
+          "description": "⌘K's Go to offers the member no Settings",
           "status": "covered"
         },
         {
           "id": "mem-07",
-          "description": "a member sees each person’s owner by name, with no 403 and no console error",
+          "description": "a member sees each person's owner as “User #id”, with no 403 and no console error",
           "status": "covered"
         },
         {
           "id": "mem-08",
-          "description": "a member’s Notifications shows the Inbox only, with no Alerts tab and no send tools",
+          "description": "a member's Notifications shows the Inbox only, with no Alerts tab and no send tools",
           "status": "covered"
         }
       ]
@@ -1007,6 +1110,11 @@
           "id": "mob-08",
           "description": "tapping an About button shows its help",
           "status": "covered"
+        },
+        {
+          "id": "mob-09",
+          "description": "every record page, onboarding, the preview, the sign-in landings, /join, the notices and not-found fit a phone",
+          "status": "covered"
         }
       ]
     },
@@ -1055,7 +1163,7 @@
         },
         {
           "id": "err-05",
-          "description": "an unknown route shows the app’s own not-found page, with Go home and no sign-out",
+          "description": "an unknown route shows the app's own not-found page, with Go home and no sign-out",
           "status": "covered"
         },
         {
@@ -1104,6 +1212,11 @@
           "id": "con-02",
           "description": "every page renders for the member without console errors",
           "status": "covered"
+        },
+        {
+          "id": "con-03",
+          "description": "admin and member render the record pages, onboarding, the preview, the sign-in landings, /join, the notices and not-found without console errors",
+          "status": "covered"
         }
       ]
     },
@@ -1134,7 +1247,7 @@
       "checkpoints": [
         {
           "id": "a11y-01",
-          "description": "every page has no serious or critical axe violations",
+          "description": "every page has no serious or critical axe violations, colour contrast included",
           "status": "covered"
         },
         {
@@ -1149,7 +1262,17 @@
         },
         {
           "id": "a11y-04",
-          "description": "a sidebar row’s focus ring has 3:1 contrast with the sidebar",
+          "description": "a sidebar row's focus ring has 3:1 contrast with the sidebar",
+          "status": "covered"
+        },
+        {
+          "id": "a11y-05",
+          "description": "every page route of the inventory, the platform preview included, has no serious or critical axe violations",
+          "status": "covered"
+        },
+        {
+          "id": "a11y-06",
+          "description": "each loading screen, held open by a stalled request, is the spinner alone with an accessible name",
           "status": "covered"
         }
       ]
@@ -1199,8 +1322,8 @@
         },
         {
           "id": "smp-04",
-          "description": "creating a person opens the upgrade dialog and reaches no platform",
-          "status": "pending"
+          "description": "creating a person opens the plan picker alone, and reaches no platform",
+          "status": "covered"
         },
         {
           "id": "smp-05",
@@ -1209,8 +1332,8 @@
         },
         {
           "id": "smp-06",
-          "description": "the upgrade dialog's Upgrade for free opens the CRM's $0 checkout",
-          "status": "pending"
+          "description": "the notice's Create Your Platform offers Choose Free, the CRM's $0 checkout",
+          "status": "covered"
         }
       ]
     },
@@ -1245,8 +1368,8 @@
         },
         {
           "id": "house-02",
-          "description": "a trial-gated click opens the SDK upgrade dialog, and Escape closes it",
-          "status": "pending"
+          "description": "a trial-gated click opens the SDK's plan picker, and Escape closes it",
+          "status": "covered"
         },
         {
           "id": "house-03",
@@ -1300,13 +1423,13 @@
         },
         {
           "id": "house-13",
-          "description": "a write on the sample opens the upgrade dialog",
-          "status": "pending"
+          "description": "a new tag on the sample opens the plan picker",
+          "status": "covered"
         },
         {
           "id": "house-14",
-          "description": "the upgrade dialog's Upgrade for free opens this app's $0 checkout",
-          "status": "pending"
+          "description": "the plan picker a write opened offers Choose Free, this app's $0 checkout",
+          "status": "covered"
         },
         {
           "id": "house-15",

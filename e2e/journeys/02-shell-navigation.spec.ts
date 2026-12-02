@@ -2,13 +2,16 @@
  * Journey 2 — Shell and navigation
  *
  * The SDK sidebar rows, the breadcrumb, the collapse toggle, the top bar, the
- * profile menu, the Profile dialog's language, the organization chooser, the
- * Admin mode switch and the footer's organization settings.
- * Serial: nav-03, nav-05 and nav-06 change shared state and restore it.
+ * profile menu, English whatever the profile language, the platform chooser,
+ * the Admin mode switch, the footer's platform settings, the manifest, the
+ * response headers, the declared language, the unnamed-platform label and the
+ * page edges.
+ * Serial: nav-03, nav-05, nav-06 and nav-15 change shared state and restore it.
  */
 import { test, expect } from "../fixtures/crm-test";
 import { APP_HOST, PAGES, SDK } from "../fixtures/test-data";
-import { isVisibleWithin, platformUrl } from "../utils/app";
+import { alignmentMisses, isVisibleWithin, platformUrl } from "../utils/app";
+import { makeRecords } from "../utils/records";
 
 test.describe.configure({ mode: "serial" });
 
@@ -63,25 +66,29 @@ test.describe("Journey 2: Shell and Navigation — Admin", () => {
     await shell.page.keyboard.press("Escape");
   });
 
-  test("nav-05: admin switches the language to Spanish in the Profile dialog and back", async ({
+  test("nav-05: with a Spanish profile language, every screen and the SDK's parts stay in English", async ({
     shell,
-    context,
+    page,
   }) => {
     test.setTimeout(180_000);
-    const locale = async () =>
-      (await context.cookies()).find((c) => c.name === "NEXT_LOCALE")?.value;
     try {
       await shell.setLanguage("es");
-      await expect(shell.navRow("Personas")).toBeVisible({ timeout: 30_000 });
-      expect(await locale()).toBe("es");
+      await page.reload();
+      await expect(shell.heading("Home")).toBeVisible({ timeout: 60_000 });
+      await expect(shell.navRow("People")).toBeVisible();
+      await expect(shell.footer(SDK.management)).toBeVisible();
+      await expect(page.locator("html")).toHaveAttribute("lang", "en");
+      await shell.profile.click();
+      await expect(shell.menuItem(SDK.logOut)).toBeVisible();
+      await page.keyboard.press("Escape");
+      await shell.navigate("Deals");
+      await expect(shell.heading("Deals")).toBeVisible({ timeout: 60_000 });
     } finally {
       await shell.setLanguage("en");
-      await expect(shell.navRow("People")).toBeVisible({ timeout: 30_000 });
     }
-    expect(await locale()).toBe("en");
   });
 
-  test("nav-06: User mode hides Settings and Management, survives a reload and bounces /settings home", async ({
+  test("nav-06: User mode hides Settings and Management, survives a reload and bounces /settings home, saying why", async ({
     shell,
     page,
   }) => {
@@ -94,6 +101,9 @@ test.describe("Journey 2: Shell and Navigation — Admin", () => {
       await page.waitForURL(new RegExp(`/platform/${encodeURIComponent(org)}/?$`), {
         timeout: 30_000,
       });
+      await expect(
+        shell.toast("Settings is for admins in Admin mode and CRM Managers."),
+      ).toBeVisible();
       await expect(shell.adminMode).toHaveAttribute("aria-checked", "false");
       await expect(shell.navRow("Settings")).toHaveCount(0);
     } finally {
@@ -198,6 +208,81 @@ test.describe("Journey 2: Shell and Navigation — Admin", () => {
     expect(page.url()).toBe(before);
     expect(await page.evaluate(() => sessionStorage.getItem("crm_switch_from"))).toBe(org);
   });
+  test("nav-15: admin on an unnamed platform reads Platform and its short key in the breadcrumb, the profile and the switch-back message", async ({
+    shell,
+    page,
+  }) => {
+    const org = shell.orgKey;
+    const named = (t: { key: string }) => t.key === org;
+    // A platform with no name: the platform list the sign-in stored and the SDK refetches.
+    await page.route("**/api/core/users/platforms/**", async (route) => {
+      const response = await route.fetch();
+      const list = (await response.json()) as { key: string }[];
+      await route.fulfill({
+        response,
+        json: list.map((t) => (named(t) ? { ...t, platform_name: "", name: "" } : t)),
+      });
+    });
+    const left = "2c0da5f7216d4b639f7a2b200307ebd2";
+    await page.evaluate(
+      ({ org, left }) => {
+        const tenants = JSON.parse(localStorage.getItem("tenants") ?? "[]") as { key: string }[];
+        localStorage.setItem(
+          "tenants",
+          JSON.stringify(
+            tenants.map((t) => (t.key === org ? { ...t, platform_name: "", name: "" } : t)),
+          ),
+        );
+        // Bounced here from a platform known only by its generated key.
+        sessionStorage.setItem("crm_switch_from", left);
+        sessionStorage.setItem("crm_switched_back_from", left);
+      },
+      { org, left },
+    );
+    await page.reload();
+    const short = /^[0-9a-f]{20,}$/i.test(org) ? org.slice(0, 8) : org;
+    const label = `Platform ${short}`;
+    await expect(shell.breadcrumb).toContainText(label, { timeout: 60_000 });
+    await expect(
+      shell.toast(`You can’t see CRM data in Platform 2c0da5f7, so you’re in ${label} now.`),
+    ).toBeVisible();
+    await shell.profile.click();
+    await expect(page.getByRole("menu")).toContainText(label);
+    await page.keyboard.press("Escape");
+    await expect(page.getByText("Organization", { exact: true })).toHaveCount(0);
+  });
+
+  test("nav-16: on every page route, the header, the toolbar and the first row start on one left edge and the right cluster ends on its twin", async ({
+    shell,
+    lists,
+    dialogs,
+    page,
+  }) => {
+    test.setTimeout(300_000);
+    const misses: string[] = [];
+    const measure = async (where: string) => {
+      // The check measures from the page's title: a page without one would pass unmeasured.
+      await expect(page.locator("#main-content h1")).toBeVisible({ timeout: 60_000 });
+      await page.waitForLoadState("networkidle", { timeout: 15_000 }).catch(() => {});
+      // A loaded page: a loading screen is the spinner centred, never a row.
+      await expect(page.locator("#main-content output")).toHaveCount(0, { timeout: 30_000 });
+      for (const miss of await alignmentMisses(page)) misses.push(`${where}: ${miss}`);
+    };
+    for (const [path] of PAGES) {
+      await shell.goto(path);
+      await measure(path || "/");
+    }
+    // The record pages, on records of their own that the end-of-run sweep deletes.
+    const records = await makeRecords(page, lists, dialogs);
+    for (const path of Object.values(records)) {
+      await page.goto(`${APP_HOST}${path}`);
+      await measure(path);
+    }
+    // fixme: the SDK's NotificationDisplay paints its inbox list from the main column's edge
+    // (web-containers 2.6.0); the SDK won't change, so the spec lists it (FR-027).
+    const sdkInbox = /^\/notifications: div\.flex\.min-h-0\.flex-1 starts at 0, /;
+    expect(misses.filter((miss) => !sdkInbox.test(miss))).toEqual([]);
+  });
 });
 
 test.describe("Journey 2: Shell and Navigation — touch pass", () => {
@@ -221,5 +306,66 @@ test.describe("Journey 2: Shell and Navigation — touch pass", () => {
     await expect(page).toHaveTitle("Deals · ibl.ai/crm", { timeout: 30_000 });
     await page.goto(platformUrl(org, "/no-such-page"));
     await expect(page).toHaveTitle("Not found · ibl.ai/crm", { timeout: 30_000 });
+  });
+});
+
+test.describe("Journey 2: Shell and Navigation — Visitor", () => {
+  test.use({ storageState: { cookies: [], origins: [] } });
+
+  test("nav-12: visitor finds the web app manifest naming the CRM, its icons and the page's one theme colour", async ({
+    request,
+    page,
+  }) => {
+    const response = await request.get(`${APP_HOST}/manifest.webmanifest`);
+    expect(response.status()).toBe(200);
+    const manifest = await response.json();
+    expect(manifest).toMatchObject({
+      name: "ibl.ai/crm",
+      short_name: "CRM",
+      start_url: "/",
+      display: "standalone",
+    });
+    expect(manifest.icons.map((i: { sizes: string }) => i.sizes)).toEqual(["256x256", "1024x1024"]);
+    for (const icon of manifest.icons as { src: string }[])
+      expect((await request.get(`${APP_HOST}${icon.src}`)).status()).toBe(200);
+    await page.goto(`${APP_HOST}/join`);
+    await expect(page.locator('link[rel="manifest"]')).toHaveAttribute(
+      "href",
+      "/manifest.webmanifest",
+    );
+    await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute(
+      "content",
+      manifest.theme_color,
+    );
+  });
+
+  test("nav-13: visitor gets the security headers on every response and an enforced content policy on pages", async ({
+    request,
+  }) => {
+    for (const path of ["/", "/join", "/no-such-page", "/manifest.webmanifest", "/icon-256.png"]) {
+      const headers = (await request.get(`${APP_HOST}${path}`, { maxRedirects: 0 })).headers();
+      expect(headers["referrer-policy"], path).toBe("strict-origin-when-cross-origin");
+      expect(headers["x-content-type-options"], path).toBe("nosniff");
+      expect(headers["x-frame-options"], path).toBe("DENY");
+      expect(headers["permissions-policy"], path).toBe("camera=(), geolocation=(), payment=()");
+    }
+    for (const path of ["/", "/join", "/no-such-page"]) {
+      const headers = (await request.get(`${APP_HOST}${path}`, { maxRedirects: 0 })).headers();
+      expect(headers["content-security-policy-report-only"], path).toBeUndefined();
+      expect(headers["content-security-policy"], path).toMatch(/'nonce-[^']+'/);
+      expect(headers["content-security-policy"], path).toContain("frame-ancestors 'none'");
+    }
+  });
+
+  test("nav-14: visitor's every page declares English as its language", async ({
+    request,
+    page,
+  }) => {
+    for (const path of ["/", "/join", "/error/403", "/no-such-page", "/platform/main/people"]) {
+      const html = await (await request.get(`${APP_HOST}${path}`, { maxRedirects: 0 })).text();
+      expect(html, path).toMatch(/<html[^>]*\slang="en"/);
+    }
+    await page.goto(`${APP_HOST}/join`);
+    await expect(page.locator("html")).toHaveAttribute("lang", "en");
   });
 });

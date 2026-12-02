@@ -1,80 +1,75 @@
-import { addDays, endOfDay, endOfWeek, isSameDay, startOfDay, startOfWeek } from "date-fns";
-import type { Activity, ActivityListParams } from "./types";
+import { addDays, endOfDay, endOfWeek, startOfDay, startOfWeek } from "date-fns";
+import type { Activity, ActivityListParams, ActivityType } from "./types";
 
 export type Range = "all" | "overdue" | "today" | "week" | "next7";
 
 export const RANGE_OPTIONS: readonly Range[] = ["overdue", "today", "week", "next7", "all"];
 
-/** Translate the quick-range picker into the API's `schedule_from` window. */
-export function rangeParams(range: Range, now = new Date()): Partial<ActivityListParams> {
-  switch (range) {
+/** The Activities page's sections, most urgent first; there is no Unscheduled one (FR-060). */
+export type Section = "overdue" | "today" | "upcoming" | "done";
+
+export const SECTIONS: readonly Section[] = ["overdue", "today", "upcoming", "done"];
+
+/** A span of `schedule_from`, in milliseconds; an open end is unbounded. */
+type Span = { gte?: number; lte?: number };
+
+/** Each section's span, by the user's local day (R6). */
+function sectionSpan(section: Section, now: Date): Span {
+  const today = startOfDay(now).getTime();
+  switch (section) {
     case "overdue":
-      return { schedule_from__lte: now.toISOString(), is_done: false };
+      return { lte: today - 1 };
     case "today":
-      return {
-        schedule_from__gte: startOfDay(now).toISOString(),
-        schedule_from__lte: endOfDay(now).toISOString(),
-      };
-    case "week":
-      return {
-        schedule_from__gte: startOfWeek(now, { weekStartsOn: 1 }).toISOString(),
-        schedule_from__lte: endOfWeek(now, { weekStartsOn: 1 }).toISOString(),
-      };
-    case "next7":
-      return {
-        schedule_from__gte: now.toISOString(),
-        schedule_from__lte: endOfDay(addDays(now, 7)).toISOString(),
-      };
+      return { gte: today, lte: endOfDay(now).getTime() };
+    case "upcoming":
+      return { gte: startOfDay(addDays(now, 1)).getTime() };
     default:
       return {};
   }
 }
 
-export interface Grouped {
-  overdue: Activity[];
-  today: Activity[];
-  upcoming: Activity[];
-  unscheduled: Activity[];
-  done: Activity[];
+/** The quick range's span (FR-061): Overdue and Today are those sections' own. */
+function rangeSpan(range: Range, now: Date): Span {
+  switch (range) {
+    case "overdue":
+    case "today":
+      return sectionSpan(range, now);
+    case "week":
+      return {
+        gte: startOfWeek(now, { weekStartsOn: 1 }).getTime(),
+        lte: endOfWeek(now, { weekStartsOn: 1 }).getTime(),
+      };
+    case "next7":
+      return { gte: now.getTime(), lte: endOfDay(addDays(now, 7)).getTime() };
+    default:
+      return {};
+  }
 }
 
-/** Bucket activities the way a rep reads them: late, today, ahead, someday, history. */
-export function groupActivities(rows: Activity[], now = new Date()): Grouped {
-  const dayStart = startOfDay(now).getTime();
-  const out: Grouped = { overdue: [], today: [], upcoming: [], unscheduled: [], done: [] };
-  for (const a of rows) {
-    if (a.is_done) {
-      out.done.push(a);
-      continue;
-    }
-    if (!a.schedule_from) {
-      out.unscheduled.push(a);
-      continue;
-    }
-    const at = new Date(a.schedule_from);
-    if (Number.isNaN(at.getTime())) {
-      out.unscheduled.push(a);
-    } else if (isSameDay(at, now)) {
-      out.today.push(a);
-    } else if (at.getTime() < dayStart) {
-      out.overdue.push(a);
-    } else {
-      out.upcoming.push(a);
-    }
-  }
-  const byScheduleAsc = (a: Activity, b: Activity) =>
-    new Date(a.schedule_from ?? 0).getTime() - new Date(b.schedule_from ?? 0).getTime();
-  out.overdue.sort(byScheduleAsc);
-  out.today.sort(byScheduleAsc);
-  out.upcoming.sort(byScheduleAsc);
-  out.unscheduled.sort(
-    (a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime(),
-  );
-  out.done.sort(
-    (a, b) =>
-      new Date(b.done_at ?? b.updated_at).getTime() - new Date(a.done_at ?? a.updated_at).getTime(),
-  );
-  return out;
+/**
+ * A section's own query (contracts/platform-api.md, "How the app asks"): the open sections most
+ * urgent first, Done by last change, the bounds sent in UTC. Null when the range leaves the
+ * section nothing: the Overdue range is the Overdue section alone.
+ */
+export function sectionParams(
+  section: Section,
+  { range = "all", owner, type }: { range?: Range; owner?: number; type?: ActivityType },
+  now = new Date(),
+): ActivityListParams | null {
+  if (range === "overdue" && section !== "overdue") return null;
+  const a = sectionSpan(section, now);
+  const b = rangeSpan(range, now);
+  const gte = Math.max(a.gte ?? -Infinity, b.gte ?? -Infinity);
+  const lte = Math.min(a.lte ?? Infinity, b.lte ?? Infinity);
+  if (gte > lte) return null;
+  return {
+    owner,
+    type,
+    is_done: section === "done",
+    schedule_from__gte: Number.isFinite(gte) ? new Date(gte).toISOString() : undefined,
+    schedule_from__lte: Number.isFinite(lte) ? new Date(lte).toISOString() : undefined,
+    ordering: section === "done" ? "-updated_at" : "schedule_from",
+  };
 }
 
 /** The note the DM writes itself on a stage move: shown, never edited. */

@@ -71,12 +71,11 @@ test.describe("Journey 7: Activities — Admin", () => {
     );
     await activities.setStatus("Done");
     await done;
-    const all = page.waitForRequest(
-      (r) => r.url().includes("/activities/") && !r.url().includes("is_done="),
-      { timeout: 20_000 },
-    );
+    // All is every section at once: the open ones' and Done's queries, both already asked.
     await activities.setStatus("All");
-    await all;
+    await expect(activities.section("Upcoming").filter({ hasText: title })).toBeVisible({
+      timeout: 30_000,
+    });
     // Open is the page's initial query, served again from the cache: assert the control.
     await activities.setStatus("Open");
     await expect(
@@ -215,5 +214,87 @@ test.describe("Journey 7: Activities — touch pass", () => {
     await activities.remove(`${title} edited`);
     await page.goto(personUrl);
     await record.deleteRecord("Delete person");
+  });
+});
+
+test.describe("Journey 7: Activities — sections", () => {
+  test("act-13: with more activities than one page holds, each section is the platform's own query, most urgent first, Done by last change, with its own count and paging", async ({
+    activities,
+    page,
+  }) => {
+    // More than one page of overdue work, and two done, as the platform would order them (R14).
+    const DAY = 86_400_000;
+    const row = (n: number, more: object) => ({
+      id: 950_000 + n,
+      platform: 1,
+      title: `${activityTitle()} ${n}`,
+      type: "task",
+      schedule_from: null,
+      is_done: false,
+      owner: null,
+      reminder_sent: false,
+      created_at: new Date(Date.now() - 90 * DAY).toISOString(),
+      updated_at: new Date(Date.now() - 90 * DAY).toISOString(),
+      ...more,
+    });
+    const overdue = Array.from({ length: 51 }, (_, n) =>
+      row(n, { schedule_from: new Date(Date.now() - (60 - n) * DAY).toISOString() }),
+    );
+    const done = [
+      row(100, { is_done: true, updated_at: new Date(Date.now() - DAY).toISOString() }),
+      row(101, { is_done: true, updated_at: new Date(Date.now() - 9 * DAY).toISOString() }),
+    ];
+    const asked: URL[] = [];
+    await page.route(
+      (url) => url.pathname.endsWith("/api/crm/activities/"),
+      (route) => {
+        if (route.request().method() !== "GET") return route.continue();
+        const url = new URL(route.request().url());
+        asked.push(url);
+        const at = Number(url.searchParams.get("page") ?? 1);
+        const late =
+          url.searchParams.has("schedule_from__lte") && !url.searchParams.has("schedule_from__gte");
+        const rows = url.searchParams.get("is_done") === "true" ? done : late ? overdue : [];
+        return route.fulfill({
+          json: {
+            count: rows.length,
+            next_page: at * 50 < rows.length ? at + 1 : null,
+            previous_page: at > 1 ? at - 1 : null,
+            results: rows.slice((at - 1) * 50, at * 50),
+          },
+        });
+      },
+    );
+    await activities.goto();
+    const late = activities.section("Overdue");
+    await expect(late.getByText("1–50 of 51 activities")).toBeVisible({ timeout: 30_000 });
+    await expect(late.getByRole("heading")).toContainText("51");
+    // Each open section asks the platform for its own rows, most urgent first.
+    const open = asked.filter((u) => u.searchParams.get("is_done") === "false");
+    expect(open.length, "three open sections").toBeGreaterThanOrEqual(3);
+    expect(open.every((u) => u.searchParams.get("ordering") === "schedule_from")).toBe(true);
+    await expect(late.locator("li").first()).toContainText(overdue[0].title);
+    await late.getByRole("button", { name: "Next" }).click();
+    await expect(late.locator("li").first()).toContainText(overdue[50].title, { timeout: 20_000 });
+    await expect(late.getByText("51–51 of 51 activities")).toBeVisible();
+
+    await activities.setStatus("Done");
+    await expect(activities.doneToggle).toHaveAttribute("aria-expanded", "true", {
+      timeout: 20_000,
+    });
+    // The toggle by role from the page: `has` searches inside each section, where `#main-content` isn't.
+    const finished = activities.main
+      .locator("section")
+      .filter({ has: page.getByRole("button", { name: /^Done \d+$/ }) });
+    await expect(finished.locator("li").first()).toContainText(done[0].title);
+    expect(
+      asked.some(
+        (u) =>
+          u.searchParams.get("is_done") === "true" &&
+          u.searchParams.get("ordering") === "-updated_at",
+      ),
+      "Done asks by last change",
+    ).toBe(true);
+    await page.unrouteAll({ behavior: "ignoreErrors" });
   });
 });

@@ -38,21 +38,28 @@ export function StageStepper({
     >
       {stages.map((stage, i) => {
         const isCurrent = stage.id === currentStageId;
-        const isDone = !isCurrent && (stage.sort_order ?? 0) < currentOrder && !stage.is_lost;
+        // A closing stage is never one the deal passed through: a lost deal never reached Won.
+        const isDone =
+          !isCurrent && (stage.sort_order ?? 0) < currentOrder && !stage.is_lost && !stage.is_won;
         const terminalWon = stage.is_won;
         const terminalLost = stage.is_lost;
+        const probability =
+          typeof stage.probability === "number" && !terminalWon && !terminalLost
+            ? stage.probability
+            : null;
+        // Each name starts with what the pill shows (WCAG 2.5.3, constitution I).
+        const named = { stage: stage.name };
         const hint = isCurrent
-          ? t("stepper.current", { stage: stage.name })
+          ? probability === null
+            ? t("stepper.current", named)
+            : t("stepper.currentWithProbability", { ...named, probability })
           : terminalWon
-            ? t("stepper.closeWon")
+            ? t("stepper.closeWon", named)
             : terminalLost
-              ? t("stepper.closeLost")
-              : typeof stage.probability === "number"
-                ? t("stepper.moveWithProbability", {
-                    stage: stage.name,
-                    probability: stage.probability,
-                  })
-                : t("stepper.move", { stage: stage.name });
+              ? t("stepper.closeLost", named)
+              : probability === null
+                ? t("stepper.move", named)
+                : t("stepper.moveWithProbability", { ...named, probability });
         return (
           <Tooltip key={stage.id}>
             <TooltipTrigger
@@ -94,16 +101,19 @@ export function StageStepper({
               {isDone ? <Check className="size-3" /> : null}
               {!isCurrent && terminalLost ? <X className="size-3" /> : null}
               <span className="truncate">{stage.name}</span>
-              {typeof stage.probability === "number" && !terminalWon && !terminalLost ? (
-                <span
-                  className={cn(
-                    "text-[11px] tabular-nums",
-                    isCurrent ? "text-white/70" : "text-gray-400",
-                  )}
-                >
-                  {stage.probability}%
-                </span>
-              ) : null}
+              {probability === null ? null : (
+                <>
+                  {/* The text reads "Lead 10%", as the name does; flex lays out no space. */}{" "}
+                  <span
+                    className={cn(
+                      "text-[11px] tabular-nums",
+                      isCurrent ? "text-white" : "text-muted-foreground",
+                    )}
+                  >
+                    {probability}%
+                  </span>
+                </>
+              )}
             </TooltipTrigger>
             <TooltipContent side="bottom">{hint}</TooltipContent>
           </Tooltip>

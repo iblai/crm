@@ -15,7 +15,6 @@ import {
 import { useLocale, useTranslations } from "next-intl";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { DealStatusBadge } from "@/components/crm/badges";
 import { EmptyState } from "@/components/crm/empty-state";
@@ -23,6 +22,7 @@ import { LoadError } from "@/components/crm/load-error";
 import { EntityAvatar } from "@/components/crm/entity-avatar";
 import { ConfirmDialog } from "@/components/crm/confirm-dialog";
 import { FieldRow, InlineSelect, InlineText } from "@/components/crm/inline-field";
+import { LookupSelect, type LookupItem } from "@/components/crm/lookup-select";
 import { OwnerSelect } from "@/components/crm/owner-select";
 import { TagPicker } from "@/components/crm/tag-picker";
 import { ActivityTimeline } from "@/components/crm/activity-timeline";
@@ -34,15 +34,17 @@ import { useBreadcrumbs } from "@/components/crm/breadcrumbs";
 import { isOverdue } from "@/components/crm/deals/deal-card";
 import { StageStepper } from "@/components/crm/deals/stage-stepper";
 import { LostDialog } from "@/components/crm/deals/lost-dialog";
-import { openStages, useDealLookups } from "@/components/crm/deals/use-lookups";
+import { openStages } from "@/components/crm/deals/use-lookups";
+import { useToastApiError } from "@/components/crm/people/crm-error";
+import { LoadingScreen } from "@/components/loading-screen";
 import { useSession } from "@/hooks/use-session";
 import {
-  errorMessage,
   errorStatus,
   useAttachDealTagMutation,
   useDeleteDealMutation,
   useDetachDealTagMutation,
   useGetDealQuery,
+  useGetPipelineQuery,
   useMarkDealLostMutation,
   useMarkDealWonMutation,
   useMoveDealStageMutation,
@@ -50,7 +52,7 @@ import {
 } from "@/lib/crm/api";
 import { stageTransition } from "@/lib/crm/deals";
 import { formatCurrency, formatDate, formatDateTime, formatRelative } from "@/lib/crm/format";
-import type { DealInput, PipelineStage } from "@/lib/crm/types";
+import { fallbackName, type DealInput, type Pipeline, type PipelineStage } from "@/lib/crm/types";
 import { cn } from "@/lib/utils";
 
 const CURRENCIES = [
@@ -72,6 +74,7 @@ export default function DealDetailPage() {
   const t = useTranslations("deals");
   const tc = useTranslations("common");
   const tn = useTranslations("nav");
+  const tu = useTranslations("names");
   const locale = useLocale();
   const params = useParams<{ id: string }>();
   const dealId = Number(params?.id);
@@ -81,9 +84,14 @@ export default function DealDetailPage() {
   const {
     data: deal,
     isLoading,
+    isFetching,
     error,
   } = useGetDealQuery(dealId, { skip: !Number.isFinite(dealId) });
-  const lookups = useDealLookups();
+  // The deal's own pipeline names its stages (never the last one's, mid-move).
+  const { currentData: pipeline, isLoading: pipelineLoading } = useGetPipelineQuery(
+    deal?.pipeline ?? 0,
+    { skip: !deal },
+  );
   const [updateDeal] = useUpdateDealMutation();
   const [moveStage, { isLoading: moving }] = useMoveDealStageMutation();
   const [markWon, { isLoading: winning }] = useMarkDealWonMutation();
@@ -91,6 +99,7 @@ export default function DealDetailPage() {
   const [removeDeal, { isLoading: removing }] = useDeleteDealMutation();
   const [attachTag] = useAttachDealTagMutation();
   const [detachTag] = useDetachDealTagMutation();
+  const toastApiError = useToastApiError();
 
   // Kept while the dialog closes, so its words don't change under the closing animation.
   const [pendingStage, setPendingStage] = useState<{ stage: PipelineStage; reopen: boolean }>();
@@ -107,8 +116,6 @@ export default function DealDetailPage() {
     ),
   );
 
-  const pipeline = deal ? lookups.pipelineById.get(deal.pipeline) : undefined;
-  const stage = deal ? lookups.stageById.get(deal.stage) : undefined;
   const firstOpenStage = openStages(pipeline)[0];
 
   const patch = async (body: DealInput) => {
@@ -116,7 +123,7 @@ export default function DealDetailPage() {
     try {
       await updateDeal({ id: deal.id, body }).unwrap();
     } catch (err) {
-      toast.error(errorMessage(err, tc("errorGeneric")));
+      toastApiError(err);
       return false;
     }
   };
@@ -125,11 +132,11 @@ export default function DealDetailPage() {
     if (!deal) return;
     try {
       await moveStage({ id: deal.id, stage_id: stageId }).unwrap();
+      setConfirmMove(false);
       toast.success(message);
     } catch (err) {
-      toast.error(errorMessage(err, t("toast.moveFailed")));
-    } finally {
-      setConfirmMove(false);
+      // A refused move keeps its question open, saying why (FR-053).
+      toastApiError(err, t("toast.moveFailed"));
     }
   };
 
@@ -159,19 +166,11 @@ export default function DealDetailPage() {
     );
   }
 
-  if (isLoading || !deal) {
-    return (
-      <div className="flex-1 space-y-4 overflow-auto p-4 md:p-6">
-        <Skeleton className="h-28 w-full rounded-xl" />
-        <Skeleton className="h-12 w-full rounded-xl" />
-        <div className="grid gap-4 lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)]">
-          <Skeleton className="h-96 w-full rounded-xl" />
-          <Skeleton className="h-96 w-full rounded-xl" />
-        </div>
-      </div>
-    );
-  }
+  // The stage pills and the pipeline's names are part of the header: wait for them too.
+  if (isLoading || pipelineLoading || !deal) return <LoadingScreen className="min-h-0 flex-1" />;
 
+  const pipelineName = pipeline?.name ?? fallbackName(tu, "pipeline", deal.pipeline);
+  const stage = pipeline?.stages.find((s) => s.id === deal.stage);
   const closed = deal.status !== "open";
   const overdue = isOverdue(deal.expected_close_date, deal.status);
   const askMove = (stage: PipelineStage) => {
@@ -191,18 +190,20 @@ export default function DealDetailPage() {
     }
   };
 
-  // Another pipeline is a PATCH of both fields: `move-stage/` refuses another pipeline's stage.
-  const otherPipelineStages = lookups.pipelines
-    .filter((p) => p.id !== deal.pipeline)
-    .flatMap((p) =>
-      openStages(p).map((s) => ({
-        value: String(s.id),
-        label: t("fields.pipelineStage", { pipeline: p.name, stage: s.name }),
-      })),
-    );
+  // Another pipeline is a PATCH of both fields, to its first open stage: `move-stage/` refuses
+  // another pipeline's stage. The pills move it on from there.
+  const changePipeline = (id: number | null, picked?: LookupItem) => {
+    if (!id || id === deal.pipeline) return;
+    const first = openStages(picked as Pipeline | undefined)[0];
+    if (!first) {
+      toast.error(t("dialog.noStages"));
+      return;
+    }
+    void patch({ pipeline: id, stage: first.id });
+  };
 
   return (
-    <div className="flex-1 overflow-auto">
+    <div className="flex-1 overflow-auto" aria-busy={isFetching}>
       <div className="mx-auto w-full max-w-7xl space-y-4 p-4 md:p-6">
         {/* ------------------------------------------------------- header */}
         <section
@@ -218,7 +219,7 @@ export default function DealDetailPage() {
               <EntityAvatar name={deal.title} seed={deal.id} kind="deal" size="lg" />
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
-                  <div className="min-w-0 text-lg font-semibold text-gray-900">
+                  <h1 className="min-w-0 text-lg font-semibold text-gray-900">
                     <InlineText
                       value={deal.title}
                       maxLength={255}
@@ -227,7 +228,7 @@ export default function DealDetailPage() {
                       onSave={(v) => patch({ title: v.trim() })}
                       placeholder={t("detail.untitled")}
                     />
-                  </div>
+                  </h1>
                   <DealStatusBadge status={deal.status} />
                 </div>
                 <p className="mt-1 text-2xl font-semibold tracking-tight text-gray-900 tabular-nums">
@@ -250,7 +251,7 @@ export default function DealDetailPage() {
                       {deal.organization_name ?? t("fields.organization")}
                     </Link>
                   ) : null}
-                  <span>{pipeline?.name ?? t("fields.pipeline")}</span>
+                  <span>{pipelineName}</span>
                   {deal.expected_close_date ? (
                     <span className={cn(overdue && "font-medium text-rose-600")}>
                       {t(overdue ? "closeDate.overdue" : "closeDate.closes", {
@@ -409,25 +410,23 @@ export default function DealDetailPage() {
               </FieldRow>
 
               <FieldRow label={t("fields.pipeline")}>
-                {closed || otherPipelineStages.length === 0 ? (
-                  <span className="text-gray-700">{pipeline?.name ?? `#${deal.pipeline}`}</span>
+                {closed ? (
+                  <span className="text-gray-700">{pipelineName}</span>
                 ) : (
-                  <InlineSelect
-                    value={String(deal.stage)}
-                    options={[
-                      { value: String(deal.stage), label: pipeline?.name ?? `#${deal.pipeline}` },
-                      ...otherPipelineStages,
-                    ]}
-                    onSave={(v) => {
-                      const target = lookups.stageById.get(Number(v));
-                      return target && patch({ pipeline: target.pipeline, stage: target.id });
-                    }}
+                  <LookupSelect
+                    kind="pipeline"
+                    value={deal.pipeline}
+                    onChange={changePipeline}
+                    label={t("fields.pipeline")}
+                    className="h-8 w-full border-transparent bg-transparent shadow-none hover:bg-gray-50"
                   />
                 )}
               </FieldRow>
 
               <FieldRow label={t("fields.stage")} hint={t("detail.stageHint")}>
-                <span className="text-gray-700">{stage?.name ?? `#${deal.stage}`}</span>
+                <span className="text-gray-700">
+                  {stage?.name ?? fallbackName(tu, "stage", deal.stage)}
+                </span>
               </FieldRow>
 
               <FieldRow label={t("fields.value")}>
@@ -449,13 +448,15 @@ export default function DealDetailPage() {
               </FieldRow>
 
               <FieldRow label={t("fields.source")} hint={t("detail.sourceHint")}>
-                <InlineSelect
-                  value={deal.source ? String(deal.source) : ""}
-                  options={lookups.sources.map((s) => ({ value: String(s.id), label: s.name }))}
-                  onSave={(v) => patch({ source: v ? Number(v) : null })}
-                  allowEmpty
+                <LookupSelect
+                  kind="source"
+                  value={deal.source ?? null}
+                  onChange={(id) => {
+                    if (id !== (deal.source ?? null)) void patch({ source: id });
+                  }}
+                  label={t("fields.source")}
                   emptyLabel={t("fields.noSource")}
-                  placeholder={t("fields.noSource")}
+                  className="h-8 w-full border-transparent bg-transparent shadow-none hover:bg-gray-50"
                 />
               </FieldRow>
 
@@ -595,7 +596,7 @@ export default function DealDetailPage() {
             setConfirmWon(false);
             toast.success(t("toast.won"));
           } catch (err) {
-            toast.error(errorMessage(err, tc("errorGeneric")));
+            toastApiError(err);
           }
         }}
       />
@@ -615,7 +616,7 @@ export default function DealDetailPage() {
             setLostStage(null);
             toast.success(t("toast.lost"));
           } catch (err) {
-            toast.error(errorMessage(err, tc("errorGeneric")));
+            toastApiError(err);
           }
         }}
       />
@@ -634,7 +635,7 @@ export default function DealDetailPage() {
             toast.success(t("toast.deleted"));
             router.push(href("/deals"));
           } catch (err) {
-            toast.error(errorMessage(err, tc("errorGeneric")));
+            toastApiError(err);
           }
         }}
       />

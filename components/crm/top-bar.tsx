@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback } from "react";
+import { useCallback, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Menu, PanelLeft } from "lucide-react";
 import { useTranslations } from "next-intl";
@@ -28,15 +28,18 @@ export function TopBar() {
   const { adminMode } = useAdminMode();
   const { toggleSidebar, isMobile } = useSidebar();
 
+  // The SDK's bell leaves its menu open after View all: a fresh bell closes it (listed in the spec).
+  const [bell, setBell] = useState(0);
   const handleViewNotifications = useCallback(
     (notificationId?: string) => {
       router.push(href(`/notifications/${notificationId ?? ""}`));
+      if (!notificationId) setBell((n) => n + 1);
     },
     [router, href],
   );
 
   return (
-    <header className="z-10 flex h-16 shrink-0 items-center justify-between gap-3 border-b border-[#D0E0FF] bg-white pr-4 pl-2 font-[ui-sans-serif,system-ui,sans-serif]">
+    <header className="z-10 flex h-16 shrink-0 items-center justify-between gap-3 border-b border-[#D0E0FF] bg-white pr-3 pl-2.5 font-[ui-sans-serif,system-ui,sans-serif] md:pr-5 md:pl-4.5">
       <div className="flex min-w-0 items-center gap-1">
         <Tooltip>
           <TooltipTrigger
@@ -66,9 +69,10 @@ export function TopBar() {
           />
           {tenantKey && username ? (
             <NotificationDropdown
+              key={bell}
               org={tenantKey}
               userId={username}
-              isAdmin={isAdmin}
+              isAdmin={adminMode}
               onViewNotifications={handleViewNotifications}
             />
           ) : null}

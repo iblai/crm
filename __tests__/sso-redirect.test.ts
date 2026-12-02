@@ -21,6 +21,18 @@ describe("resolveSsoRedirectPath", () => {
     expect(resolveSsoRedirectPath("/\t/evil.example", {}, "")).toBe("/");
   });
 
+  it("goes home when the saved path carries a malformed escape", () => {
+    expect(resolveSsoRedirectPath("/platform/%E0%A4%A/people", { tenant: "acme" }, "")).toBe("/");
+    expect(resolveSsoRedirectPath("/platform/acme/people/%", { tenant: "acme" }, "")).toBe("/");
+    expect(resolveSsoRedirectPath("/platform/%E0%A4%A/people", {}, "")).toBe("/");
+  });
+
+  it("falls back to the saved path when the explicit one carries a malformed escape", () => {
+    expect(
+      resolveSsoRedirectPath("/platform/acme/deals", { tenant: "acme" }, "?redirect-path=/x%25zz"),
+    ).toBe("/platform/acme/deals");
+  });
+
   it("refuses the same when it arrives as the explicit path too", () => {
     expect(resolveSsoRedirectPath(".evil.example/x", {}, "?redirect-path=.evil.example%2Fx")).toBe(
       "/",

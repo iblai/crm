@@ -1,18 +1,9 @@
 "use client";
 
-import { useLocale } from "next-intl";
 import { WebContainersI18nProvider } from "@iblai/iblai-js/web-containers/next";
+import { LOCALE } from "@/i18n/config";
 
-/**
- * Bridges the app's active next-intl locale into the web-containers i18n
- * provider so shared @iblai/iblai-js/web-containers components (UserProfileModal, etc.)
- * render in the selected language.
- */
+/** Pins the SDK's components (UserProfileModal and the rest) to English, as the app is (FR-110). */
 export function WebContainersLocaleProvider({ children }: { children: React.ReactNode }) {
-  const locale = useLocale();
-  return (
-    <WebContainersI18nProvider locale={locale as "en" | "fr" | "es" | "zh"}>
-      {children}
-    </WebContainersI18nProvider>
-  );
+  return <WebContainersI18nProvider locale={LOCALE}>{children}</WebContainersI18nProvider>;
 }

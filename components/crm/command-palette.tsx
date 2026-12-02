@@ -31,10 +31,12 @@ import {
   CommandList,
   CommandSeparator,
 } from "@/components/ui/command";
+import { useCanManageCrm } from "@/components/crm/admin-mode";
 import { EntityAvatar } from "@/components/crm/entity-avatar";
 import { useDebounced } from "@/hooks/use-debounced";
+import { useFailureText } from "@/components/crm/people/crm-error";
 import { useSession } from "@/hooks/use-session";
-import { errorMessage, useSearchQuery } from "@/lib/crm/api";
+import { useSearchQuery } from "@/lib/crm/api";
 import { formatCurrency } from "@/lib/crm/format";
 
 const PaletteContext = createContext<{ open: () => void; close: () => void }>({
@@ -100,9 +102,11 @@ function CommandPalette({
   const t = useTranslations("palette");
   const tn = useTranslations("nav");
   const tc = useTranslations("common");
+  const errorText = useFailureText();
   const locale = useLocale();
   const router = useRouter();
   const { href } = useSession();
+  const canManage = useCanManageCrm();
   const [query, setQuery] = useState("");
 
   const q = useDebounced(query.trim(), 250);
@@ -138,7 +142,7 @@ function CommandPalette({
       ["tags", "/tags", Tag],
       ["settings", "/settings", Settings],
     ] as const
-  ).filter(([key]) => shows(tn(key)));
+  ).filter(([key]) => (key !== "settings" || canManage) && shows(tn(key)));
 
   return (
     <CommandDialog
@@ -159,7 +163,7 @@ function CommandPalette({
           {query.trim() === q && !isFetching ? <CommandEmpty>{t("noResults")}</CommandEmpty> : null}
           {q && error ? (
             <p role="alert" className="text-destructive px-3 py-2 text-xs">
-              {errorMessage(error, tc("errorGeneric"))}
+              {errorText(error)}
             </p>
           ) : null}
           {matchedPeople.length ? (
@@ -245,7 +249,7 @@ function CommandPalette({
             {t("toOpen")}
           </span>
           <span>
-            <kbd className="rounded border border-gray-200 bg-white px-1 font-sans">esc</kbd>{" "}
+            <kbd className="rounded border border-gray-200 bg-white px-1 font-sans">{t("esc")}</kbd>{" "}
             {t("toClose")}
           </span>
         </div>

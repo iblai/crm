@@ -29,8 +29,8 @@ export class ActivitiesPage {
     await this.shell.goto("/activities");
   }
 
-  /** A section by its heading ("Upcoming", "Unscheduled", …; the name carries a count and a tip). */
-  section(name: "Overdue" | "Today" | "Upcoming" | "Unscheduled"): Locator {
+  /** A section by its heading ("Upcoming", …; the name carries a count and a tip). */
+  section(name: "Overdue" | "Today" | "Upcoming"): Locator {
     return this.main
       .locator("section")
       .filter({ has: this.page.getByRole("heading", { name: new RegExp(`^${esc(name)}\\b`) }) });

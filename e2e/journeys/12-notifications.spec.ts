@@ -61,6 +61,28 @@ test.describe("Journey 12: Notifications — touch pass", () => {
     }
   });
 
+  test("notif-06: in User mode the admin's bell shows what a member sees: the inbox, no admin tools", async ({
+    shell,
+    page,
+  }) => {
+    await shell.goto("");
+    await shell.setAdminMode(false);
+    try {
+      await expect(shell.bell).toBeVisible({ timeout: 60_000 });
+      await shell.bell.click();
+      const viewAll = page.getByRole("button", { name: SDK.viewAll, exact: true });
+      await expect(viewAll).toBeVisible({ timeout: 30_000 });
+      await expect(page.getByRole("button", { name: "Create new notification" })).toHaveCount(0);
+      await expect(page.getByRole("tab", { name: /alerts/i })).toHaveCount(0);
+      await viewAll.click();
+      await expect(page).toHaveURL(/\/notifications\/?$/, { timeout: 30_000 });
+      await expect(page.getByRole("tab", { name: /inbox/i })).toBeVisible({ timeout: 30_000 });
+      await expect(page.getByRole("tab", { name: /alerts/i })).toHaveCount(0);
+    } finally {
+      await shell.setAdminMode(true);
+    }
+  });
+
   test("notif-03: Create new notification opens the builder, and Escape closes it with nothing sent", async ({
     shell,
     page,

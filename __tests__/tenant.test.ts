@@ -130,34 +130,6 @@ describe("readCurrentTenantKey", () => {
   });
 });
 
-describe("pickLandingTenant", () => {
-  it("prefers the remembered organization unless it is the community one", async () => {
-    const { pickLandingTenant } = await loadTenant();
-    expect(pickLandingTenant("acme", [{ key: "globex" }], "main")).toBe("acme");
-    expect(pickLandingTenant("main", [{ key: "main" }, { key: "globex" }], "main")).toBe("globex");
-  });
-
-  it("falls back to the first organization the user belongs to that is not the community one", async () => {
-    const { pickLandingTenant } = await loadTenant();
-    expect(
-      pickLandingTenant("", [{ key: "main" }, { key: "initech" }, { key: "acme" }], "main"),
-    ).toBe("initech");
-  });
-
-  it("lands a user whose only organization is the community one on it, and is null when signed out", async () => {
-    const { pickLandingTenant } = await loadTenant();
-    expect(pickLandingTenant("", [{ key: "main" }], "main")).toBe("main");
-    expect(pickLandingTenant("main", [], "main")).toBeNull();
-    expect(pickLandingTenant("", [], "main")).toBeNull();
-  });
-
-  it("reads the community key from the configuration by default", async () => {
-    process.env.NEXT_PUBLIC_MAIN_TENANT_KEY = "community";
-    const { pickLandingTenant } = await loadTenant();
-    expect(pickLandingTenant("community", [{ key: "community" }, { key: "acme" }])).toBe("acme");
-  });
-});
-
 describe("readStoredTenantKey", () => {
   it("prefers the SDK's `tenant` key, then the current organization object", async () => {
     store.tenant = "globex";
@@ -220,19 +192,60 @@ describe("tenantKeyFromPath", () => {
 });
 
 describe("tenantDisplayName", () => {
-  it("prefers the platform name, then name, then org, then key", async () => {
+  it("prefers the platform name, then the name; a key or org is no name", async () => {
     const { tenantDisplayName } = await loadTenant();
     expect(
       tenantDisplayName({ key: "acme", org: "ACME", name: "Acme", platform_name: "Acme Inc" }),
     ).toBe("Acme Inc");
     expect(tenantDisplayName({ key: "acme", org: "ACME", name: "Acme" })).toBe("Acme");
-    expect(tenantDisplayName({ key: "acme", org: "ACME" })).toBe("ACME");
-    expect(tenantDisplayName({ key: "acme" })).toBe("acme");
+    expect(tenantDisplayName({ key: "acme", org: "ACME" })).toBe("");
+    expect(tenantDisplayName({ key: "acme" })).toBe("");
+    // The SDK's stand-in: `name` is the org key when the platform has no name.
+    expect(tenantDisplayName({ key: "acme", org: "acme", name: "acme" })).toBe("");
   });
 
-  it("is empty for no organization", async () => {
+  it("is empty for no platform", async () => {
     const { tenantDisplayName } = await loadTenant();
     expect(tenantDisplayName(null)).toBe("");
     expect(tenantDisplayName(undefined)).toBe("");
+  });
+});
+
+describe("the signed-in user", () => {
+  it("reads the username, email and id the sign-in stored", async () => {
+    store.userData = JSON.stringify({
+      user_nicename: "ann",
+      user_email: "ann@example.com",
+      user_id: 7,
+    });
+    const { readUserEmail, readUserId, readUsername } = await loadTenant();
+    expect(readUsername()).toBe("ann");
+    expect(readUserEmail()).toBe("ann@example.com");
+    expect(readUserId()).toBe(7);
+  });
+
+  it("is empty when nothing, a malformed value or a non-numeric id is stored", async () => {
+    const { readUserData, readUserEmail, readUserId, readUsername } = await loadTenant();
+    expect(readUserData()).toBeNull();
+    expect(readUsername()).toBe("");
+    expect(readUserEmail()).toBe("");
+    expect(readUserId()).toBeNull();
+    store.userData = "not json";
+    expect(readUserData()).toBeNull();
+    store.userData = '"text"';
+    expect(readUserData()).toBeNull();
+    store.userData = JSON.stringify({ user_id: "7" });
+    expect(readUserId()).toBeNull();
+  });
+
+  it("reads nothing when the browser refuses storage", async () => {
+    vi.stubGlobal("window", {
+      get localStorage() {
+        throw new Error("denied");
+      },
+    });
+    const { readTenants, readUserData } = await loadTenant();
+    expect(readTenants()).toEqual([]);
+    expect(readUserData()).toBeNull();
   });
 });

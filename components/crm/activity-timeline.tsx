@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import Link from "next/link";
 import { format } from "date-fns";
 import { Check, CalendarClock, Circle, MapPin, MoreHorizontal, Plus, Trash2 } from "lucide-react";
@@ -16,8 +16,8 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Skeleton } from "@/components/ui/skeleton";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { LoadingScreen } from "@/components/loading-screen";
 import { ActivityIcon } from "@/components/crm/activity-icon";
 import { InfoTip } from "@/components/crm/info-tip";
 import { LoadError } from "@/components/crm/load-error";
@@ -25,9 +25,10 @@ import { ActivityTypeBadge } from "@/components/crm/badges";
 import { SimpleSelect } from "@/components/crm/simple-select";
 import { ConfirmDialog } from "@/components/crm/confirm-dialog";
 import { OwnerName } from "@/components/crm/owner-select";
+import { PaginationBar } from "@/components/crm/pagination-bar";
+import { useToastApiError } from "@/components/crm/people/crm-error";
 import { useSession } from "@/hooks/use-session";
 import {
-  errorMessage,
   useCreateActivityMutation,
   useDeleteActivityMutation,
   useListActivitiesQuery,
@@ -45,6 +46,9 @@ import { isAutoStageNote } from "@/lib/crm/activities";
 import { useCrmEnums } from "@/lib/crm/i18n";
 import type { Activity, ActivityType } from "@/lib/crm/types";
 import { cn } from "@/lib/utils";
+
+/** A timeline section's page, as the platform's lists page. */
+const SECTION_SIZE = 50;
 
 /**
  * The activity timeline of a person, a deal or an organization: quick-log
@@ -68,87 +72,101 @@ export function ActivityTimeline({
 }) {
   const t = useTranslations("activities");
   const tc = useTranslations("common");
-  const { data, isLoading, error } = useListActivitiesQuery(
-    { person: deal ? undefined : person, deal, organization, page_size: 100 },
-    { skip: !person && !deal && !organization },
+  const [openPage, setOpenPage] = useState(1);
+  const [historyPage, setHistoryPage] = useState(1);
+  const record = { person: deal ? undefined : person, deal, organization };
+  const skip = !person && !deal && !organization;
+  // Each section is the platform's own query, paged (FR-064): open work soonest first, the
+  // unscheduled last; History by last change.
+  const open = useListActivitiesQuery(
+    {
+      ...record,
+      is_done: false,
+      ordering: "schedule_from",
+      page: openPage,
+      page_size: SECTION_SIZE,
+    },
+    { skip },
   );
+  const history = useListActivitiesQuery(
+    {
+      ...record,
+      is_done: true,
+      ordering: "-updated_at",
+      page: historyPage,
+      page_size: SECTION_SIZE,
+    },
+    { skip },
+  );
+  // A failed reload keeps what is shown; only a section with nothing to show fails loudly.
+  const failed =
+    (open.error && !open.data ? open.error : undefined) ??
+    (history.error && !history.data ? history.error : undefined);
 
-  const { open, done } = useMemo(() => {
-    const rows = [...(data?.results ?? [])];
-    const open = rows
-      .filter((a) => !a.is_done)
-      .sort((a, b) => {
-        const as = a.schedule_from ? new Date(a.schedule_from).getTime() : Infinity;
-        const bs = b.schedule_from ? new Date(b.schedule_from).getTime() : Infinity;
-        return as - bs;
-      });
-    const done = rows
-      .filter((a) => a.is_done)
-      .sort(
-        (a, b) =>
-          new Date(b.done_at ?? b.updated_at).getTime() -
-          new Date(a.done_at ?? a.updated_at).getTime(),
-      );
-    return { open, done };
-  }, [data]);
+  const section = (
+    kind: "open" | "history",
+    query: typeof open,
+    setPage: (page: number) => void,
+  ) => {
+    const data = query.data;
+    if (!data?.count) return null;
+    return (
+      <section>
+        <h3 className="text-muted-foreground mb-2 flex items-center gap-1 text-xs font-semibold tracking-wide uppercase">
+          {tc(kind)} · {data.count}
+          <InfoTip label={t(`timeline.${kind}About`)}>{t(`timeline.${kind}Hint`)}</InfoTip>
+        </h3>
+        <ul
+          className={cn(
+            "space-y-2",
+            kind === "history" &&
+              "relative before:absolute before:top-3 before:bottom-3 before:left-[15px] before:w-px before:bg-gray-200",
+          )}
+        >
+          {data.results.map((a) => (
+            <ActivityRow
+              key={a.id}
+              activity={a}
+              showDealLink={showDealLinks && !deal}
+              showOrganizationLink={!organization}
+            />
+          ))}
+        </ul>
+        {data.next_page || data.previous_page ? (
+          <PaginationBar
+            data={data}
+            // The page shown, which is the one asked for once it arrives.
+            page={(data.previous_page ?? 0) + 1}
+            pageSize={SECTION_SIZE}
+            onPageChange={setPage}
+            label={t("list.paginationLabel", { count: data.count })}
+            className="mt-2 border-t-0 bg-transparent px-0 py-0 md:px-0"
+          />
+        ) : null}
+      </section>
+    );
+  };
 
   return (
     <div className={cn("flex flex-col gap-5", className)}>
       <ActivityComposer person={person} deal={deal} organization={organization} />
 
-      {isLoading ? (
-        <div className="space-y-3">
-          {[0, 1, 2].map((i) => (
-            <Skeleton key={i} className="h-14 w-full rounded-lg" />
-          ))}
+      {open.isLoading || history.isLoading ? (
+        <LoadingScreen className="h-48 min-h-0 bg-transparent" />
+      ) : (
+        <div aria-busy={open.isFetching || history.isFetching} className="flex flex-col gap-5">
+          {failed ? <LoadError error={failed} /> : null}
+
+          {!failed && !open.data?.count && !history.data?.count ? (
+            <p className="text-muted-foreground rounded-lg border border-dashed border-gray-200 bg-white p-6 text-center text-sm">
+              {t("timeline.empty")}
+            </p>
+          ) : null}
+
+          {section("open", open, setOpenPage)}
+          {section("history", history, setHistoryPage)}
         </div>
-      ) : null}
-
-      {error ? <LoadError error={error} /> : null}
-
-      {!isLoading && !error && open.length === 0 && done.length === 0 ? (
-        <p className="text-muted-foreground rounded-lg border border-dashed border-gray-200 bg-white p-6 text-center text-sm">
-          {t("timeline.empty")}
-        </p>
-      ) : null}
-
-      {open.length ? (
-        <section>
-          <h3 className="text-muted-foreground mb-2 flex items-center gap-1 text-xs font-semibold tracking-wide uppercase">
-            {tc("open")} · {open.length}
-            <InfoTip label={t("timeline.openAbout")}>{t("timeline.openHint")}</InfoTip>
-          </h3>
-          <ul className="space-y-2">
-            {open.map((a) => (
-              <ActivityRow
-                key={a.id}
-                activity={a}
-                showDealLink={showDealLinks && !deal}
-                showOrganizationLink={!organization}
-              />
-            ))}
-          </ul>
-        </section>
-      ) : null}
-
-      {done.length ? (
-        <section>
-          <h3 className="text-muted-foreground mb-2 flex items-center gap-1 text-xs font-semibold tracking-wide uppercase">
-            {tc("history")} · {done.length}
-            <InfoTip label={t("timeline.historyAbout")}>{t("timeline.historyHint")}</InfoTip>
-          </h3>
-          <ul className="relative space-y-2 before:absolute before:top-3 before:bottom-3 before:left-[15px] before:w-px before:bg-gray-200">
-            {done.map((a) => (
-              <ActivityRow
-                key={a.id}
-                activity={a}
-                showDealLink={showDealLinks && !deal}
-                showOrganizationLink={!organization}
-              />
-            ))}
-          </ul>
-        </section>
-      ) : null}
+      )}
     </div>
   );
 }
@@ -175,6 +193,7 @@ export function ActivityRow({
   const [markDone, { isLoading: marking }] = useMarkActivityDoneMutation();
   const [update] = useUpdateActivityMutation();
   const [remove, { isLoading: removing }] = useDeleteActivityMutation();
+  const toastApiError = useToastApiError();
   const [confirmDelete, setConfirmDelete] = useState(false);
   const rowRef = useRef<HTMLLIElement>(null);
   const neighbour = useRef<HTMLElement | null>(null);
@@ -200,7 +219,7 @@ export function ActivityRow({
       if (activity.is_done) await update({ id: activity.id, body: { is_done: false } }).unwrap();
       else await markDone(activity.id).unwrap();
     } catch (err) {
-      toast.error(errorMessage(err, tc("errorGeneric")));
+      toastApiError(err);
     }
   };
 
@@ -360,7 +379,7 @@ export function ActivityRow({
             setConfirmDelete(false);
             toast.success(t("toast.deleted"));
           } catch (err) {
-            toast.error(errorMessage(err, tc("errorGeneric")));
+            toastApiError(err);
           }
         }}
       />
@@ -387,6 +406,7 @@ export function ActivityComposer({
   const { activityTypeOptions } = useCrmEnums();
   const { userId } = useSession();
   const [create, { isLoading }] = useCreateActivityMutation();
+  const toastApiError = useToastApiError();
   const [type, setType] = useState<ActivityType>(defaultType);
   const [title, setTitle] = useState("");
   const [comment, setComment] = useState("");
@@ -394,9 +414,12 @@ export function ActivityComposer({
   const [scheduleFrom, setScheduleFrom] = useState("");
   const [location, setLocation] = useState("");
   const [reminder, setReminder] = useState(false);
+  // Set before the first re-render: a second Enter can arrive while `isLoading` still reads false.
+  const sending = useRef(false);
 
   const submit = async () => {
-    if (!title.trim()) return;
+    if (!title.trim() || sending.current) return;
+    sending.current = true;
     try {
       const scheduled = scheduleFrom ? new Date(scheduleFrom).toISOString() : null;
       const created = await create({
@@ -421,7 +444,9 @@ export function ActivityComposer({
       onCreated?.(created);
       toast.success(type === "note" ? t("toast.noteAdded") : t("toast.logged"));
     } catch (err) {
-      toast.error(errorMessage(err, tc("errorGeneric")));
+      toastApiError(err);
+    } finally {
+      sending.current = false;
     }
   };
 

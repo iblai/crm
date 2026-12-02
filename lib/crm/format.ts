@@ -1,11 +1,11 @@
 import { isPast, isToday, isTomorrow, parseISO } from "date-fns";
 import type { PipelineStage, TagChip } from "./types";
 
-/** `locale` is the active UI locale; `undefined` falls back to the browser's. */
+/** `locale` defaults to English, so the browser's never reaches a date or an amount (FR-112). */
 export function formatCurrency(
   value: string | number | null | undefined,
   currency = "USD",
-  locale?: string,
+  locale = "en",
 ) {
   const n = typeof value === "string" ? parseFloat(value) : (value ?? 0);
   if (!Number.isFinite(n)) return "—";
@@ -20,7 +20,7 @@ export function formatCurrency(
   }
 }
 
-export function formatCompactCurrency(value: number, currency = "USD", locale?: string) {
+export function formatCompactCurrency(value: number, currency = "USD", locale = "en") {
   try {
     return new Intl.NumberFormat(locale, {
       style: "currency",
@@ -46,18 +46,18 @@ export function toDate(value?: string | null): Date | null {
 
 export function formatDate(
   value?: string | null,
-  locale?: string,
+  locale = "en",
   options: Intl.DateTimeFormatOptions = { dateStyle: "medium" },
 ) {
   const d = toDate(value);
   return d ? new Intl.DateTimeFormat(locale, options).format(d) : "—";
 }
 
-export function formatDateTime(value?: string | null, locale?: string) {
+export function formatDateTime(value?: string | null, locale = "en") {
   return formatDate(value, locale, { dateStyle: "medium", timeStyle: "short" });
 }
 
-export function formatTime(value?: string | null, locale?: string) {
+export function formatTime(value?: string | null, locale = "en") {
   return formatDate(value, locale, { timeStyle: "short" });
 }
 
@@ -70,8 +70,8 @@ const RELATIVE_UNITS: [Intl.RelativeTimeFormatUnit, number][] = [
   ["minute", 60],
 ];
 
-/** "3 days ago", "in 2 hours", "now" — in the active locale. */
-export function formatRelative(value?: string | null, locale?: string, now: Date = new Date()) {
+/** "3 days ago", "in 2 hours", "now". */
+export function formatRelative(value?: string | null, locale = "en", now: Date = new Date()) {
   const d = toDate(value);
   if (!d) return "—";
   const seconds = Math.round((d.getTime() - now.getTime()) / 1000);
@@ -121,14 +121,15 @@ export function initials(name?: string | null) {
   return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
 }
 
+// Each carries white initials at 4.5:1 or more (WCAG AA).
 const AVATAR_PALETTE = [
   "#0058cc",
-  "#00b0ef",
+  "#0369a1",
   "#7c3aed",
   "#db2777",
-  "#ea580c",
-  "#059669",
-  "#0891b2",
+  "#c2410c",
+  "#047857",
+  "#0e7490",
   "#4f46e5",
 ];
 
@@ -150,10 +151,10 @@ export function contrastText(hex?: string) {
   return luminance > 0.6 ? "#111827" : "#ffffff";
 }
 
-/** Soft chip styling for a tag: tinted background + strong text. */
+/** Soft chip styling for a tag: its colour tints the chip, and the text stays the page's, readable on any tint. */
 export function tagStyle(tag: Pick<TagChip, "color">) {
   const color = tag.color && /^#[0-9a-f]{6}$/i.test(tag.color) ? tag.color : "#888888";
-  return { backgroundColor: `${color}1f`, color, borderColor: `${color}55` };
+  return { backgroundColor: `${color}1f`, borderColor: `${color}55` };
 }
 
 export function sortStages<T extends Pick<PipelineStage, "sort_order" | "id">>(stages: T[]) {

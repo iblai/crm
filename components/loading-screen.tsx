@@ -5,35 +5,19 @@ import { Spinner } from "@iblai/iblai-js/web-containers";
 import { cn } from "@/lib/utils";
 
 /**
- * The one loading / busy screen, the OS's look: white, a centred Lucide arc in
- * brand blue. Full page by default; `overlay` covers the viewport (opaque,
- * above everything, like the OS boot loader) while something saves or
- * redirects and the user must not interact. Busy forms keep their controls
- * disabled underneath it as well.
+ * The one loading screen, the OS's look: the SDK spinner alone, centred on
+ * white, named for screen readers by `label` ("Loading…" by default). Full page
+ * by default; `className` sizes it to a page's content or a region's frame (R9).
  */
-export function LoadingScreen({
-  message,
-  overlay = false,
-  className,
-}: {
-  message?: string;
-  /** Cover the viewport and block interaction while something saves or redirects. */
-  overlay?: boolean;
-  className?: string;
-}) {
+export function LoadingScreen({ label, className }: { label?: string; className?: string }) {
   const tc = useTranslations("common");
   return (
     <output
       aria-live="polite"
-      aria-label={message ?? tc("loading")}
-      className={cn(
-        "flex flex-col items-center justify-center gap-4 bg-white",
-        overlay ? "fixed inset-0 z-[9999]" : "min-h-screen w-full",
-        className,
-      )}
+      aria-label={label ?? tc("loading")}
+      className={cn("flex min-h-screen w-full items-center justify-center bg-white", className)}
     >
       <Spinner className="h-14 w-14 text-[#2563EB]" />
-      {message && <p className="text-muted-foreground text-sm">{message}</p>}
     </output>
   );
 }

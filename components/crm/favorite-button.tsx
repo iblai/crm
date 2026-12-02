@@ -2,11 +2,10 @@
 
 import { useTranslations } from "next-intl";
 import { Star } from "lucide-react";
-import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { useFailureText, useToastApiError } from "@/components/crm/people/crm-error";
 import {
-  errorMessage,
   useAddFavoriteMutation,
   useListFavoritesQuery,
   useRemoveFavoriteMutation,
@@ -29,10 +28,11 @@ export function FavoriteButton({
   className?: string;
 }) {
   const t = useTranslations("favorites");
-  const tc = useTranslations("common");
   const { data, error } = useListFavoritesQuery(target);
   const [add, { isLoading: adding }] = useAddFavoriteMutation();
   const [remove, { isLoading: removing }] = useRemoveFavoriteMutation();
+  const toastApiError = useToastApiError();
+  const errorText = useFailureText();
   const existing = data?.results.find((f) => matches(f, target));
   const busy = adding || removing;
 
@@ -41,7 +41,7 @@ export function FavoriteButton({
       if (existing) await remove(existing.id).unwrap();
       else await add(target).unwrap();
     } catch (err) {
-      toast.error(errorMessage(err, tc("errorGeneric")));
+      toastApiError(err);
     }
   };
 
@@ -66,7 +66,7 @@ export function FavoriteButton({
         />
       </TooltipTrigger>
       <TooltipContent side="bottom">
-        {error ? errorMessage(error, tc("errorGeneric")) : existing ? t("remove") : t("add")}
+        {error ? errorText(error) : existing ? t("remove") : t("add")}
       </TooltipContent>
     </Tooltip>
   );

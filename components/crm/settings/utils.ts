@@ -1,8 +1,4 @@
-import { useTranslations } from "next-intl";
-import { toast } from "sonner";
-import { errorMessage, errorStatus } from "@/lib/crm/api";
-
-/** `New Business Pipeline` → `new-business-pipeline`. */
+/** `New Business Pipeline` → `new-business-pipeline`: a code generated from a name. */
 export function slugify(value: string, max = 50): string {
   return value
     .normalize("NFKD")
@@ -14,15 +10,18 @@ export function slugify(value: string, max = 50): string {
     .replace(/-+$/, "");
 }
 
-/**
- * Only CRM Managers (org admins) may change pipelines, stages and lead
- * sources — say so plainly instead of leaking the API's 403 body.
- */
-export function useToastSettingsError() {
-  const tc = useTranslations("common");
-  return (err: unknown) => {
-    toast.error(
-      errorStatus(err) === 403 ? tc("errorForbidden") : errorMessage(err, tc("errorGeneric")),
-    );
-  };
+/** A code as typed: lowercase letters, digits, dashes and underscores, kept as typed (FR-083). */
+export function codeOf(value: string, max = 50): string {
+  return value
+    .toLowerCase()
+    .replace(/[^a-z0-9_-]/g, "")
+    .slice(0, max);
+}
+
+/** A whole number up to `max`, or null for anything else, a blank included (FR-081, FR-082). */
+export function wholeNumber(value: string, max = Infinity): number | null {
+  const text = value.trim();
+  if (!/^\d+$/.test(text)) return null;
+  const n = Number(text);
+  return n <= max ? n : null;
 }

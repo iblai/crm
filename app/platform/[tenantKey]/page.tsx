@@ -15,8 +15,8 @@ import {
   Wallet,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { LoadingScreen } from "@/components/loading-screen";
 import { PageHeader } from "@/components/crm/page-header";
 import { SimpleSelect } from "@/components/crm/simple-select";
 import { StatCard } from "@/components/crm/stat-card";
@@ -49,7 +49,10 @@ export default function HomePage() {
       ? "—"
       : (compact ? formatCompactCurrency : formatCurrency)(Number(value), data.currency, locale);
   // A panel shows its empty state only once its query has answered.
-  const panelSkeleton = <Skeleton className="h-40 w-full rounded-lg" />;
+  const listSpinner = <LoadingScreen className="h-40 min-h-0" />;
+  // The charts' own height, so the lists below stay put.
+  const chartSpinner = <LoadingScreen className="h-56 min-h-0" />;
+  const refetching = data.isFetching && !data.isLoading;
 
   return (
     <>
@@ -123,13 +126,13 @@ export default function HomePage() {
             <>
               {/* ------------------------------------------------- stats */}
               {data.isLoading ? (
-                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-6">
-                  {Array.from({ length: 6 }, (_, i) => (
-                    <Skeleton key={i} className="h-24 rounded-xl" />
-                  ))}
-                </div>
+                // The grid's height: 6, 3, 2 or 1 rows of 108px cards, 12px apart; 124px at 2xl, where a label wraps.
+                <LoadingScreen className="h-177 min-h-0 bg-transparent sm:h-87 lg:h-57 2xl:h-31" />
               ) : (
-                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-6">
+                <div
+                  aria-busy={refetching}
+                  className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-6"
+                >
                   <StatCard
                     label={t("stats.openDeals.label")}
                     labelText={t("stats.openDeals.labelText")}
@@ -176,19 +179,22 @@ export default function HomePage() {
                   <StatCard
                     label={t("stats.dueToday.label")}
                     labelText={t("stats.dueToday.labelText")}
-                    value={data.overview?.activities?.due_today ?? "—"}
-                    hint={t("stats.dueToday.hint", {
-                      count: data.overview?.activities?.overdue ?? 0,
-                    })}
+                    value={data.dueToday ?? "—"}
+                    // An overdue count the user may not read says nothing, never "nothing overdue".
+                    hint={
+                      data.overdue === undefined
+                        ? undefined
+                        : t("stats.dueToday.hint", { count: data.overdue })
+                    }
                     info={t("stats.dueToday.info")}
                     icon={<CalendarClock />}
-                    tone={(data.overview?.activities?.overdue ?? 0) > 0 ? "warning" : "default"}
+                    tone={(data.overdue ?? 0) > 0 ? "warning" : "default"}
                   />
                 </div>
               )}
 
               {/* ------------------------------------------------ charts */}
-              <div className="grid gap-4 lg:grid-cols-2">
+              <div aria-busy={refetching} className="grid gap-4 lg:grid-cols-2">
                 <Panel
                   title={t("panels.byStage.title")}
                   titleText={t("panels.byStage.titleText")}
@@ -202,7 +208,7 @@ export default function HomePage() {
                   linkLabel={t("panels.byStage.link")}
                 >
                   {data.isLoading ? (
-                    panelSkeleton
+                    chartSpinner
                   ) : (
                     <DealsByStageChart data={data.stageBreakdown} currency={data.currency} />
                   )}
@@ -214,7 +220,7 @@ export default function HomePage() {
                   description={t("panels.wonLost.description")}
                 >
                   {data.isLoading ? (
-                    panelSkeleton
+                    chartSpinner
                   ) : (
                     <WonLostChart data={data.wonLostByMonth} currency={data.currency} />
                   )}
@@ -231,7 +237,7 @@ export default function HomePage() {
                   href={href("/activities")}
                 >
                   {data.loading.upNext ? (
-                    panelSkeleton
+                    listSpinner
                   ) : data.errors.upNext ? (
                     <LoadError error={data.errors.upNext} />
                   ) : (
@@ -241,7 +247,7 @@ export default function HomePage() {
                 <div className="grid min-w-0 gap-4">
                   <Panel title={t("panels.recentPeople.title")} href={href("/people")}>
                     {data.loading.people ? (
-                      panelSkeleton
+                      listSpinner
                     ) : data.errors.people ? (
                       <LoadError error={data.errors.people} />
                     ) : (
@@ -250,7 +256,7 @@ export default function HomePage() {
                   </Panel>
                   <Panel title={t("panels.recentDeals.title")} href={href("/deals")}>
                     {data.loading.deals ? (
-                      panelSkeleton
+                      listSpinner
                     ) : data.errors.deals ? (
                       <LoadError error={data.errors.deals} />
                     ) : (

@@ -13,19 +13,20 @@ import {
 } from "@/components/ui/command";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { EntityAvatar } from "@/components/crm/entity-avatar";
+import { useFailureText } from "@/components/crm/people/crm-error";
 import { useDebounced } from "@/hooks/use-debounced";
 import {
-  errorMessage,
+  useGetDealQuery,
   useGetOrganizationQuery,
   useGetPersonQuery,
   useSearchQuery,
 } from "@/lib/crm/api";
 import { cn } from "@/lib/utils";
 
-type Kind = "person" | "organization";
+type Kind = "person" | "organization" | "deal";
 
 /**
- * A combobox over `/api/crm/search/` for one person or organization — the server
+ * A combobox over `/api/crm/search/` for one person, organization or deal — the server
  * matches, so the list is never "the first 100 rows".
  */
 export function SearchPicker({
@@ -44,8 +45,11 @@ export function SearchPicker({
   value: string | null | undefined;
   /** The selected record's name when the caller already has it: shown at once, no lookup. */
   label?: string | null;
-  /** `hit.organization` is the picked person's organization. */
-  onChange: (id: string | null, hit?: { organization?: string | null }) => void;
+  /** `hit.organization` is the picked person's or deal's organization, `hit.person` a deal's person. */
+  onChange: (
+    id: string | null,
+    hit?: { organization?: string | null; person?: string | null },
+  ) => void;
   placeholder?: string;
   disabled?: boolean;
   invalid?: boolean;
@@ -56,6 +60,7 @@ export function SearchPicker({
 }) {
   const t = useTranslations("picker");
   const tc = useTranslations("common");
+  const errorText = useFailureText();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const q = useDebounced(query.trim(), 250);
@@ -68,7 +73,15 @@ export function SearchPicker({
   const organization = useGetOrganizationQuery(value ?? "", {
     skip: kind !== "organization" || !value || !!label,
   });
-  const selectedLabel = label || (kind === "person" ? person.data?.name : organization.data?.name);
+  const deal = useGetDealQuery(Number(value), { skip: kind !== "deal" || !value || !!label });
+  const selectedLabel =
+    label ||
+    (kind === "person"
+      ? person.data?.name
+      : kind === "organization"
+        ? organization.data?.name
+        : deal.data?.title);
+  const unread = person.error || organization.error || deal.error;
   const results =
     kind === "person"
       ? (data?.persons ?? []).map((p) => ({
@@ -76,13 +89,23 @@ export function SearchPicker({
           label: p.name,
           hint: p.primary_email,
           organization: p.organization,
+          person: undefined,
         }))
-      : (data?.organizations ?? []).map((o) => ({
-          id: o.id,
-          label: o.name,
-          hint: undefined,
-          organization: undefined,
-        }));
+      : kind === "organization"
+        ? (data?.organizations ?? []).map((o) => ({
+            id: o.id,
+            label: o.name,
+            hint: undefined,
+            organization: undefined,
+            person: undefined,
+          }))
+        : (data?.deals ?? []).map((d) => ({
+            id: String(d.id),
+            label: d.title,
+            hint: undefined,
+            organization: d.organization,
+            person: d.person,
+          }));
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
@@ -102,8 +125,8 @@ export function SearchPicker({
           className={cn("min-w-0 flex-1 truncate text-left", !value && "text-muted-foreground")}
         >
           {value
-            ? (selectedLabel ?? (person.error || organization.error ? tc("errorGeneric") : "…"))
-            : (placeholder ?? t(kind === "person" ? "person" : "organization"))}
+            ? (selectedLabel ?? (unread ? tc("errorGeneric") : "…"))
+            : (placeholder ?? t(kind))}
         </span>
         <ChevronsUpDown className="text-muted-foreground size-3.5" />
       </PopoverTrigger>
@@ -124,7 +147,7 @@ export function SearchPicker({
                   : isFetching
                     ? t("searching")
                     : error
-                      ? errorMessage(error, tc("errorGeneric"))
+                      ? errorText(error)
                       : t("noMatches")}
               </p>
             ) : null}

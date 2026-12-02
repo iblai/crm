@@ -72,6 +72,10 @@ const ALLOWED_HOST_SUFFIXES: &[&str] = &[
     "127.0.0.1",
 ];
 
+/// A self-hosted platform's domain, set when the shell is built (FR-131).
+#[cfg(not(any(target_os = "ios", target_os = "android")))]
+const PLATFORM_DOMAIN: Option<&str> = option_env!("NEXT_PUBLIC_PLATFORM_BASE_DOMAIN");
+
 /// The URL the window loads: `devUrl` under `tauri dev`, else a URL `frontendDist`.
 fn configured_app_url(config: &tauri::Config) -> Option<Url> {
     if tauri::is_dev() {
@@ -92,7 +96,7 @@ fn configured_app_host(config: &tauri::Config) -> Option<String> {
 }
 
 #[cfg(not(any(target_os = "ios", target_os = "android")))]
-fn allowed_nav(url: &tauri::Url, app_host: Option<&str>) -> bool {
+fn allowed_nav(url: &tauri::Url, app_host: Option<&str>, platform_domain: Option<&str>) -> bool {
     if matches!(url.scheme(), "tauri" | "asset") {
         return true;
     }
@@ -104,7 +108,41 @@ fn allowed_nav(url: &tauri::Url, app_host: Option<&str>) -> bool {
     app_host.is_some_and(|app| app.eq_ignore_ascii_case(&host))
         || ALLOWED_HOST_SUFFIXES
             .iter()
-            .any(|s| host == *s || host.ends_with(&format!(".{s}")))
+            .copied()
+            .chain(platform_domain.map(str::trim).filter(|d| !d.is_empty()))
+            .map(str::to_ascii_lowercase)
+            .any(|s| host == s || host.ends_with(&format!(".{s}")))
+}
+
+// ---------------------------------------------------------------------------
+// Windows and Linux sign-in window: completes on the configured sign-in host
+// ---------------------------------------------------------------------------
+
+/// The sign-in app's host, as the web app reads it: `NEXT_PUBLIC_AUTH_URL`,
+/// else `login.` and the platform domain, else `login.iblai.app` (FR-133).
+#[cfg(not(any(target_os = "ios", target_os = "android", target_os = "macos")))]
+fn sign_in_host(auth_url: Option<&str>, platform_domain: Option<&str>) -> String {
+    auth_url
+        .and_then(|u| Url::parse(u.trim()).ok())
+        .and_then(|u| u.host_str().map(str::to_ascii_lowercase))
+        .or_else(|| {
+            platform_domain
+                .map(str::trim)
+                .filter(|d| !d.is_empty())
+                .map(|d| format!("login.{}", d.to_ascii_lowercase()))
+        })
+        .unwrap_or_else(|| "login.iblai.app".into())
+}
+
+/// A provider's return to the sign-in app: a callback, or a code or token in the query.
+#[cfg(not(any(target_os = "ios", target_os = "android", target_os = "macos")))]
+fn is_sign_in_callback(url: &Url, sign_in_host: &str) -> bool {
+    url.host_str()
+        .is_some_and(|h| h.eq_ignore_ascii_case(sign_in_host))
+        && (url.path().contains("/callback")
+            || url.query().is_some_and(|q| {
+                q.contains("code=") || q.contains("token=") || q.contains("access_token=")
+            }))
 }
 
 // ---------------------------------------------------------------------------
@@ -552,38 +590,6 @@ async fn open_external_url(app: tauri::AppHandle, url: String) -> Result<(), Str
 }
 
 // ---------------------------------------------------------------------------
-// Build-time configuration commands
-//
-// Both values are baked in at `cargo build` time via `option_env!`, so a single
-// codebase can produce differently-configured builds by setting the env vars in
-// the build shell (see build.rs `rerun-if-env-changed`). They default to the
-// "off" value when the env var is unset, so a normal build is unaffected.
-// ---------------------------------------------------------------------------
-
-/// Whether this build may offer in-app purchases. Controlled by the
-/// `IBL_ALLOW_IN_APP_PURCHASE` build-time env (accepts `1`/`true`/`yes`/`on`,
-/// case-insensitive); returns `false` when unset.
-#[tauri::command]
-fn allow_in_app_purchase() -> bool {
-    match option_env!("IBL_ALLOW_IN_APP_PURCHASE") {
-        Some(value) => matches!(
-            value.trim().to_ascii_lowercase().as_str(),
-            "1" | "true" | "yes" | "on"
-        ),
-        None => false,
-    }
-}
-
-/// The organization key this build is locked to, injected at build time via the
-/// `IBL_TENANT` env var. Returns an empty string when unset (normal
-/// multi-organization behaviour); a non-empty value tells the frontend to force the
-/// user onto that organization and hide organization switching.
-#[tauri::command]
-fn get_locked_tenant() -> String {
-    option_env!("IBL_TENANT").unwrap_or("").trim().to_string()
-}
-
-// ---------------------------------------------------------------------------
 // Mobile initialization script: safe area CSS + OAuth interception
 // ---------------------------------------------------------------------------
 
@@ -783,6 +789,7 @@ fn open_oauth_in_popup(url: &str, app_handle: &tauri::AppHandle) -> Result<(), S
     let app = app_handle.clone();
     let app_url = configured_app_url(app_handle.config());
     let app_host = configured_app_host(app_handle.config());
+    let login_host = sign_in_host(option_env!("NEXT_PUBLIC_AUTH_URL"), PLATFORM_DOMAIN);
     WebviewWindowBuilder::new(
         app_handle,
         "oauth-popup",
@@ -801,15 +808,10 @@ fn open_oauth_in_popup(url: &str, app_handle: &tauri::AppHandle) -> Result<(), S
                 return true;
             }
             let host = nav_url.host_str().unwrap_or("");
-            let is_callback = host.eq_ignore_ascii_case("login.iblai.app")
-                && (nav_url.path().contains("/callback")
-                    || nav_url.query().is_some_and(|q| {
-                        q.contains("code=") || q.contains("token=") || q.contains("access_token=")
-                    }));
             let is_app_return = app_host
                 .as_deref()
                 .is_some_and(|app| app.eq_ignore_ascii_case(host));
-            if !(is_callback || is_app_return) {
+            if !(is_sign_in_callback(nav_url, &login_host) || is_app_return) {
                 return true;
             }
         }
@@ -843,11 +845,7 @@ pub fn run() {
         .plugin(tauri_plugin_deep_link::init())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_os::init())
-        .invoke_handler(tauri::generate_handler![
-            open_external_url,
-            allow_in_app_purchase,
-            get_locked_tenant
-        ])
+        .invoke_handler(tauri::generate_handler![open_external_url])
         .setup(|app| {
             // ---- Mobile: deep-link listeners ----
             #[cfg(any(target_os = "ios", target_os = "android"))]
@@ -898,13 +896,21 @@ pub fn run() {
                         let _ = open_oauth_url(&app_handle, url.as_str());
                         return false;
                     }
-                    let allowed = allowed_nav(url, app_host.as_deref());
+                    let allowed = allowed_nav(url, app_host.as_deref(), PLATFORM_DOMAIN);
                     if !allowed {
                         // The origin only: a query can carry the session.
                         println!(
                             "[ibl.ai] blocked navigation: {}/",
                             url.origin().ascii_serialization()
                         );
+                        // Another host is never dropped: the system browser opens it (FR-131).
+                        if url.has_host() {
+                            if let Err(err) =
+                                app_handle.opener().open_url(url.as_str(), None::<&str>)
+                            {
+                                println!("[ibl.ai] the system browser did not open: {err}");
+                            }
+                        }
                     }
                     allowed
                 })
@@ -965,6 +971,61 @@ mod tests {
     }
 
     #[test]
+    fn a_self_hosted_platform_domain_joins_the_allowed_hosts() {
+        let domain = Some("Example.EDU");
+        assert!(allowed_nav(&u("https://learn.example.edu/"), None, domain));
+        assert!(allowed_nav(&u("https://example.edu/"), None, domain));
+        assert!(!allowed_nav(&u("https://notexample.edu/"), None, domain));
+        assert!(!allowed_nav(&u("https://learn.example.edu/"), None, None));
+        assert!(!allowed_nav(&u("about:blank"), None, domain));
+    }
+
+    #[cfg(not(target_os = "macos"))]
+    #[test]
+    fn the_sign_in_host_comes_from_the_build() {
+        use super::sign_in_host;
+        assert_eq!(sign_in_host(None, None), "login.iblai.app");
+        assert_eq!(
+            sign_in_host(Some("https://Login.Example.edu/"), Some("other.org")),
+            "login.example.edu"
+        );
+        assert_eq!(sign_in_host(None, Some("example.edu")), "login.example.edu");
+        assert_eq!(sign_in_host(Some("not a url"), None), "login.iblai.app");
+        assert_eq!(sign_in_host(Some(""), Some(" ")), "login.iblai.app");
+    }
+
+    #[cfg(not(target_os = "macos"))]
+    #[test]
+    fn the_sign_in_window_completes_only_on_the_configured_host() {
+        use super::is_sign_in_callback;
+        let host = "login.example.edu";
+        assert!(is_sign_in_callback(
+            &u("https://login.example.edu/callback"),
+            host
+        ));
+        assert!(is_sign_in_callback(
+            &u("https://LOGIN.example.edu/x?code=1"),
+            host
+        ));
+        assert!(is_sign_in_callback(
+            &u("https://login.example.edu/x?access_token=1"),
+            host
+        ));
+        assert!(!is_sign_in_callback(
+            &u("https://login.example.edu/login?app=crm"),
+            host
+        ));
+        assert!(!is_sign_in_callback(
+            &u("https://login.iblai.app/callback"),
+            host
+        ));
+        assert!(!is_sign_in_callback(
+            &u("https://evil.example.com/callback?code=1"),
+            host
+        ));
+    }
+
+    #[test]
     fn a_sign_in_return_on_either_scheme_lands_on_the_app() {
         let app = u("https://crm.iblai.me/");
         let back = |s: &str| sign_in_return(&u(s), &app).map(|t| t.to_string());
@@ -994,17 +1055,26 @@ mod tests {
     #[test]
     fn the_app_host_the_platform_and_the_webview_origins_are_allowed() {
         let app = Some("my-app.example.com");
-        assert!(allowed_nav(&u("https://my-app.example.com/admin?x=1"), app));
-        assert!(allowed_nav(&u("https://MY-APP.example.com/"), app));
         assert!(allowed_nav(
-            &u("https://login.iblai.app/login?app=custom"),
+            &u("https://my-app.example.com/admin?x=1"),
+            app,
             None
         ));
-        assert!(allowed_nav(&u("https://api.iblai.org/dm/api/"), None));
-        assert!(allowed_nav(&u("https://js.stripe.com/v3/"), None));
-        assert!(allowed_nav(&u("http://localhost:3000/"), None));
-        assert!(allowed_nav(&u("http://tauri.localhost/index.html"), None));
-        assert!(allowed_nav(&u("tauri://localhost/index.html"), None));
+        assert!(allowed_nav(&u("https://MY-APP.example.com/"), app, None));
+        assert!(allowed_nav(
+            &u("https://login.iblai.app/login?app=custom"),
+            None,
+            None
+        ));
+        assert!(allowed_nav(&u("https://api.iblai.org/dm/api/"), None, None));
+        assert!(allowed_nav(&u("https://js.stripe.com/v3/"), None, None));
+        assert!(allowed_nav(&u("http://localhost:3000/"), None, None));
+        assert!(allowed_nav(
+            &u("http://tauri.localhost/index.html"),
+            None,
+            None
+        ));
+        assert!(allowed_nav(&u("tauri://localhost/index.html"), None, None));
     }
 
     #[test]
@@ -1012,15 +1082,17 @@ mod tests {
         let app = Some("my-app.example.com");
         assert!(!allowed_nav(
             &u("https://evil.example.com/?r=.iblai.app"),
-            app
+            app,
+            None
         ));
         assert!(!allowed_nav(
             &u("https://my-app.example.com.evil.net/"),
-            app
+            app,
+            None
         ));
-        assert!(!allowed_nav(&u("https://notiblai.app/"), None));
-        assert!(!allowed_nav(&u("https://evil.example.com/"), None));
-        assert!(!allowed_nav(&u("about:blank"), None));
-        assert!(!allowed_nav(&u("data:text/html,hi"), None));
+        assert!(!allowed_nav(&u("https://notiblai.app/"), None, None));
+        assert!(!allowed_nav(&u("https://evil.example.com/"), None, None));
+        assert!(!allowed_nav(&u("about:blank"), None, None));
+        assert!(!allowed_nav(&u("data:text/html,hi"), None, None));
     }
 }

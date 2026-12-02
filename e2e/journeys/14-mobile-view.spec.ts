@@ -4,11 +4,12 @@
  * Every page without sideways overflow, the sidebar sheet, the search
  * palette taking over from the sheet, the dashboard actions, a tall dialog
  * on a short screen, document scrolling under a touch, and the sheet's
- * Admin mode switch.
+ * Admin mode switch, then every page beyond the lists.
  */
 import { test, expect } from "../fixtures/crm-test";
-import { PAGES } from "../fixtures/test-data";
+import { APP_HOST, PAGES, stamp } from "../fixtures/test-data";
 import { expectNoSidewaysOverflow, platformUrl } from "../utils/app";
+import { makeRecords } from "../utils/records";
 
 test.describe("Journey 14: Mobile View — Admin", () => {
   test("mob-01: every page fits a phone without sideways overflow", async ({ shell, page }) => {
@@ -107,5 +108,37 @@ test.describe("Journey 14: Mobile View — touch pass", () => {
     await expect(
       page.getByText("Deals that are neither won nor lost yet.").filter({ visible: true }),
     ).toBeVisible();
+  });
+});
+
+test.describe("Journey 14: Mobile View — beyond the lists", () => {
+  test("mob-09: every record page, onboarding, the preview, the sign-in landings, /join, the notices and not-found fit a phone", async ({
+    shell,
+    page,
+    lists,
+    dialogs,
+  }) => {
+    test.setTimeout(420_000);
+    const org = encodeURIComponent(await shell.goto(""));
+    const records = await makeRecords(page, lists, dialogs);
+    for (const path of [
+      ...Object.values(records),
+      `/platform/${org}/onboarding`,
+      // A platform the admin doesn't belong to: its preview.
+      `/platform/e2e-nowhere-${stamp()}`,
+      "/sso-login-complete",
+      "/mobile-sso-login",
+      "/join",
+      "/error/400",
+      "/error/403",
+      "/error/404",
+      "/error/418",
+      "/no-such-page",
+      `/platform/${org}/no-such-page`,
+    ]) {
+      await page.goto(`${APP_HOST}${path}`);
+      await page.waitForLoadState("networkidle", { timeout: 15_000 }).catch(() => {});
+      await expectNoSidewaysOverflow(page);
+    }
   });
 });

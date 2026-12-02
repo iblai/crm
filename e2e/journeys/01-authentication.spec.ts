@@ -7,7 +7,7 @@
  */
 import { test, expect } from "../fixtures/crm-test";
 import { APP_HOST } from "../fixtures/test-data";
-import { gotoHome, orgFromUrl } from "../utils/app";
+import { gotoHome, heading, orgFromUrl } from "../utils/app";
 
 const MAIN = process.env.NEXT_PUBLIC_MAIN_TENANT_KEY || "main";
 // Answers a navigation the test only inspects; a 204 never commits, and a click waits for it.
@@ -97,6 +97,45 @@ test.describe("Journey 1: Authentication — Admin", () => {
     await page.waitForURL(/\/login\/complete\?/, { timeout: 30_000 });
     expect(new URL(page.url()).searchParams.get("tenant")).toBe(own);
   });
+
+  test("auth-13: admin returns from sign-in with a malformed saved path and reaches home", async ({
+    page,
+  }) => {
+    const own = await gotoHome(page);
+    // The landing stores what the sign-in app hands it: here, the session this run holds.
+    const data = await page.evaluate((path) => {
+      const keys = ["axd_token", "axd_token_expires", "dm_token", "dm_token_expires", "tenant"];
+      const session: Record<string, string> = {};
+      for (const key of [...keys, "tenants", "current_tenant", "userData", "edx_jwt_token"]) {
+        const value = localStorage.getItem(key);
+        if (value !== null) session[key] = value;
+      }
+      localStorage.setItem("redirect-to", path);
+      return JSON.stringify(session);
+    }, "/platform/%E0%A4%A/people");
+    await page.goto(`${APP_HOST}/sso-login-complete?data=${encodeURIComponent(data)}`);
+    await page.waitForURL((url) => url.pathname === `/platform/${encodeURIComponent(own)}`, {
+      timeout: 60_000,
+    });
+    await expect(heading(page, "Home")).toBeVisible({ timeout: 60_000 });
+  });
+
+  test("auth-14: admin whose remembered platform they have left lands on one they belong to", async ({
+    page,
+  }) => {
+    const own = await gotoHome(page);
+    const left = `e2e-left-${Date.now().toString(36)}`;
+    await page.evaluate((key) => {
+      localStorage.setItem("tenant", key);
+      localStorage.setItem("current_tenant", JSON.stringify({ key, org: key, is_admin: true }));
+    }, left);
+    await page.goto(APP_HOST);
+    await page.waitForURL((url) => url.pathname === `/platform/${encodeURIComponent(own)}`, {
+      timeout: 60_000,
+    });
+    await expect(heading(page, "Home")).toBeVisible({ timeout: 60_000 });
+    expect(page.url()).not.toContain(left);
+  });
 });
 
 test.describe("Journey 1: Authentication — Unauthenticated", () => {
@@ -113,17 +152,17 @@ test.describe("Journey 1: Authentication — Unauthenticated", () => {
     expect(new URL(page.url()).origin).not.toBe(new URL(APP_HOST).origin);
   });
 
-  test("auth-05: /join shows the create-your-organization notice", async ({ page }) => {
+  test("auth-05: /join shows the create-your-platform notice", async ({ page }) => {
     await page.goto(`${APP_HOST}/join`);
-    await expect(
-      page.getByRole("heading", { level: 1, name: "Create your organization" }),
-    ).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByRole("heading", { level: 1, name: "Create your platform" })).toBeVisible(
+      { timeout: 30_000 },
+    );
     await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
     // Never clicked: it leads to the checkout.
-    await expect(page.getByRole("button", { name: "Create your organization" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Create your platform" })).toBeVisible();
   });
 
-  test("auth-10: /join's Create your organization opens the $0 checkout that returns to this app", async ({
+  test("auth-10: /join's Create your platform opens the $0 checkout that returns to this app", async ({
     page,
   }) => {
     const appUrl = (process.env.NEXT_PUBLIC_APP_URL || "https://crm.iblai.me").replace(/\/+$/, "");
@@ -134,7 +173,7 @@ test.describe("Journey 1: Authentication — Unauthenticated", () => {
       return route.fulfill(stub);
     });
     await page.goto(`${APP_HOST}/join`);
-    await page.getByRole("button", { name: "Create your organization" }).click();
+    await page.getByRole("button", { name: "Create your platform" }).click();
     await expect
       .poll(() => checkout)
       .toContain("/api/service/stripe/checkout/redirect/credits-free-plan/");
@@ -149,7 +188,7 @@ test.describe("Journey 1: Authentication — Unauthenticated", () => {
   test("auth-06: the 403 and 404 pages name the problem and offer a way home", async ({ page }) => {
     await page.goto(`${APP_HOST}/error/403`);
     await expect(
-      page.getByRole("heading", { level: 1, name: "No access to this organization" }),
+      page.getByRole("heading", { level: 1, name: "No access to this platform" }),
     ).toBeVisible({ timeout: 30_000 });
     await expect(page.getByText("Error 403")).toBeVisible();
     await expect(page.getByRole("link", { name: "Go home" })).toBeVisible();

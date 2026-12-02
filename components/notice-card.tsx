@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import type { ReactNode } from "react";
+import { useTranslations } from "next-intl";
 import { useDocumentTitle } from "@/components/crm/breadcrumbs";
 import { cn } from "@/lib/utils";
 
@@ -24,13 +25,14 @@ export function NoticeCard({
   body: string;
   children?: ReactNode;
 }) {
+  const tc = useTranslations("common");
   useDocumentTitle(title);
   return (
     <main className="flex min-h-screen items-center justify-center bg-[var(--sidebar-bg,#fafbfc)] p-8">
       <div className="w-full max-w-md rounded-xl border border-[var(--border-color)] bg-white p-8 text-center shadow-sm">
         <Image
           src="/images/iblai-logo.png"
-          alt="ibl.ai"
+          alt={tc("logoAlt")}
           width={120}
           height={40}
           className="mx-auto h-8 w-auto"

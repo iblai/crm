@@ -15,7 +15,6 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@iblai/iblai-js/web-containers";
 import {
   Dialog,
@@ -31,7 +30,10 @@ import { LoadError } from "@/components/crm/load-error";
 import { InfoTip } from "@/components/crm/info-tip";
 import { ConfirmDialog } from "@/components/crm/confirm-dialog";
 import { InlineText } from "@/components/crm/inline-field";
-import { slugify, useToastSettingsError } from "@/components/crm/settings/utils";
+import { PaginationBar } from "@/components/crm/pagination-bar";
+import { useToastApiError } from "@/components/crm/people/crm-error";
+import { codeOf, slugify } from "@/components/crm/settings/utils";
+import { LoadingScreen } from "@/components/loading-screen";
 import {
   useCreateLeadSourceMutation,
   useDeleteLeadSourceMutation,
@@ -41,15 +43,22 @@ import {
 import { formatDate, truncate } from "@/lib/crm/format";
 import type { LeadSource } from "@/lib/crm/types";
 
+/** The lead sources' page, as the platform's lists page. */
+const PAGE_SIZE = 50;
+
 export function LeadSourcesTab() {
   const t = useTranslations("settings");
   const tc = useTranslations("common");
-  const { data, isLoading, error } = useListLeadSourcesQuery({ page_size: 100 });
+  const [page, setPage] = useState(1);
+  const { data, isLoading, isFetching, error } = useListLeadSourcesQuery({
+    page,
+    page_size: PAGE_SIZE,
+  });
   const [creating, setCreating] = useState(false);
   const sources = data?.results ?? [];
 
   return (
-    <div className="flex flex-col gap-3">
+    <div className="flex flex-col gap-3" aria-busy={(isFetching && !isLoading) || undefined}>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-muted-foreground flex items-center gap-1 text-sm">
           {t("sources.intro")}
@@ -68,11 +77,7 @@ export function LeadSourcesTab() {
       </div>
 
       {isLoading ? (
-        <div className="space-y-2">
-          {[0, 1, 2].map((i) => (
-            <Skeleton key={i} className="h-11 w-full rounded-lg" />
-          ))}
-        </div>
+        <LoadingScreen className="h-48 min-h-0" />
       ) : error ? (
         <LoadError error={error} />
       ) : sources.length === 0 ? (
@@ -103,6 +108,16 @@ export function LeadSourcesTab() {
               ))}
             </TableBody>
           </Table>
+          {data?.next_page || data?.previous_page ? (
+            <PaginationBar
+              data={data}
+              page={page}
+              pageSize={PAGE_SIZE}
+              onPageChange={setPage}
+              label={t("sources.paginationLabel", { count: data.count })}
+              className="md:px-4"
+            />
+          ) : null}
         </div>
       )}
 
@@ -115,7 +130,7 @@ function LeadSourceRow({ source }: { source: LeadSource }) {
   const t = useTranslations("settings");
   const tc = useTranslations("common");
   const locale = useLocale();
-  const toastSettingsError = useToastSettingsError();
+  const toastSettingsError = useToastApiError();
   const [update] = useUpdateLeadSourceMutation();
   const [remove, { isLoading: removing }] = useDeleteLeadSourceMutation();
   const [confirm, setConfirm] = useState(false);
@@ -196,7 +211,7 @@ function LeadSourceDialog({
 }) {
   const t = useTranslations("settings");
   const tc = useTranslations("common");
-  const toastSettingsError = useToastSettingsError();
+  const toastSettingsError = useToastApiError();
   const [create, { isLoading }] = useCreateLeadSourceMutation();
   const [name, setName] = useState("");
   const [code, setCode] = useState("");
@@ -254,21 +269,27 @@ function LeadSourceDialog({
               className="h-8 text-sm"
               aria-invalid={touched && !name.trim()}
             />
+            {touched && !name.trim() ? (
+              <p className="text-destructive text-xs">{t("nameRequired")}</p>
+            ) : null}
           </div>
           <div className="grid gap-1.5">
             <Label htmlFor="source-code">{t("code")}</Label>
             <Input
               id="source-code"
-              maxLength={64}
+              maxLength={50}
               value={code}
               onChange={(e) => {
                 setCodeTouched(true);
-                setCode(slugify(e.target.value));
+                setCode(codeOf(e.target.value));
               }}
               placeholder={t("sources.codeExample")}
               className="h-8 font-mono text-sm"
               aria-invalid={touched && !code.trim()}
             />
+            {touched && !code.trim() ? (
+              <p className="text-destructive text-xs">{t("codeRequired")}</p>
+            ) : null}
           </div>
         </div>
 
