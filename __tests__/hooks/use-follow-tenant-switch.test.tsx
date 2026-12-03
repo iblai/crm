@@ -7,32 +7,41 @@ const original = window.location;
 
 beforeEach(() => {
   assign.mockClear();
+  localStorage.clear();
   Object.defineProperty(window, "location", { value: { ...original, assign }, configurable: true });
 });
 afterEach(() => {
   Object.defineProperty(window, "location", { value: original, configurable: true });
 });
 
-/** What another tab's write looks like here: a storage event. */
-const stored = (key: string, newValue: string | null) =>
-  window.dispatchEvent(new StorageEvent("storage", { key, newValue }));
+/** Another tab's write, as this tab sees it: the shared value changes, then a storage event. */
+function written(key: string, value: string | null) {
+  if (value === null) localStorage.removeItem(key);
+  else localStorage.setItem(key, value);
+  window.dispatchEvent(new StorageEvent("storage", { key, newValue: value }));
+}
 
 describe("useFollowTenantSwitch", () => {
-  it("follows another tab to the platform it switched to", () => {
+  it("follows another tab once its sign-in on the other platform has finished", () => {
     renderHook(() => useFollowTenantSwitch("acme"));
-    stored("tenant", "globex");
+    written("tenant", "globex");
+    expect(assign).not.toHaveBeenCalled();
+    written("dm_token", "new-token");
     expect(assign).toHaveBeenCalledWith("/platform/globex");
   });
 
-  it("stays for its own platform, a cleared key, other keys, and outside a platform", () => {
+  it("stays for a new token on its own platform, a removed token, and outside a platform", () => {
     const { unmount } = renderHook(() => useFollowTenantSwitch("acme"));
-    stored("tenant", "acme");
-    stored("tenant", null);
-    stored("dm_token", "x");
+    written("tenant", "acme");
+    written("dm_token", "refreshed");
+    written("dm_token", null);
+    localStorage.removeItem("tenant");
+    written("dm_token", "no-platform");
     unmount();
-    stored("tenant", "globex");
+    written("tenant", "globex");
+    written("dm_token", "after-unmount");
     renderHook(() => useFollowTenantSwitch(""));
-    stored("tenant", "globex");
+    written("dm_token", "outside");
     expect(assign).not.toHaveBeenCalled();
   });
 });
