@@ -1,4 +1,4 @@
-import { screen, within } from "@testing-library/react";
+import { cleanup, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { DealCard, isOverdue } from "@/components/crm/deals/deal-card";
@@ -110,7 +110,27 @@ describe("OwnerAvatar", () => {
         <OwnerAvatar ownerId={null} />
       </>,
     );
-    expect(screen.getByText("U#")).toBeDefined();
+    expect(screen.getByText("US")).toBeDefined();
     expect(screen.getByText("?")).toBeDefined();
+  });
+});
+
+describe("DealCard for a role that can't move deals (FR-004)", () => {
+  it("shows the card without the grip or Move to…", () => {
+    const card = (canWrite: () => boolean) =>
+      renderWithProviders(
+        <DealCard deal={deal()} personName="Ada Lovelace" stages={STAGES} onMove={() => {}} />,
+        { path: "/platform/acme/deals", params: { tenantKey: "acme" }, canWrite },
+      );
+    const grip = () => document.querySelector(".lucide-grip-vertical");
+    const move = () => screen.queryByRole("button", { name: "Move deal to another stage" });
+    card(() => true);
+    expect(grip()).not.toBeNull();
+    expect(move()).not.toBeNull();
+    cleanup();
+    card(() => false);
+    expect(screen.getByText("Ada Lovelace")).toBeDefined();
+    expect(grip()).toBeNull();
+    expect(move()).toBeNull();
   });
 });

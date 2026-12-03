@@ -23,6 +23,7 @@ import { useCreateTagMutation, useListTagsQuery } from "@/lib/crm/api";
 import type { Tag, TagChip as TagChipType } from "@/lib/crm/types";
 import { cn } from "@/lib/utils";
 import { truncate } from "@/lib/crm/format";
+import { useCanWrite } from "@/components/crm/write-access";
 
 /** Tag.name's limit on the platform (FR-045). */
 const NAME_MAX = 64;
@@ -54,6 +55,7 @@ export function TagPicker({
   // The platform's tag count picks the next palette colour; the same read as the first page.
   const { data: firstPage } = useListTagsQuery(undefined, { skip: !open });
   const [createTag, { isLoading: creating }] = useCreateTagMutation();
+  const mayCreate = useCanWrite("tags");
   const toastApiError = useToastApiError();
   const errorText = useFailureText();
 
@@ -127,7 +129,11 @@ export function TagPicker({
                 value={query}
                 onValueChange={setQuery}
               />
-              <CommandList>
+              {/* Above the list, which holds only options; with none, it hides (FR-116). */}
+              {found.length ? null : (
+                <p className="text-muted-foreground px-3 py-6 text-center text-sm">{status}</p>
+              )}
+              <CommandList hidden={!found.length && !(mayCreate && q && settled && !exact)}>
                 {found.length ? (
                   <CommandGroup>
                     {found.map((t) => (
@@ -148,11 +154,8 @@ export function TagPicker({
                       </CommandItem>
                     ))}
                   </CommandGroup>
-                ) : (
-                  // Outside CommandEmpty: cmdk hides that while the Create row is mounted.
-                  <p className="text-muted-foreground px-3 py-6 text-center text-sm">{status}</p>
-                )}
-                {q && settled && !exact ? (
+                ) : null}
+                {mayCreate && q && settled && !exact ? (
                   <>
                     <CommandSeparator />
                     <CommandGroup>

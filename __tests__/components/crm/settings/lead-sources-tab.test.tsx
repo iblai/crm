@@ -274,7 +274,7 @@ describe("LeadSourcesTab", () => {
   it("keeps the confirmation open when the platform refuses the delete", async () => {
     const user = userEvent.setup();
     show(undefined, {
-      [`DELETE ${CRM}/lead-sources/1/`]: { status: 500, body: { detail: "Try again later." } },
+      [`DELETE ${CRM}/lead-sources/1/`]: { status: 400, body: { detail: "Try again later." } },
     });
     await screen.findByRole("table");
     await user.click(screen.getByRole("button", { name: "Delete lead source Website" }));

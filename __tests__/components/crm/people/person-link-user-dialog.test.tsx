@@ -96,9 +96,19 @@ describe("PersonLinkUserDialog", () => {
     await waitFor(() => expect(sent).toEqual(['POST /persons/p-1/link-user/ {"user_id":4821}']));
   });
 
-  it("starts on the user the person is linked to", () => {
+  it("starts on the user the person is linked to, saying so, and sends nothing to link them again (ppl-26)", async () => {
+    const user = userEvent.setup();
     show({ pending: true }, grace({ platform_user: 42 }));
     expect(screen.getByRole("combobox", { name: "Member" }).textContent).toBe("User #42");
+    expect(screen.getByRole("status").textContent).toBe(
+      "Grace Hopper is already linked to this member.",
+    );
+    expect(submit().hasAttribute("disabled")).toBe(true);
+    await user.type(manual(), "42{Enter}");
+    expect(sent).toEqual([]);
+    await user.clear(manual());
+    await user.type(manual(), "9");
+    expect(screen.queryByRole("status")).toBeNull();
     expect(submit().hasAttribute("disabled")).toBe(false);
   });
 
@@ -113,7 +123,7 @@ describe("PersonLinkUserDialog", () => {
       { status: 403, body: { detail: "No UserPlatformLink for this user." } },
       "Not a member of this platform yet — invite them instead.",
     ],
-    ["the link fails otherwise", { status: 500 }, "Could not link this person"],
+    ["the link fails otherwise", { status: 400 }, "Could not link this person"],
   ])("says so, and stays open, when %s", async (_, link, message) => {
     const user = userEvent.setup();
     show(link as Reply);

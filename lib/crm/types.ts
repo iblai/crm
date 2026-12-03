@@ -375,6 +375,8 @@ export interface CrmApiError {
   status: number | string;
   detail: string;
   data?: unknown;
+  /** The HTTP status behind a body that wasn't JSON (`PARSING_ERROR`, a gateway's HTML page). */
+  originalStatus?: number;
 }
 
 export interface SearchResponse {

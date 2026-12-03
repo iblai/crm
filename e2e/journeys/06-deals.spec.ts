@@ -13,6 +13,7 @@ import { confirm, dialog, esc, field, pickOption } from "../utils/app";
 import type { Dialogs } from "../page-objects/dialogs.page";
 import type { SettingsPage } from "../page-objects/settings.page";
 import type { Shell } from "../page-objects/shell.page";
+import { makeRecords } from "../utils/records";
 
 test.describe.configure({ mode: "serial" });
 
@@ -592,3 +593,87 @@ async function withStagelessPipeline(
     await expect(shell.toast("Pipeline deleted")).toBeVisible({ timeout: 20_000 });
   }
 }
+
+test.describe("Journey 6: Deals — QA pass 1", () => {
+  test("deal-25: admin's deal page offers New deal's currencies, the configured default first", async ({
+    page,
+    lists,
+    dialogs,
+    record,
+  }) => {
+    const options = () => page.getByRole("option").allInnerTexts();
+    const deals = lists("deals");
+    await deals.goto();
+    await deals.newButton.click();
+    await dialogs.deal.getByRole("combobox", { name: "Currency" }).click();
+    await expect(page.getByRole("option").first()).toBeVisible();
+    const offered = await options();
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("Escape");
+    expect(offered.length).toBeGreaterThan(1);
+
+    const { deal } = await makeRecords(page, lists, dialogs);
+    await page.goto(deal);
+    await record.field("Currency").getByRole("combobox").click();
+    await expect(page.getByRole("option").first()).toBeVisible();
+    expect(await options()).toEqual(offered);
+    await page.keyboard.press("Escape");
+  });
+
+  test("deal-23: admin's cleared, negative or thirteen-digit Value is refused where it is typed, and nothing is sent", async ({
+    page,
+    lists,
+    dialogs,
+    record,
+  }) => {
+    const { deal } = await makeRecords(page, lists, dialogs);
+    await page.goto(deal);
+    const patches: string[] = [];
+    page.on("request", (r) => {
+      if (r.method() === "PATCH" && /\/api\/crm\/deals\//.test(r.url())) patches.push(r.url());
+    });
+    const row = record.field("Value");
+    const tooBig = "Enter 0 or more, with at most twelve digits before the point.";
+    for (const [text, why] of [
+      ["", "This can’t be empty."],
+      ["-5", tooBig],
+      ["1234567890123", tooBig],
+    ]) {
+      await row.locator("dd").getByRole("button").first().click();
+      const box = row.locator("input");
+      await box.fill(text);
+      await box.press("Enter");
+      await expect(row.getByText(why)).toBeVisible();
+      await box.press("Escape");
+    }
+    expect(patches).toEqual([]);
+  });
+
+  test("deal-24: admin's Reopen names the stage the deal left and returns it there", async ({
+    page,
+    lists,
+    dialogs,
+    record,
+    shell,
+  }) => {
+    const { deal } = await makeRecords(page, lists, dialogs);
+    await page.goto(deal);
+    const steps = page.getByRole("navigation", { name: "Pipeline stage" }).getByRole("button");
+    const second = steps.nth(1);
+    // "Qualified 25%: move this deal here" → the stage's name alone.
+    const left = ((await second.getAttribute("aria-label")) ?? "")
+      .split(":")[0]
+      .replace(/ \d+%$/, "");
+    await second.click();
+    await expect(shell.toast(`Moved to ${left}`)).toBeVisible({ timeout: 20_000 });
+    await record.win();
+    await page.getByRole("button", { name: "Reopen", exact: true }).click();
+    const question = page.getByRole("alertdialog", { name: "Reopen this deal?" });
+    await expect(question).toContainText(`“${left}”`);
+    await question.getByRole("button", { name: "Reopen", exact: true }).click();
+    await expect(shell.toast("Deal reopened")).toBeVisible({ timeout: 20_000 });
+    await expect(steps.and(page.locator('[aria-current="step"]'))).toHaveAccessibleName(
+      new RegExp(`^${left}\\b`),
+    );
+  });
+});

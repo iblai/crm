@@ -18,12 +18,15 @@ export function StageStepper({
   status,
   onSelect,
   disabled,
+  readOnly,
 }: {
   pipeline?: Pipeline;
   currentStageId?: number;
   status: DealStatus;
   onSelect: (stage: PipelineStage) => void;
   disabled?: boolean;
+  /** The stages without a move, for a role that can't move one (FR-004). */
+  readOnly?: boolean;
 }) {
   const t = useTranslations("deals");
   const stages = sortStages(pipeline?.stages ?? []);
@@ -53,25 +56,28 @@ export function StageStepper({
           ? probability === null
             ? t("stepper.current", named)
             : t("stepper.currentWithProbability", { ...named, probability })
-          : terminalWon
-            ? t("stepper.closeWon", named)
-            : terminalLost
-              ? t("stepper.closeLost", named)
-              : probability === null
-                ? t("stepper.move", named)
-                : t("stepper.moveWithProbability", { ...named, probability });
+          : readOnly
+            ? stage.name
+            : terminalWon
+              ? t("stepper.closeWon", named)
+              : terminalLost
+                ? t("stepper.closeLost", named)
+                : probability === null
+                  ? t("stepper.move", named)
+                  : t("stepper.moveWithProbability", { ...named, probability });
         return (
           <Tooltip key={stage.id}>
             <TooltipTrigger
               render={
                 <button
                   type="button"
-                  disabled={disabled}
+                  disabled={disabled || readOnly}
                   onClick={() => onSelect(stage)}
                   aria-current={isCurrent ? "step" : undefined}
                   aria-label={hint}
                   className={cn(
-                    "relative inline-flex min-w-0 shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium transition-colors disabled:opacity-60",
+                    "relative inline-flex min-w-0 shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium transition-colors",
+                    !readOnly && "disabled:opacity-60",
                     i > 0 &&
                       "before:absolute before:top-1/2 before:-left-1 before:h-px before:w-1 before:-translate-y-1/2 before:bg-gray-200",
                     isCurrent && terminalWon && "bg-emerald-600 text-white shadow-sm",

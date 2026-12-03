@@ -46,7 +46,9 @@ export function PersonLinkUserDialog({
   }, [open, person.platform_user]);
 
   const userId = Number(manualId || selected);
-  const valid = Number.isFinite(userId) && userId > 0;
+  // The member already linked: linking again would change nothing (FR-038).
+  const same = userId === person.platform_user;
+  const valid = Number.isFinite(userId) && userId > 0 && !same;
 
   const submit = async () => {
     if (!valid) return;
@@ -106,6 +108,12 @@ export function PersonLinkUserDialog({
             />
             <p className="text-muted-foreground text-xs">{t("linkUser.manualHint")}</p>
           </div>
+
+          {same ? (
+            <output className="text-muted-foreground block text-xs">
+              {t("linkUser.sameUser", { name: person.name })}
+            </output>
+          ) : null}
 
           <DialogFooter className="mt-1">
             <DialogClose render={<Button variant="outline" type="button" />}>

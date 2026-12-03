@@ -60,6 +60,7 @@ import {
   useCreateStageMutation,
   useDeletePipelineMutation,
   useDeleteStageMutation,
+  useLazyListDealsQuery,
   useListPipelinesQuery,
   useListStagesQuery,
   useUpdatePipelineMutation,
@@ -521,7 +522,10 @@ function StageRow({
   const terminalOptions = useTerminalOptions(taken);
   const [updateStage] = useUpdateStageMutation();
   const [removeStage, { isLoading: removing }] = useDeleteStageMutation();
+  const [countDeals] = useLazyListDealsQuery();
   const [confirm, setConfirm] = useState(false);
+  // Deals still in the stage when its outcome was changed: their status follows it (FR-082).
+  const [held, setHeld] = useState(0);
   const terminal = terminalOf(stage);
   const probability = Math.max(0, Math.min(100, stage.probability ?? 0));
 
@@ -532,6 +536,18 @@ function StageRow({
       toastSettingsError(err);
       return false;
     }
+  };
+
+  const changeOutcome = async (next: Terminal) => {
+    if (next === terminal) return;
+    setHeld(0);
+    try {
+      const { count } = await countDeals({ stage: stage.id, page_size: 1 }).unwrap();
+      if (count > 0) return setHeld(count);
+    } catch (err) {
+      return toastSettingsError(err);
+    }
+    await patch(terminalBody(next));
   };
 
   return (
@@ -604,7 +620,7 @@ function StageRow({
           <TooltipTrigger render={<div className="w-32 shrink-0" />}>
             <SimpleSelect
               value={terminal}
-              onChange={(v) => void patch(terminalBody(v as Terminal))}
+              onChange={(v) => void changeOutcome(v as Terminal)}
               options={terminalOptions}
               size="sm"
               aria-label={t("stages.outcomeOf", { name: stage.name })}
@@ -635,6 +651,12 @@ function StageRow({
           <TooltipContent side="left">{t("stages.deleteHint")}</TooltipContent>
         </Tooltip>
       </div>
+
+      {held ? (
+        <p role="alert" className="text-destructive w-full text-xs">
+          {t("stages.outcomeHeld", { count: held })}
+        </p>
+      ) : null}
 
       <ConfirmDialog
         open={confirm}

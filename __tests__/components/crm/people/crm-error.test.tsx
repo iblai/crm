@@ -49,10 +49,17 @@ describe("useToastApiError and useFailureText", () => {
   it("keep the DM's words, else the caller's fallback, else the generic one", async () => {
     await fail({ status: 400, detail: "Name: This can’t be empty." });
     expect(failure).toHaveBeenLastCalledWith("Name: This can’t be empty.");
-    await fail({ status: 500, detail: "" }, "Couldn’t move the deal");
+    await fail({ status: 400, detail: "" }, "Couldn’t move the deal");
     expect(failure).toHaveBeenLastCalledWith("Couldn’t move the deal");
-    await fail({ status: 500, detail: "" });
+    await fail({ status: 400, detail: "" });
     expect(failure).toHaveBeenLastCalledWith("Something went wrong");
+  });
+
+  it("say the platform couldn’t do it and nothing changed, for any 5xx (err-08)", async () => {
+    await fail({ status: "PARSING_ERROR", originalStatus: 502, detail: "" }, "Couldn’t mark it");
+    expect(failure).toHaveBeenLastCalledWith(
+      "The platform couldn’t do that, so nothing changed. Try again.",
+    );
   });
 
   it("stay quiet on a sample write, which the upgrade dialog answers (FR-100)", async () => {

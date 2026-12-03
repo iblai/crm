@@ -5,8 +5,9 @@
  * Record 404s log a console error by design; journey 16 excludes them.
  */
 import { test, expect } from "../fixtures/crm-test";
-import { personName } from "../fixtures/test-data";
+import { activityTitle, personName } from "../fixtures/test-data";
 import { platformUrl } from "../utils/app";
+import { makeRecords } from "../utils/records";
 
 test.describe("Journey 15: Error States — Admin", () => {
   test("err-01: an unknown person shows the not-found state", async ({ shell, page, record }) => {
@@ -141,5 +142,40 @@ test.describe("Journey 15: Error States — offline", () => {
     }
     await expect(page.getByText("Couldn’t load this")).toHaveCount(0, { timeout: 20_000 });
     await expect(people.main.getByText("No one matches “zz-offline”")).toBeVisible();
+  });
+});
+
+test.describe("Journey 15: Error States — QA pass 1", () => {
+  test("err-08: admin's save the platform itself fails on says it couldn't, nothing changed, and the control tries again", async ({
+    page,
+    lists,
+    dialogs,
+    record,
+    shell,
+  }) => {
+    const { person } = await makeRecords(page, lists, dialogs);
+    await page.goto(person);
+    const title = activityTitle();
+    await record.log(title);
+    const row = record.timelineRow(title);
+    // A logged note is done from the start: its control marks it not done.
+    const undo = row.getByRole("button", { name: "Mark as not done" });
+    await expect(undo).toBeVisible({ timeout: 20_000 });
+    // A gateway's HTML page in place of the platform's answer.
+    await page.route(/\/api\/crm\/activities\/\d+\/$/, (route) =>
+      route.request().method() === "PATCH"
+        ? route.fulfill({ status: 502, contentType: "text/html", body: "<h1>Bad gateway</h1>" })
+        : route.continue(),
+    );
+    await undo.click();
+    await expect(
+      shell.toast("The platform couldn’t do that, so nothing changed. Try again."),
+    ).toBeVisible({ timeout: 20_000 });
+    await expect(undo).toBeEnabled();
+    await page.unrouteAll({ behavior: "ignoreErrors" });
+    await undo.click();
+    await expect(row.getByRole("button", { name: "Mark as done" })).toBeVisible({
+      timeout: 20_000,
+    });
   });
 });

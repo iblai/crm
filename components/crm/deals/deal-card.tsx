@@ -23,6 +23,7 @@ import { useSession } from "@/hooks/use-session";
 import { formatCurrency, formatDate, toDate } from "@/lib/crm/format";
 import type { Deal, DealStatus, PipelineStage } from "@/lib/crm/types";
 import { cn } from "@/lib/utils";
+import { useCanWrite } from "@/components/crm/write-access";
 
 /** Past its expected close date while still open. Kept out of render bodies. */
 export function isOverdue(expected?: string | null, status?: DealStatus) {
@@ -72,8 +73,9 @@ export function DealCard({
   const shortDue = formatDate(deal.expected_close_date, locale, { month: "short", day: "numeric" });
   const fullDue = formatDate(deal.expected_close_date, locale);
   const overdue = isOverdue(deal.expected_close_date, deal.status);
+  const movable = useCanWrite("deals");
   const others = (stages ?? []).filter((s) => s.id !== deal.stage);
-  const showMenu = others.length > 0 && !!onMove && !overlay;
+  const showMenu = movable && others.length > 0 && !!onMove && !overlay;
 
   return (
     <div
@@ -95,7 +97,9 @@ export function DealCard({
         )}
       >
         <span className="flex items-start gap-1.5">
-          <GripVertical className="mt-0.5 size-3.5 shrink-0 text-gray-300 opacity-0 transition-opacity group-hover/card:opacity-100 pointer-coarse:opacity-100" />
+          {movable ? (
+            <GripVertical className="mt-0.5 size-3.5 shrink-0 text-gray-300 opacity-0 transition-opacity group-focus-within/card:opacity-100 group-hover/card:opacity-100 pointer-coarse:opacity-100" />
+          ) : null}
           <span
             className={cn(
               "line-clamp-2 min-w-0 flex-1 text-sm leading-snug font-medium text-gray-900",
@@ -222,9 +226,11 @@ export function DealCard({
 
 /** The draggable wrapper used inside the board columns. */
 export function DraggableDealCard(props: DealCardProps) {
+  const movable = useCanWrite("deals");
   const { attributes, listeners, setNodeRef, transform, isDragging } = useDraggable({
     id: `deal-${props.deal.id}`,
     data: { dealId: props.deal.id, stageId: props.deal.stage },
+    disabled: !movable,
   });
   return (
     <DealCard

@@ -144,12 +144,14 @@ setup("authenticate", async ({ page }) => {
   await walkFirstRun(page);
 });
 
-setup("authenticate the member", async ({ page, browserName }) => {
-  const email = process.env.PLAYWRIGHT_MEMBER_USERNAME || "";
-  const password = process.env.PLAYWRIGHT_MEMBER_PASSWORD || "";
-  setup.skip(
-    !email || !password,
-    "no member account in e2e/.env.development: pnpm e2e:accounts creates one",
-  );
-  await signIn(page, email, password, `member-${browserName}.json`);
-});
+for (const who of ["member", "viewer"] as const) {
+  setup(`authenticate the ${who}`, async ({ page, browserName }) => {
+    const email = process.env[`PLAYWRIGHT_${who.toUpperCase()}_USERNAME`] || "";
+    const password = process.env[`PLAYWRIGHT_${who.toUpperCase()}_PASSWORD`] || "";
+    setup.skip(
+      !email || !password,
+      `no ${who} account in e2e/.env.development: pnpm e2e:accounts creates one`,
+    );
+    await signIn(page, email, password, `${who}-${browserName}.json`);
+  });
+}

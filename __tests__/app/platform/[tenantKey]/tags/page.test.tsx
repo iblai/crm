@@ -220,3 +220,20 @@ describe("TagsPage", () => {
     expect(success).not.toHaveBeenCalled();
   });
 });
+
+describe("TagsPage for a CRM Viewer (FR-004, mem-09)", () => {
+  it("lists the tags with nothing to create, rename, recolour or delete", async () => {
+    renderWithProviders(<TagsPage />, {
+      path: "/platform/acme/tags",
+      params: { tenantKey: "acme" },
+      replies: { [LIST]: { body: page([enterprise]) } },
+      canWrite: () => false,
+    });
+    expect((await screen.findAllByText("Enterprise")).length).toBeGreaterThan(0);
+    expect(screen.queryByRole("button", { name: "New tag" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Delete tag Enterprise" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Change the color of Enterprise" })).toBeNull();
+    const name = screen.getAllByText("Enterprise").find((el) => el.closest("button"));
+    expect(name?.closest("button")?.disabled).toBe(true);
+  });
+});

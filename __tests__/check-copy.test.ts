@@ -31,7 +31,7 @@ describe("the catalog", () => {
     });
     write("scripts/copy-baseline.json", "{}");
     const { errors } = await checkCopy(root);
-    expect(errors).toEqual([
+    expect(errors.filter((e) => !e.endsWith("is used by no code; drop it"))).toEqual([
       "messages/en.json: a.empty is empty",
       'messages/en.json: a.tenant says "tenant" or "company": Your tenant',
       'messages/en.json: a.company says "tenant" or "company": Companies',
@@ -64,6 +64,42 @@ describe("keys", () => {
       "components/a.tsx: the key people.nope is not in messages/en.json",
       "components/a.tsx: the key people.gone is not in messages/en.json",
       "components/a.tsx: the key list is not in messages/en.json",
+    ]);
+  });
+});
+
+describe("unused keys (FR-110)", () => {
+  it("fails on a key no code reaches, and follows keys built at runtime", async () => {
+    catalog({
+      people: { title: "People", gone: "Gone", picked: { a: "A", b: "B" } },
+      range: { today: "Today", week: "Week" },
+      fields: { deals: { title: "Title" } },
+      errors: { taken: "Taken" },
+      names: { owner: "User #{id}" },
+      list: { one: "One" },
+    });
+    write("scripts/copy-baseline.json", "{}");
+    write(
+      "components/a.tsx",
+      `import { useTranslations } from "next-intl";
+       const KEYS = ["picked.a"] as const;
+       export function A({ field, value = tl("x") }: { field: string; value?: string }) {
+         const t = useTranslations("people");
+         const tr = useTranslations("range");
+         const tf = useTranslations("fields");
+         const te = useTranslations("errors");
+         const tn = useTranslations("names");
+         const tl = useTranslations("list");
+         const say = (key: string) => te(key);
+         const key = \`deals.\${field}\`;
+         return <p>{t("title")}{t(KEYS[0])}{tr(\`week\`)}{tf.has(key) ? tf(key) : field}{say("x")}{label(tn)}{tl("one")}</p>;
+       }`,
+    );
+    const { errors } = await checkCopy(root);
+    expect(errors).toEqual([
+      "messages/en.json: people.gone is used by no code; drop it",
+      "messages/en.json: people.picked.b is used by no code; drop it",
+      "messages/en.json: range.today is used by no code; drop it",
     ]);
   });
 });

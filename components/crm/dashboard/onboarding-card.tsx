@@ -5,10 +5,13 @@ import { Handshake, Sparkles, UserPlus } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { useSession } from "@/hooks/use-session";
+import { WriteAccess } from "@/components/crm/write-access";
+import { useContext } from "react";
 
 /** Shown while the organization has neither people nor deals. */
 export function OnboardingCard() {
   const t = useTranslations("dashboard");
+  const canWrite = useContext(WriteAccess);
   const { href } = useSession();
   return (
     <section className="overflow-hidden rounded-xl border border-[var(--border-color,#e5e7eb)] bg-white shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
@@ -21,12 +24,16 @@ export function OnboardingCard() {
         </h2>
         <p className="text-muted-foreground mt-1.5 max-w-lg text-sm">{t("onboarding.body")}</p>
         <div className="mt-5 flex flex-wrap gap-2">
-          <Button className="ibl-button-primary" render={<Link href={href("/people?new=1")} />}>
-            <UserPlus data-icon="inline-start" /> {t("onboarding.addPerson")}
-          </Button>
-          <Button variant="outline" render={<Link href={href("/deals?new=1")} />}>
-            <Handshake data-icon="inline-start" /> {t("onboarding.createDeal")}
-          </Button>
+          {canWrite("persons") ? (
+            <Button className="ibl-button-primary" render={<Link href={href("/people?new=1")} />}>
+              <UserPlus data-icon="inline-start" /> {t("onboarding.addPerson")}
+            </Button>
+          ) : null}
+          {canWrite("deals") ? (
+            <Button variant="outline" render={<Link href={href("/deals?new=1")} />}>
+              <Handshake data-icon="inline-start" /> {t("onboarding.createDeal")}
+            </Button>
+          ) : null}
         </div>
       </div>
       <ol className="grid gap-px bg-gray-100 sm:grid-cols-3">

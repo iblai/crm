@@ -87,7 +87,8 @@
   --muted-foreground: oklch(0.545 0.02 261.3); /* #6a707c  text-secondary */
   --accent: oklch(0.967 0.003 264.5); /* #f3f4f6  hover-bg */
   --accent-foreground: oklch(0.521 0.022 255.6); /* #616a76 */
-  --destructive: oklch(0.637 0.208 25.3); /* #ef4444  error */
+  /* #ef4444 (the SDK's) is 3.8:1 on white; darkened to pass AA on white and the hover tints (FR-116). */
+  --destructive: oklch(0.505 0.213 27.518); /* #b91c1c  error */
   --border: oklch(0.928 0.006 264.5); /* #e5e7eb */
   --input: oklch(0.928 0.006 264.5); /* #e5e7eb */
   --ring: oklch(0.492 0.194 259.3); /* #0058cc  focus ring = primary */

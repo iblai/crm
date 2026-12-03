@@ -4,7 +4,7 @@ import { Suspense, useEffect } from "react";
 import { useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { LoadingScreen } from "@/components/loading-screen";
-import { parseSsoData, resolveSsoRedirectPath } from "@/lib/iblai/sso-redirect";
+import { parseSsoData, resolveSsoRedirectPath, sessionEntries } from "@/lib/iblai/sso-redirect";
 
 export const dynamic = "force-dynamic";
 
@@ -24,9 +24,7 @@ function MobileSsoLoginContent() {
       window.location.replace("/error/400");
       return;
     }
-    Object.entries(parsed).forEach(([key, value]) => {
-      localStorage.setItem(key, typeof value === "string" ? value : JSON.stringify(value));
-    });
+    for (const [key, value] of sessionEntries(parsed)) localStorage.setItem(key, value);
     const saved = localStorage.getItem("redirect-to") || "/";
     localStorage.removeItem("redirect-to");
     const target = resolveSsoRedirectPath(saved, parsed, window.location.search);

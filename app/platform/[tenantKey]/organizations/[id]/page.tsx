@@ -44,6 +44,7 @@ import {
 } from "@/lib/crm/api";
 import { formatDateTime, formatRelative, truncate } from "@/lib/crm/format";
 import type { Address, OrganizationInput } from "@/lib/crm/types";
+import { useCanWrite } from "@/components/crm/write-access";
 
 const CARD =
   "rounded-xl border border-[var(--border-color,#e5e7eb)] bg-white shadow-[0_1px_2px_rgba(16,24,40,0.04)]";
@@ -98,6 +99,8 @@ export default function OrganizationDetailPage() {
 
   const [addPersonOpen, setAddPersonOpen] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const canEdit = useCanWrite("organizations");
+  const canAddPerson = useCanWrite("persons");
 
   useBreadcrumbs([
     { label: tn("organizations"), href: href("/organizations") },
@@ -172,6 +175,7 @@ export default function OrganizationDetailPage() {
                   required
                   label={tc("name")}
                   onSave={(v) => save({ name: v.trim() })}
+                  disabled={!canEdit}
                   placeholder={t("detail.unnamed")}
                 />
               </h1>
@@ -185,38 +189,42 @@ export default function OrganizationDetailPage() {
           </div>
 
           <div className="flex shrink-0 items-center gap-2">
-            <Tooltip>
-              <TooltipTrigger
-                render={
-                  <Button className="ibl-button-primary" onClick={() => setAddPersonOpen(true)} />
-                }
-              >
-                <Plus data-icon="inline-start" strokeWidth={1.75} /> {t("detail.addPerson")}
-              </TooltipTrigger>
-              <TooltipContent side="bottom">{t("detail.addPersonHint")}</TooltipContent>
-            </Tooltip>
-            <FavoriteButton target={{ organization: organization.id }} />
-            <DropdownMenu>
+            {canAddPerson ? (
               <Tooltip>
                 <TooltipTrigger
                   render={
-                    <DropdownMenuTrigger
-                      render={
-                        <Button variant="outline" size="icon" aria-label={tc("moreActions")} />
-                      }
-                    />
+                    <Button className="ibl-button-primary" onClick={() => setAddPersonOpen(true)} />
                   }
                 >
-                  <MoreHorizontal strokeWidth={1.75} />
+                  <Plus data-icon="inline-start" strokeWidth={1.75} /> {t("detail.addPerson")}
                 </TooltipTrigger>
-                <TooltipContent side="bottom">{t("detail.moreHint")}</TooltipContent>
+                <TooltipContent side="bottom">{t("detail.addPersonHint")}</TooltipContent>
               </Tooltip>
-              <DropdownMenuContent align="end" className="w-52">
-                <DropdownMenuItem variant="destructive" onClick={() => setConfirmDelete(true)}>
-                  <Trash2 strokeWidth={1.75} /> {t("detail.delete")}
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
+            ) : null}
+            <FavoriteButton target={{ organization: organization.id }} />
+            {canEdit ? (
+              <DropdownMenu>
+                <Tooltip>
+                  <TooltipTrigger
+                    render={
+                      <DropdownMenuTrigger
+                        render={
+                          <Button variant="outline" size="icon" aria-label={tc("moreActions")} />
+                        }
+                      />
+                    }
+                  >
+                    <MoreHorizontal strokeWidth={1.75} />
+                  </TooltipTrigger>
+                  <TooltipContent side="bottom">{t("detail.moreHint")}</TooltipContent>
+                </Tooltip>
+                <DropdownMenuContent align="end" className="w-52">
+                  <DropdownMenuItem variant="destructive" onClick={() => setConfirmDelete(true)}>
+                    <Trash2 strokeWidth={1.75} /> {t("detail.delete")}
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            ) : null}
           </div>
         </div>
 
@@ -236,6 +244,7 @@ export default function OrganizationDetailPage() {
                         : ""
                     }
                     onSave={(v) => saveAddressField(field.key, v)}
+                    disabled={!canEdit}
                     placeholder={t(`address.add.${field.msg}`)}
                   />
                 </FieldRow>
@@ -244,6 +253,7 @@ export default function OrganizationDetailPage() {
                 <OwnerSelect
                   value={organization.owner}
                   onChange={(owner) => void save({ owner })}
+                  disabled={!canEdit}
                   size="sm"
                   className="h-8 border-transparent bg-transparent shadow-none hover:bg-gray-50"
                 />
@@ -253,6 +263,7 @@ export default function OrganizationDetailPage() {
                   tags={organization.tags ?? []}
                   onAttach={(tag_id) => attachTag({ id: organization.id, tag_id }).unwrap()}
                   onDetach={(tag_id) => detachTag({ id: organization.id, tag_id }).unwrap()}
+                  disabled={!canEdit}
                   compact
                 />
               </FieldRow>
@@ -295,9 +306,15 @@ export default function OrganizationDetailPage() {
                     title={t("detail.noPeople")}
                     description={t("detail.noPeopleHint", { name: organization.name })}
                     action={
-                      <Button className="ibl-button-primary" onClick={() => setAddPersonOpen(true)}>
-                        <Plus data-icon="inline-start" strokeWidth={1.75} /> {t("detail.addPerson")}
-                      </Button>
+                      canAddPerson ? (
+                        <Button
+                          className="ibl-button-primary"
+                          onClick={() => setAddPersonOpen(true)}
+                        >
+                          <Plus data-icon="inline-start" strokeWidth={1.75} />{" "}
+                          {t("detail.addPerson")}
+                        </Button>
+                      ) : undefined
                     }
                   />
                 ) : (
@@ -306,9 +323,12 @@ export default function OrganizationDetailPage() {
                       <span className="text-muted-foreground text-xs font-medium">
                         {t("detail.peopleCount", { count: people?.count ?? 0 })}
                       </span>
-                      <Button variant="outline" size="sm" onClick={() => setAddPersonOpen(true)}>
-                        <Plus data-icon="inline-start" strokeWidth={1.75} /> {t("detail.addPerson")}
-                      </Button>
+                      {canAddPerson ? (
+                        <Button variant="outline" size="sm" onClick={() => setAddPersonOpen(true)}>
+                          <Plus data-icon="inline-start" strokeWidth={1.75} />{" "}
+                          {t("detail.addPerson")}
+                        </Button>
+                      ) : null}
                     </div>
                     <div className="overflow-x-auto">
                       <PeopleTable persons={peopleRows} columns={["job_title"]} />

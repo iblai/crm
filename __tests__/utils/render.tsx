@@ -9,7 +9,9 @@ import { NextIntlClientProvider } from "next-intl";
 import type { ReactElement, ReactNode } from "react";
 import { Provider } from "react-redux";
 import { afterEach, vi } from "vitest";
+import { WriteAccess } from "@/components/crm/write-access-context";
 import config from "@/lib/iblai/config";
+import type { CrmWrite } from "@/lib/crm/permissions";
 import messages from "@/messages/en.json";
 import { makeStore } from "@/store/iblai-store";
 
@@ -97,11 +99,20 @@ type Options = {
   search?: string;
   /** Replies by `"METHOD url"`; any other request fails the test. */
   replies?: Record<string, Reply>;
+  /** What the role may change (the platform layout's `WriteAccessProvider`); everything by default. */
+  canWrite?: (what: CrmWrite) => boolean;
 } & Omit<RenderOptions, "wrapper">;
 
 export function renderWithProviders(
   ui: ReactElement,
-  { path = "/", params = {}, search = "", replies = {}, ...options }: Options = {},
+  {
+    path = "/",
+    params = {},
+    search = "",
+    replies = {},
+    canWrite = () => true,
+    ...options
+  }: Options = {},
 ) {
   Object.assign(state, { pathname: path, params, searchParams: new URLSearchParams(search) });
   for (const [key, reply] of Object.entries(replies)) state.replies.set(key, reply);
@@ -110,7 +121,7 @@ export function renderWithProviders(
   const wrapper = ({ children }: { children: ReactNode }) => (
     <Provider store={store}>
       <NextIntlClientProvider locale="en" messages={messages} timeZone="UTC">
-        {children}
+        <WriteAccess.Provider value={canWrite}>{children}</WriteAccess.Provider>
       </NextIntlClientProvider>
     </Provider>
   );

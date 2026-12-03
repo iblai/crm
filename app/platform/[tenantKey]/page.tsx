@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useContext, useState } from "react";
 import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
 import {
@@ -34,10 +34,12 @@ import {
 } from "@/components/crm/dashboard/use-dashboard-data";
 import { useSession } from "@/hooks/use-session";
 import { formatCompactCurrency, formatCurrency } from "@/lib/crm/format";
+import { WriteAccess } from "@/components/crm/write-access";
 
 export default function HomePage() {
   const t = useTranslations("dashboard");
   const tp = useTranslations("people");
+  const canWrite = useContext(WriteAccess);
   const tn = useTranslations("nav");
   const locale = useLocale();
   const { displayName, href } = useSession();
@@ -70,48 +72,54 @@ export default function HomePage() {
               className="w-40"
               aria-label={t("period.label")}
             />
-            <Tooltip>
-              <TooltipTrigger
-                render={
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    render={<Link href={href("/people?new=1")} />}
-                  />
-                }
-              >
-                <UserPlus data-icon="inline-start" /> {tp("actions.new")}
-              </TooltipTrigger>
-              <TooltipContent side="bottom">{tp("actions.newHint")}</TooltipContent>
-            </Tooltip>
-            <Tooltip>
-              <TooltipTrigger
-                render={
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    render={<Link href={href("/activities?new=1")} />}
-                  />
-                }
-              >
-                <CalendarPlus data-icon="inline-start" /> {t("actions.logActivity")}
-              </TooltipTrigger>
-              <TooltipContent side="bottom">{t("actions.logActivityHint")}</TooltipContent>
-            </Tooltip>
-            <Tooltip>
-              <TooltipTrigger
-                render={
-                  <Button
-                    size="sm"
-                    className="ibl-button-primary"
-                    render={<Link href={href("/deals?new=1")} />}
-                  />
-                }
-              >
-                <Handshake data-icon="inline-start" /> {t("actions.newDeal")}
-              </TooltipTrigger>
-              <TooltipContent side="bottom">{t("actions.newDealHint")}</TooltipContent>
-            </Tooltip>
+            {canWrite("persons") ? (
+              <Tooltip>
+                <TooltipTrigger
+                  render={
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      render={<Link href={href("/people?new=1")} />}
+                    />
+                  }
+                >
+                  <UserPlus data-icon="inline-start" /> {tp("actions.new")}
+                </TooltipTrigger>
+                <TooltipContent side="bottom">{tp("actions.newHint")}</TooltipContent>
+              </Tooltip>
+            ) : null}
+            {canWrite("activities") ? (
+              <Tooltip>
+                <TooltipTrigger
+                  render={
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      render={<Link href={href("/activities?new=1")} />}
+                    />
+                  }
+                >
+                  <CalendarPlus data-icon="inline-start" /> {t("actions.logActivity")}
+                </TooltipTrigger>
+                <TooltipContent side="bottom">{t("actions.logActivityHint")}</TooltipContent>
+              </Tooltip>
+            ) : null}
+            {canWrite("deals") ? (
+              <Tooltip>
+                <TooltipTrigger
+                  render={
+                    <Button
+                      size="sm"
+                      className="ibl-button-primary"
+                      render={<Link href={href("/deals?new=1")} />}
+                    />
+                  }
+                >
+                  <Handshake data-icon="inline-start" /> {t("actions.newDeal")}
+                </TooltipTrigger>
+                <TooltipContent side="bottom">{t("actions.newDealHint")}</TooltipContent>
+              </Tooltip>
+            ) : null}
           </>
         }
       />
@@ -234,7 +242,7 @@ export default function HomePage() {
                   titleText={t("panels.upNext.titleText")}
                   info={t("panels.upNext.info")}
                   description={t("panels.upNext.description")}
-                  href={href("/activities")}
+                  href={href("/activities?scope=everyone")}
                 >
                   {data.loading.upNext ? (
                     listSpinner

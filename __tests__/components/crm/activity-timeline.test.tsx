@@ -371,7 +371,11 @@ describe("ActivityTimeline", () => {
     await user.click(await screen.findByRole("menuitem", { name: "Delete" }));
     const dialog = await screen.findByRole("alertdialog", { name: "Delete this activity?" });
     await user.click(within(dialog).getByRole("button", { name: "Delete" }));
-    await waitFor(() => expect(failure).toHaveBeenCalledWith("Something went wrong"));
+    await waitFor(() =>
+      expect(failure).toHaveBeenCalledWith(
+        "The platform couldn’t do that, so nothing changed. Try again.",
+      ),
+    );
     expect(screen.getByRole("alertdialog", { name: "Delete this activity?" })).toBeDefined();
   });
 
@@ -411,5 +415,20 @@ describe("ActivityRow", () => {
     expect(screen.getAllByRole("button", { name: "Edit" })).toHaveLength(1);
     await user.click(screen.getByRole("button", { name: "Edit" }));
     expect(edit).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("ActivityTimeline for a role that can't write activities (FR-004)", () => {
+  it("lists the activities with no composer, and no Done, Edit or delete on a row", async () => {
+    renderWithProviders(<ActivityTimeline person="p-1" />, {
+      path: "/platform/acme/people/p-1",
+      params: { tenantKey: "acme", id: "p-1" },
+      replies: { [OPEN]: page([activity(1, "Call Ada")]), [HISTORY]: page([]) },
+      canWrite: () => false,
+    });
+    expect(await screen.findByText("Call Ada")).toBeDefined();
+    expect(screen.queryByRole("textbox")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Mark as done" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "More actions" })).toBeNull();
   });
 });

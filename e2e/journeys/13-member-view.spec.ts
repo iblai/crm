@@ -3,16 +3,27 @@
  *
  * What a member holding the CRM User role sees: the six rows, no Settings,
  * no Admin mode, Notifications only in the footer, a bounce off /settings,
- * full CRUD on people, no Account tab, and ⌘K's Settings bouncing home.
- * Runs in its own context on the member's storage state.
+ * full CRUD on people, no Account tab, and ⌘K's Settings bouncing home. A
+ * member holding only the CRM Viewer role reads, stars and saves views, and
+ * nothing else. Each runs in its own context on its account's storage state.
  */
 import { test, expect } from "../fixtures/crm-test";
-import { MEMBER_EMAIL, MEMBER_PASSWORD, PAGES, SDK, personName } from "../fixtures/test-data";
+import {
+  MEMBER_EMAIL,
+  MEMBER_PASSWORD,
+  PAGES,
+  SDK,
+  activityTitle,
+  personName,
+  tagName,
+  viewName,
+} from "../fixtures/test-data";
 import { Dialogs } from "../page-objects/dialogs.page";
 import { ListPage } from "../page-objects/list.page";
 import { RecordPage } from "../page-objects/record.page";
 import { Shell } from "../page-objects/shell.page";
 import { platformUrl } from "../utils/app";
+import { crmSession, makeRecords } from "../utils/records";
 
 test.skip(
   !MEMBER_EMAIL || !MEMBER_PASSWORD,
@@ -123,5 +134,136 @@ test.describe("Journey 13: Member View — touch pass", () => {
       .not.toBe("");
     await expect(owner).toHaveText(/^(User #\d+|Unassigned)$/);
     expect(errors).toEqual([]);
+  });
+});
+
+test.describe("Journey 13: Member View — the CRM Viewer", () => {
+  test("mem-09: viewer finds nothing to create, edit, delete, merge, link, invite, tag or move a stage, and keeps the star and saved views", async ({
+    page,
+    lists,
+    dialogs,
+    record,
+    viewerPage,
+  }) => {
+    test.setTimeout(240_000);
+    // The admin makes what the viewer reads: a person with an activity, a deal and a tag.
+    const { person, deal } = await makeRecords(page, lists, dialogs);
+    await page.goto(person);
+    const activity = activityTitle();
+    await record.log(activity);
+    const tags = lists("tags");
+    await tags.goto();
+    await tags.newButton.click();
+    const tag = tagName();
+    await dialogs.createTag(tag);
+
+    const shell = new Shell(viewerPage);
+    const as = (kind: "people" | "deals" | "tags") => new ListPage(viewerPage, kind, shell);
+    const main = viewerPage.getByRole("main");
+    const none = (name: string | RegExp) =>
+      expect(main.getByRole("button", { name })).toHaveCount(0);
+
+    await as("people").goto();
+    await none("New person");
+    await expect(as("people").filter).toBeVisible();
+
+    await viewerPage.goto(person);
+    await expect(main.getByRole("button", { name: "Add to favorites" })).toBeVisible({
+      timeout: 30_000,
+    });
+    await expect(main.getByText(activity)).toBeVisible({ timeout: 30_000 });
+    for (const name of ["Invite to platform", "More actions", /^Edit /, "Mark as done", "Add tag"])
+      await none(name);
+    await expect(main.getByRole("textbox", { name: "Activity title" })).toHaveCount(0);
+
+    await as("deals").goto();
+    await none("New deal");
+    await none("Move deal to another stage");
+
+    await viewerPage.goto(deal);
+    await expect(main.getByRole("button", { name: "Add to favorites" })).toBeVisible({
+      timeout: 30_000,
+    });
+    for (const name of ["Mark won", "Mark lost", "Reopen", "Delete deal", /move this deal here/])
+      await none(name);
+    const steps = main.getByRole("navigation", { name: "Pipeline stage" }).getByRole("button");
+    await expect(steps.first()).toBeDisabled();
+
+    await shell.goto("/activities");
+    await none("New activity");
+
+    await as("tags").goto();
+    await as("tags").searchFor(tag);
+    await expect(main.getByText(tag).first()).toBeVisible({ timeout: 30_000 });
+    await none("New tag");
+    await none(`Delete tag ${tag}`);
+    await none(`Change the color of ${tag}`);
+  });
+
+  test("mem-10: viewer's writes sent outside the screens are refused by the platform", async ({
+    page,
+    viewerPage,
+  }) => {
+    const admin = await crmSession(page, new Shell(page));
+    const created = await page.request.post(`${admin.api}/persons/`, {
+      headers: admin.headers,
+      data: { name: personName() },
+    });
+    expect(created.status()).toBe(201);
+    const { id } = (await created.json()) as { id: string };
+
+    const viewer = await crmSession(viewerPage, new Shell(viewerPage));
+    const refused = [
+      await viewerPage.request.post(`${viewer.api}/persons/`, {
+        headers: viewer.headers,
+        data: { name: personName() },
+      }),
+      await viewerPage.request.patch(`${viewer.api}/persons/${id}/`, {
+        headers: viewer.headers,
+        data: { job_title: "Edited by a viewer" },
+      }),
+      await viewerPage.request.delete(`${viewer.api}/persons/${id}/`, { headers: viewer.headers }),
+    ];
+    expect(refused.map((r) => r.status())).toEqual([403, 403, 403]);
+  });
+
+  test("mem-11: viewer stars a person and saves a view, and both are still there after a reload", async ({
+    page,
+    viewerPage,
+  }) => {
+    const admin = await crmSession(page, new Shell(page));
+    const name = personName();
+    const created = await page.request.post(`${admin.api}/persons/`, {
+      headers: admin.headers,
+      data: { name },
+    });
+    expect(created.status()).toBe(201);
+    const { id } = (await created.json()) as { id: string };
+
+    const shell = new Shell(viewerPage);
+    const main = viewerPage.getByRole("main");
+    await shell.goto(`/people/${id}`);
+    await main.getByRole("button", { name: "Add to favorites" }).click();
+    await expect(main.getByRole("button", { name: "Remove from favorites" })).toBeVisible({
+      timeout: 20_000,
+    });
+    const people = new ListPage(viewerPage, "people", shell);
+    await people.goto();
+    await people.sortBy("Name");
+    const view = viewName();
+    await people.saveView(view);
+    await expect(people.picker(view)).toBeVisible({ timeout: 20_000 });
+
+    await viewerPage.reload();
+    await expect(people.picker("All")).toBeVisible({ timeout: 30_000 });
+    await people.picker("All").click();
+    await shell.menuItem(view).click();
+    // The viewer's own view: the admin's sweep doesn't reach it.
+    await people.deleteView(view);
+
+    await shell.goto(`/people/${id}`);
+    const unstar = main.getByRole("button", { name: "Remove from favorites" });
+    await expect(unstar).toBeVisible({ timeout: 30_000 });
+    await unstar.click();
   });
 });

@@ -89,6 +89,17 @@ describe("check", () => {
     expect(r.percent).toBe(100);
   });
 
+  it("fails on a checkpoint a spec names that the registry lacks (FR-122)", () => {
+    registry([journey()]);
+    write(
+      "specs/001-x/spec.md",
+      "1. **Given** x, **Then** y. _(a-01)_\n2. **Given** z, **Then** w. _(a-02, new)_ _(a-02)_",
+    );
+    expect(check(root).errors).toEqual([
+      "specs/001-x/spec.md: checkpoint a-02 is not registered in coverage.json",
+    ]);
+  });
+
   it("fails on unregistered specs, id mismatches and twice-registered ids", () => {
     write("e2e/journeys/02-b.spec.ts", `test("b-01: x", async () => {});`);
     registry([

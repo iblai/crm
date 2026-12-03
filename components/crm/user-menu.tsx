@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { UserProfileDropdown } from "@iblai/iblai-js/web-containers/next";
 import { useTenantMetadata, type Tenant } from "@iblai/iblai-js/web-utils";
+import { useAdminMode } from "@/components/crm/admin-mode";
 import { useSession } from "@/hooks/use-session";
 import config from "@/lib/iblai/config";
 import { handleLogout, openOrganizationChooser } from "@/lib/iblai/auth-utils";
@@ -25,6 +26,9 @@ export function UserMenu() {
     currentTenant: rawCurrent,
   } = useSession();
   const router = useRouter();
+  const { adminMode } = useAdminMode();
+  // User mode shows an admin the member's menu: no Account (FR-021).
+  const liveAdmin = isAdmin && adminMode;
   // The SDK dropdown prints `platform_name`; give unnamed orgs a readable one.
   const friendly = (t: TenantEntry) =>
     isUnnamedTenant(t)
@@ -58,13 +62,13 @@ export function UserMenu() {
       email={email}
       mainPlatformKey={config.mainTenantKey()}
       username={username || undefined}
-      userIsAdmin={isAdmin}
+      userIsAdmin={liveAdmin}
       userIsStudent={false}
       tenantKey={tenantKey}
       currentTenant={(currentTenant as unknown as Tenant) ?? undefined}
       userTenants={tenants as unknown as Tenant[]}
       showProfileTab
-      showAccountTab={isAdmin}
+      showAccountTab={liveAdmin}
       showTenantSwitcher={tenants.length > 1}
       showHelpLink
       showLogoutButton

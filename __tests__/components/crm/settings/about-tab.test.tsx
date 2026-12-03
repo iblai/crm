@@ -34,9 +34,9 @@ describe("AboutTab", () => {
     expect(value("API base")).toBe(`${CRM}/`);
     // Links, announced as links: they leave for another site.
     expect(
-      screen.getByRole("link", { name: "Open the ibl.ai documentation" }).getAttribute("href"),
+      screen.getByRole("link", { name: "ibl.ai docs, in a new tab" }).getAttribute("href"),
     ).toBe("https://ibl.ai/docs");
-    expect(screen.getByRole("link", { name: "Open ibl.ai support" }).getAttribute("href")).toBe(
+    expect(screen.getByRole("link", { name: "Support, in a new tab" }).getAttribute("href")).toBe(
       "https://ibl.ai/support",
     );
   });

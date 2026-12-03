@@ -1,6 +1,12 @@
 import fs from "node:fs";
 import path from "node:path";
-import { test as base, expect, type BrowserContext, type Page } from "@playwright/test";
+import {
+  test as base,
+  expect,
+  type Browser,
+  type BrowserContext,
+  type Page,
+} from "@playwright/test";
 import { ActivitiesPage } from "../page-objects/activities.page";
 import { Dialogs } from "../page-objects/dialogs.page";
 import { HomePage } from "../page-objects/home.page";
@@ -12,7 +18,7 @@ import { Shell } from "../page-objects/shell.page";
 /**
  * The CRM's test, as the OS's `fixtures/mentor-test.ts`: every spec imports
  * `test` and `expect` from here. The default `page` is the signed-in admin;
- * `memberPage` is a separate context on the member's storage state.
+ * `memberPage` and `viewerPage` are separate contexts on those accounts' storage states.
  */
 type Fixtures = {
   shell: Shell;
@@ -23,11 +29,27 @@ type Fixtures = {
   settings: SettingsPage;
   home: HomePage;
   memberPage: Page;
+  viewerPage: Page;
   safetyNet: void;
 };
 
 export const memberStateFile = (browserName: string) =>
   path.resolve(__dirname, `../../playwright/.auth/member-${browserName}.json`);
+export const viewerStateFile = (browserName: string) =>
+  path.resolve(__dirname, `../../playwright/.auth/viewer-${browserName}.json`);
+
+/** A guarded context on a saved account, closed after the test. */
+async function accountPage(browser: Browser, file: string, use: (page: Page) => Promise<void>) {
+  if (!fs.existsSync(file)) {
+    throw new Error(
+      `${file} is missing: pnpm e2e:accounts creates the account, then the setup project signs it in.`,
+    );
+  }
+  const context = await browser.newContext({ storageState: file });
+  await guard(context);
+  await use(await context.newPage());
+  await context.close();
+}
 
 /** Nothing a journey does may reach the checkout or email a real invitation. */
 export async function guard(context: BrowserContext) {
@@ -67,17 +89,10 @@ export const test = base.extend<Fixtures>({
     await use(new HomePage(page, shell));
   },
   memberPage: async ({ browser, browserName }, use) => {
-    const file = memberStateFile(browserName);
-    if (!fs.existsSync(file)) {
-      throw new Error(
-        `${file} is missing: pnpm e2e:accounts creates the member, then the setup project signs it in.`,
-      );
-    }
-    const context = await browser.newContext({ storageState: file });
-    await guard(context);
-    const page = await context.newPage();
-    await use(page);
-    await context.close();
+    await accountPage(browser, memberStateFile(browserName), use);
+  },
+  viewerPage: async ({ browser, browserName }, use) => {
+    await accountPage(browser, viewerStateFile(browserName), use);
   },
 });
 

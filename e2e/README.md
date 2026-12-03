@@ -6,7 +6,7 @@ accounts, a coverage registry with a checker.
 ## Run
 
 ```bash
-pnpm e2e:accounts      # once: creates the two test accounts (see Accounts)
+pnpm e2e:accounts      # once: creates the three test accounts (see Accounts)
 pnpm dev               # the journeys drive http://localhost:3000
 pnpm test:e2e          # chromium + the phone project
 pnpm test:e2e:all      # every browser (firefox and webkit need `pnpm exec playwright install`)
@@ -20,13 +20,14 @@ Every Playwright command needs `--config e2e/playwright.config.ts`: the repo roo
 
 ## Accounts
 
-`pnpm e2e:accounts` creates an organization admin and a member holding the CRM User role in the
-**throwaway organization `iblai.env` names** (`PLATFORM`, `TOKEN`), through the platform API, and
-saves them in the gitignored `e2e/.env.development`. It refuses `main` and the placeholders. Get
-`iblai.env` from `/iblai-vibe-connect` run **from an empty directory** with
-`--origin http://localhost:3000` (from this root it would rewrite `NEXT_PUBLIC_MAIN_TENANT_KEY`,
-which must stay `main`), pick the throwaway organization on the connect page, and move its
-`iblai.env` here. Never read or print `e2e/.env.development` or `iblai.env`.
+`pnpm e2e:accounts` creates an organization admin, a member holding the CRM User role and one
+holding only the CRM Viewer role in the **throwaway organization `iblai.env` names** (`PLATFORM`,
+`TOKEN`), through the platform API, and saves them in the gitignored `e2e/.env.development`. It
+refuses `main` and the placeholders. Get `iblai.env` from `/iblai-vibe-connect` run **from an empty
+directory** with `--origin http://localhost:3000` (from this root it would rewrite
+`NEXT_PUBLIC_MAIN_TENANT_KEY`, which must stay `main`), pick the throwaway organization on the
+connect page, and move its `iblai.env` here. Never read or print `e2e/.env.development` or
+`iblai.env`.
 
 `auth.setup.ts` signs each account in through the real Auth SPA once per browser, finding the login
 page by structure (a password field, a button named like "password", an email field, a submit

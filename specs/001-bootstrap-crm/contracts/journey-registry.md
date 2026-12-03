@@ -8,7 +8,7 @@ It lives beside the journeys and is checked on every push and pull request.
 - `e2e/coverage.json`: the machine-readable registry.
 - `e2e/COVERAGE.md`: the human checklist, generated from or kept equal to the JSON.
 - `e2e/journeys/NN-kebab.spec.ts`: one numbered journey per file. Its describe reads
-  `Journey N: Title Case — Admin|Member|Visitor`.
+  `Journey N: Title Case — Admin|Member|Viewer|Visitor`.
 
 ## `coverage.json`
 
@@ -61,5 +61,5 @@ It lives beside the journeys and is checked on every push and pull request.
 The check runs inside `pnpm test`, in CI on every push and pull request, and in pre-push
 (research R13).
 
-The spec's 202 checkpoint ids (US1–US18) are the registry's starting content. A new checkpoint
+The spec's 229 checkpoint ids (US1–US18, QA pass 1's among them) are the registry's content. A new checkpoint
 takes the next free number in its journey.

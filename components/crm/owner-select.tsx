@@ -81,7 +81,8 @@ export function OwnerSelect({
             role="combobox"
             disabled={disabled}
             aria-label={label ?? tc("owner")}
-            className={cn("w-full justify-between font-normal", className)}
+            // Disabled is read-only (FR-004): the value stays legible.
+            className={cn("w-full justify-between font-normal disabled:opacity-100", className)}
           />
         }
       >
@@ -90,7 +91,7 @@ export function OwnerSelect({
         >
           {!value ? empty : value === userId ? me : fallbackName(tn, "owner", value)}
         </span>
-        <ChevronsUpDown className="text-muted-foreground size-3.5" />
+        {disabled ? null : <ChevronsUpDown className="text-muted-foreground size-3.5" />}
       </PopoverTrigger>
       <PopoverContent align="start" className="w-[--anchor-width] min-w-72 p-0">
         <Command shouldFilter={false}>

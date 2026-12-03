@@ -58,6 +58,8 @@ describe("PeopleTable", () => {
 
   it("lists each person with their lifecycle, organization, job title, owner, tags and date", () => {
     show(<PeopleTable persons={[ava, noah, layla]} />);
+    // A name the column cuts short keeps its full text (names that fit).
+    expect(screen.getByRole("link", { name: ava.name }).getAttribute("title")).toBe(ava.name);
     expect(screen.getAllByRole("columnheader").map((th) => th.textContent)).toEqual([
       "Name",
       "Lifecycle",

@@ -24,6 +24,7 @@ import { useToastApiError } from "@/components/crm/people/crm-error";
 import { useDeleteTagMutation, useListTagsQuery, useUpdateTagMutation } from "@/lib/crm/api";
 import { formatDate } from "@/lib/crm/format";
 import type { Tag } from "@/lib/crm/types";
+import { useCanWrite } from "@/components/crm/write-access";
 
 const PAGE_SIZE = 100;
 
@@ -39,6 +40,7 @@ export default function TagsPage() {
   const page = paging.key === query ? paging.page : 1;
   const setPage = (next: number) => setPaging({ key: query, page: next });
   const [creating, setCreating] = useState(false);
+  const canCreate = useCanWrite("tags");
 
   const { data, currentData, isLoading, isFetching, error } = useListTagsQuery({
     page,
@@ -56,20 +58,22 @@ export default function TagsPage() {
         count={data?.count ?? null}
         description={t("description")}
         actions={
-          <Tooltip>
-            <TooltipTrigger
-              render={
-                <Button
-                  size="sm"
-                  className="ibl-button-primary"
-                  onClick={() => setCreating(true)}
-                />
-              }
-            >
-              <Plus data-icon="inline-start" /> {t("newTag")}
-            </TooltipTrigger>
-            <TooltipContent side="bottom">{t("newTagHint")}</TooltipContent>
-          </Tooltip>
+          canCreate ? (
+            <Tooltip>
+              <TooltipTrigger
+                render={
+                  <Button
+                    size="sm"
+                    className="ibl-button-primary"
+                    onClick={() => setCreating(true)}
+                  />
+                }
+              >
+                <Plus data-icon="inline-start" /> {t("newTag")}
+              </TooltipTrigger>
+              <TooltipContent side="bottom">{t("newTagHint")}</TooltipContent>
+            </Tooltip>
+          ) : undefined
         }
         toolbar={
           <div className="relative w-full max-w-xs">
@@ -101,9 +105,11 @@ export default function TagsPage() {
                 title={query ? t("empty.noMatchTitle") : t("empty.title")}
                 description={query ? t("empty.noMatchDescription") : t("empty.description")}
                 action={
-                  <Button className="ibl-button-primary" onClick={() => setCreating(true)}>
-                    <Plus data-icon="inline-start" /> {t("newTag")}
-                  </Button>
+                  canCreate ? (
+                    <Button className="ibl-button-primary" onClick={() => setCreating(true)}>
+                      <Plus data-icon="inline-start" /> {t("newTag")}
+                    </Button>
+                  ) : undefined
                 }
               />
             ) : (
@@ -140,6 +146,7 @@ function TagCard({ tag }: { tag: Tag }) {
   const [update] = useUpdateTagMutation();
   const [remove, { isLoading: removing }] = useDeleteTagMutation();
   const [confirm, setConfirm] = useState(false);
+  const canEdit = useCanWrite("tags");
   const color = tag.color || "#888888";
 
   const saveError = useToastApiError();
@@ -156,11 +163,19 @@ function TagCard({ tag }: { tag: Tag }) {
   return (
     <div className="flex flex-col gap-3 rounded-xl border border-[var(--border-color,#e5e7eb)] bg-white p-3.5 shadow-[0_1px_2px_rgba(16,24,40,0.04)] transition-shadow hover:shadow-[0_2px_8px_rgba(16,24,40,0.06)]">
       <div className="flex items-start gap-2.5">
-        <TagColorPicker
-          color={color}
-          onChange={(c) => void patch({ color: c })}
-          label={t("card.changeColor", { name: tag.name })}
-        />
+        {canEdit ? (
+          <TagColorPicker
+            color={color}
+            onChange={(c) => void patch({ color: c })}
+            label={t("card.changeColor", { name: tag.name })}
+          />
+        ) : (
+          <span
+            aria-hidden
+            className="size-7 shrink-0 rounded-lg ring-1 ring-black/10"
+            style={{ backgroundColor: color }}
+          />
+        )}
         <div className="min-w-0 flex-1">
           <InlineText
             value={tag.name}
@@ -168,6 +183,7 @@ function TagCard({ tag }: { tag: Tag }) {
             required
             label={tc("name")}
             onSave={(v) => patch({ name: v.trim() })}
+            disabled={!canEdit}
             placeholder={t("card.untitled")}
             className="text-sm font-medium text-gray-900"
           />
@@ -175,22 +191,24 @@ function TagCard({ tag }: { tag: Tag }) {
             {t("card.created", { date: formatDate(tag.created_at, locale) })}
           </p>
         </div>
-        <Tooltip>
-          <TooltipTrigger
-            render={
-              <Button
-                variant="ghost"
-                size="icon-sm"
-                className="text-gray-400 hover:text-rose-600"
-                onClick={() => setConfirm(true)}
-                aria-label={t("card.deleteLabel", { name: tag.name })}
-              />
-            }
-          >
-            <Trash2 />
-          </TooltipTrigger>
-          <TooltipContent>{t("card.deleteHint")}</TooltipContent>
-        </Tooltip>
+        {canEdit ? (
+          <Tooltip>
+            <TooltipTrigger
+              render={
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  className="text-gray-400 hover:text-rose-600"
+                  onClick={() => setConfirm(true)}
+                  aria-label={t("card.deleteLabel", { name: tag.name })}
+                />
+              }
+            >
+              <Trash2 />
+            </TooltipTrigger>
+            <TooltipContent>{t("card.deleteHint")}</TooltipContent>
+          </Tooltip>
+        ) : null}
       </div>
 
       <div className="flex items-center justify-between gap-2 border-t border-gray-100 pt-2.5">

@@ -45,8 +45,8 @@ Expected:
 pnpm e2e:accounts
 ```
 
-Expected: an admin and a member holding the CRM User role exist, and the script refuses `main`
-and placeholders. Their credentials stay in the gitignored `e2e/.env.development`, never in CI.
+Expected: an admin, a member holding the CRM User role and one holding only the CRM Viewer role
+exist, and the script refuses `main` and placeholders. Their credentials stay in the gitignored `e2e/.env.development`, never in CI.
 
 ## 4. Journeys, locally
 

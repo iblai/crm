@@ -22,10 +22,12 @@ import { SimpleSelect } from "@/components/crm/simple-select";
 import { OwnerSelect } from "@/components/crm/owner-select";
 import { useToastApiError } from "@/components/crm/people/crm-error";
 import { useSession } from "@/hooks/use-session";
-import { useCreatePersonMutation } from "@/lib/crm/api";
+import { useCreatePersonMutation, useListPersonsQuery } from "@/lib/crm/api";
 import { useCrmEnums } from "@/lib/crm/i18n";
 import type { LifecycleStage, Person } from "@/lib/crm/types";
-import { truncate } from "@/lib/crm/format";
+import { isEmail, truncate } from "@/lib/crm/format";
+import Link from "next/link";
+import { useDebounced } from "@/hooks/use-debounced";
 
 /**
  * Create a person. Opened from the People list ("New person", `?new=1`) and
@@ -61,6 +63,16 @@ export function PersonDialog({
   const [organization, setOrganization] = useState(defaultOrganization ?? "");
   const [lifecycle, setLifecycle] = useState<LifecycleStage>("lead");
   const [owner, setOwner] = useState<number | null>(userId ?? null);
+  // Refusals show once Create is pressed (FR-034).
+  const [tried, setTried] = useState(false);
+  const emailRefused = tried && !!email.trim() && !isEmail(email);
+  // An active person who already has this email: a note, never a block (FR-039).
+  const typedEmail = useDebounced(email.trim().toLowerCase());
+  const { currentData: sameEmail } = useListPersonsQuery(
+    { active: true, search: typedEmail, page_size: 5 },
+    { skip: !open || !isEmail(typedEmail) },
+  );
+  const twin = sameEmail?.results.find((p) => p.primary_email?.toLowerCase() === typedEmail);
 
   // Fresh form every time the dialog opens.
   useEffect(() => {
@@ -71,11 +83,14 @@ export function PersonDialog({
     setOrganization(defaultOrganization ?? "");
     setLifecycle("lead");
     setOwner(userId ?? null);
+    setTried(false);
   }, [open, defaultOrganization, userId]);
 
   const submit = async () => {
     const trimmed = name.trim();
     if (!trimmed) return;
+    setTried(true);
+    if (email.trim() && !isEmail(email)) return;
     try {
       const person = await createPerson({
         name: trimmed,
@@ -103,6 +118,7 @@ export function PersonDialog({
         </DialogHeader>
 
         <form
+          noValidate
           className="grid gap-3"
           onSubmit={(e) => {
             e.preventDefault();
@@ -133,7 +149,28 @@ export function PersonDialog({
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder={t("dialog.emailPlaceholder")}
+              aria-invalid={emailRefused || undefined}
+              aria-describedby={emailRefused ? "person-email-error" : undefined}
             />
+            {emailRefused ? (
+              <p id="person-email-error" className="text-destructive text-xs">
+                {t("validation.email")}
+              </p>
+            ) : twin ? (
+              <p className="text-muted-foreground text-xs">
+                {t.rich("dialog.sameEmail", {
+                  name: truncate(twin.name),
+                  link: (chunks) => (
+                    <Link
+                      href={href(`/people/${twin.id}`)}
+                      className="text-[#0058cc] hover:underline"
+                    >
+                      {chunks}
+                    </Link>
+                  ),
+                })}
+              </p>
+            ) : null}
           </div>
 
           <div className="grid gap-1.5">

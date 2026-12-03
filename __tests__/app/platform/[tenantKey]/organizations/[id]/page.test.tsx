@@ -383,7 +383,11 @@ describe("OrganizationDetailPage", () => {
     await user.click(await screen.findByRole("menuitem", { name: "Delete organization" }));
     const dialog = await screen.findByRole("alertdialog", { name: "Delete Acme?" });
     await user.click(within(dialog).getByRole("button", { name: "Delete organization" }));
-    await waitFor(() => expect(failure).toHaveBeenCalledWith("Could not delete this organization"));
+    await waitFor(() =>
+      expect(failure).toHaveBeenCalledWith(
+        "The platform couldn’t do that, so nothing changed. Try again.",
+      ),
+    );
     expect(router.push).not.toHaveBeenCalled();
   });
 });

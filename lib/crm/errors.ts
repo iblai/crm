@@ -38,19 +38,32 @@ function fieldError(field: string, messages: string[]): string {
   return name ? `${name}: ${text}` : text;
 }
 
+/** Every message in a DRF error value, however nested: lists, index-keyed objects, lists of objects. */
+const messagesOf = (value: unknown): string[] =>
+  typeof value === "string"
+    ? [value]
+    : Array.isArray(value)
+      ? value.flatMap(messagesOf)
+      : value && typeof value === "object"
+        ? Object.values(value).flatMap(messagesOf)
+        : value == null
+          ? []
+          : [String(value)];
+
 /** The DM's error body → one human line; "" when it says nothing usable (HTML, empty). */
 export function detailFromBody(data: unknown): string {
   if (!data || typeof data !== "object") return "";
   const d = data as Record<string, unknown>;
   if (typeof d.detail === "string") return d.detail;
-  if (Array.isArray(d.detail)) return d.detail.join(" ");
+  if (Array.isArray(d.detail)) return messagesOf(d.detail).join(" ");
   if (typeof d.message === "string") return d.message;
   if (typeof d.error === "string") return d.error;
   // DRF field errors: { field: ["msg"] }
   const first = Object.entries(d)[0];
   if (!first) return "";
-  const [field, msgs] = first;
-  return fieldError(field, Array.isArray(msgs) ? msgs.map(String) : [String(msgs)]);
+  const [field, value] = first;
+  const messages = messagesOf(value);
+  return messages.length ? fieldError(field, messages) : "";
 }
 
 /** A 409's `protected_by: {deals: n}` — how many records still point at this one. */
@@ -78,12 +91,15 @@ export function errorStatus(err: unknown): number | string | undefined {
 export interface FailureWords {
   forbidden: string;
   network: string;
+  /** A write's 5xx: the platform failed, so nothing changed. */
+  platform?: string;
   protectedBy: (count: number) => string;
 }
 
 /**
  * A failed request in the user's words (FR-113): one permission message, one for no connection,
- * the deals that still reference a record, else the DM's own words or `fallback`. A sample write
+ * one for a write the platform failed (5xx), the deals that still reference a record, else the DM's own
+ * words or `fallback`. A sample write
  * says nothing: the upgrade dialog answers it (FR-100).
  */
 export function failureText(err: unknown, fallback: string, words: FailureWords): string | null {
@@ -91,6 +107,9 @@ export function failureText(err: unknown, fallback: string, words: FailureWords)
   if (status === "SAMPLE") return null;
   if (status === 403) return words.forbidden;
   if (status === "FETCH_ERROR") return words.network;
+  const http =
+    typeof status === "number" ? status : (err as Partial<CrmApiError> | null)?.originalStatus;
+  if (words.platform && http && http >= 500) return words.platform;
   const count = status === 409 ? protectedCount(err) : 0;
   return count > 0 ? words.protectedBy(count) : errorMessage(err, fallback);
 }

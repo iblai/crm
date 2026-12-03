@@ -27,6 +27,7 @@ import {
   sortsToOrdering,
   type ViewDraft,
 } from "@/lib/crm/views";
+import { useCanWrite } from "@/components/crm/write-access";
 
 const VIEW_KEY = "crm.deals.view";
 const PAGE_SIZE = 50;
@@ -56,6 +57,7 @@ function DealsPageContent() {
   const [pickedPipelineId, setPipelineId] = useState("");
   const [search, setSearch] = useState("");
   const [newOpen, setNewOpen] = useState(false);
+  const canCreate = useCanWrite("deals");
   const [seed, setSeed] = useState<{ person?: string; organization?: string }>({});
   const q = useDebounced(search.trim());
 
@@ -74,14 +76,14 @@ function DealsPageContent() {
 
   // `?new=1&person=…&organization=…` opens the create dialog prefilled.
   useEffect(() => {
-    if (searchParams.get("new") !== "1") return;
+    if (!canCreate || searchParams.get("new") !== "1") return;
     setSeed({
       person: searchParams.get("person") ?? undefined,
       organization: searchParams.get("organization") ?? undefined,
     });
     setNewOpen(true);
     router.replace(window.location.pathname);
-  }, [searchParams, router]);
+  }, [searchParams, router, canCreate]);
 
   // The platform's default pipeline until the user picks another; none is ever picked for them.
   const pipelineId = pickedPipelineId || String(defaults.pipeline?.id ?? "");
@@ -179,23 +181,25 @@ function DealsPageContent() {
         count={count}
         description={t("list.description")}
         actions={
-          <Tooltip>
-            <TooltipTrigger
-              render={
-                <Button
-                  size="sm"
-                  className="ibl-button-primary"
-                  onClick={() => {
-                    setSeed({});
-                    setNewOpen(true);
-                  }}
-                />
-              }
-            >
-              <Plus data-icon="inline-start" /> {t("newDeal")}
-            </TooltipTrigger>
-            <TooltipContent side="bottom">{t("list.newHint")}</TooltipContent>
-          </Tooltip>
+          canCreate ? (
+            <Tooltip>
+              <TooltipTrigger
+                render={
+                  <Button
+                    size="sm"
+                    className="ibl-button-primary"
+                    onClick={() => {
+                      setSeed({});
+                      setNewOpen(true);
+                    }}
+                  />
+                }
+              >
+                <Plus data-icon="inline-start" /> {t("newDeal")}
+              </TooltipTrigger>
+              <TooltipContent side="bottom">{t("list.newHint")}</TooltipContent>
+            </Tooltip>
+          ) : undefined
         }
         toolbar={
           <>
@@ -257,15 +261,17 @@ function DealsPageContent() {
             title={t("list.emptyTitle")}
             description={t("list.emptyDescription")}
             action={
-              <Button
-                className="ibl-button-primary"
-                onClick={() => {
-                  setSeed({});
-                  setNewOpen(true);
-                }}
-              >
-                <Plus data-icon="inline-start" /> {t("newDeal")}
-              </Button>
+              canCreate ? (
+                <Button
+                  className="ibl-button-primary"
+                  onClick={() => {
+                    setSeed({});
+                    setNewOpen(true);
+                  }}
+                >
+                  <Plus data-icon="inline-start" /> {t("newDeal")}
+                </Button>
+              ) : undefined
             }
           />
         </div>

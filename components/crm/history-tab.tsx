@@ -77,7 +77,9 @@ function Diff({
     <dl className="mt-1 grid grid-cols-[minmax(0,10rem)_minmax(0,1fr)] gap-x-3 gap-y-0.5 text-xs">
       {Object.entries(changes).map(([field, [before, after]]) => (
         <div key={field} className="contents">
-          <dt className="truncate text-[11px] text-gray-500">{label(field)}</dt>
+          <dt title={label(field)} className="truncate text-[11px] text-gray-500">
+            {label(field)}
+          </dt>
           <dd className="min-w-0 text-gray-700">
             <span className="text-gray-400 line-through">
               <Value field={field} value={before} names={names} />
@@ -92,6 +94,9 @@ function Diff({
     </dl>
   );
 }
+
+/** The most entries the history route returns, newest first. */
+const HISTORY_LIMIT = 200;
 
 /** The record's audit entries, newest first: creation and field changes. */
 export function HistoryTab(props: Props) {
@@ -126,28 +131,37 @@ export function HistoryTab(props: Props) {
     );
   }
   return (
-    <ol
-      aria-busy={isFetching}
-      className="divide-y divide-gray-100 rounded-xl border border-[var(--border-color,#e5e7eb)] bg-white"
-    >
-      {data.map((entry) => (
-        <li key={entry.id} className="px-4 py-3">
-          <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 text-sm">
-            <span className="font-medium text-gray-900">{entry.actor_username ?? t("system")}</span>
-            <span className="text-gray-600">{t(`action.${entry.action}`)}</span>
-            <time
-              dateTime={entry.timestamp}
-              title={formatDateTime(entry.timestamp, locale)}
-              className="text-muted-foreground ml-auto text-xs"
-            >
-              {formatRelative(entry.timestamp, locale)}
-            </time>
-          </div>
-          {entry.action === "update" && entry.changes ? (
-            <Diff changes={entry.changes} ns={ns} names={names} />
-          ) : null}
-        </li>
-      ))}
-    </ol>
+    <>
+      <ol
+        aria-busy={isFetching}
+        className="divide-y divide-gray-100 rounded-xl border border-[var(--border-color,#e5e7eb)] bg-white"
+      >
+        {data.map((entry) => (
+          <li key={entry.id} className="px-4 py-3">
+            <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 text-sm">
+              <span className="font-medium text-gray-900">
+                {entry.actor_username ?? t("system")}
+              </span>
+              <span className="text-gray-600">{t(`action.${entry.action}`)}</span>
+              <time
+                dateTime={entry.timestamp}
+                title={formatDateTime(entry.timestamp, locale)}
+                className="text-muted-foreground ml-auto text-xs"
+              >
+                {formatRelative(entry.timestamp, locale)}
+              </time>
+            </div>
+            {entry.action === "update" && entry.changes ? (
+              <Diff changes={entry.changes} ns={ns} names={names} />
+            ) : null}
+          </li>
+        ))}
+      </ol>
+      {data.length >= HISTORY_LIMIT ? (
+        <p className="text-muted-foreground mt-2 px-1 text-xs">
+          {t("truncated", { count: HISTORY_LIMIT })}
+        </p>
+      ) : null}
+    </>
   );
 }

@@ -26,6 +26,19 @@ describe("detailFromBody", () => {
     );
   });
 
+  it("reads nested error data as its messages, never “[object Object]” (FR-113)", () => {
+    // A list field's errors, one entry per item; and the same keyed by index.
+    expect(detailFromBody({ emails: [{}, { email: ["Enter a valid email address."] }] })).toBe(
+      "emails: Enter a valid email address.",
+    );
+    expect(detailFromBody({ contact_numbers: { "1": ["Too long."], "3": ["Required."] } })).toBe(
+      "contact_numbers: Too long. Required.",
+    );
+    expect(detailFromBody({ detail: [{ code: "x", message: "Locked." }] })).toBe("x Locked.");
+    expect(detailFromBody({ emails: [{}, {}] })).toBe("");
+    expect(detailFromBody({ count: 3 })).toBe("count: 3");
+  });
+
   it("says nothing for an HTML page or an empty body", () => {
     expect(detailFromBody("<html>500</html>")).toBe("");
     expect(detailFromBody(undefined)).toBe("");
@@ -108,6 +121,7 @@ describe("failureText", () => {
   const words = {
     forbidden: "<forbidden>",
     network: "<network>",
+    platform: "<platform>",
     protectedBy: (count: number) => `<${count} deals>`,
   };
 
@@ -133,7 +147,20 @@ describe("failureText", () => {
     expect(failureText({ status: 400, detail: "Name: required" }, "x", words)).toBe(
       "Name: required",
     );
-    expect(failureText({ status: 500, detail: "" }, "fallback", words)).toBe("fallback");
+    expect(failureText({ status: 400, detail: "" }, "fallback", words)).toBe("fallback");
+    expect(failureText(null, "fallback", words)).toBe("fallback");
+  });
+
+  it("says the platform failed for a write's 5xx, a gateway's HTML page included (err-08)", () => {
+    expect(failureText({ status: 500, detail: "Server Error (500)" }, "x", words)).toBe(
+      "<platform>",
+    );
+    const gateway = { status: "PARSING_ERROR", originalStatus: 502, detail: "" };
+    expect(failureText(gateway, "x", words)).toBe("<platform>");
+    expect(failureText({ status: "PARSING_ERROR", detail: "" }, "x", words)).toBe("x");
+    // A read keeps the DM's words: nothing was to change.
+    const { platform: _, ...reads } = words;
+    expect(failureText({ status: 500, detail: "Down." }, "x", reads)).toBe("Down.");
   });
 
   it("says nothing for a sample write: the upgrade dialog answers it", () => {

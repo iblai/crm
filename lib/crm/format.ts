@@ -86,6 +86,33 @@ export function formatRelative(value?: string | null, locale = "en", now: Date =
 const AUDIT_STAMP = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}(\.\d+)?$/;
 
 /** One side of a history change as the record shows it; `name` reads codes and ids, `null` is empty. */
+/** A list column as the DM's audit writes it, JSON or Python's repr: its items, else null. */
+function listItems(value: string): string[] | null {
+  if (!/^\[[\s\S]*\]$/.test(value.trim())) return null;
+  const python = value
+    .replace(/'/g, '"')
+    .replace(/\bNone\b/g, "null")
+    .replace(/\bTrue\b/g, "true")
+    .replace(/\bFalse\b/g, "false");
+  for (const text of [value, python]) {
+    try {
+      const list: unknown = JSON.parse(text);
+      if (!Array.isArray(list)) return null;
+      // A labelled entry reads as on the record: "label: value".
+      return list.map((item) =>
+        item && typeof item === "object"
+          ? Object.values(item)
+              .filter((v) => v != null && v !== "")
+              .join(": ")
+          : String(item),
+      );
+    } catch {
+      // Not this form: try the next, else it reads as written.
+    }
+  }
+  return null;
+}
+
 export function formatHistoryValue(
   value: string,
   locale: string,
@@ -95,6 +122,8 @@ export function formatHistoryValue(
   if (!value || value === "None") return null;
   if (AUDIT_STAMP.test(value)) return formatDateTime(`${value}Z`, locale);
   if (/^\d{4}-\d{2}-\d{2}$/.test(value)) return formatDate(value, locale);
+  const items = listItems(value);
+  if (items) return items.length ? items.join(", ") : null;
   return name?.(value) ?? value;
 }
 
@@ -113,12 +142,18 @@ export function scheduleState(
   return { kind: "date", date: d };
 }
 
+/** A string's whole characters: an emoji, or a letter with its accents, is one. */
+export const graphemes = (s: string) =>
+  [...new Intl.Segmenter(undefined, { granularity: "grapheme" }).segment(s)].map((g) => g.segment);
+
+/** Whole characters from the first and last words that start with a letter, else any (FR-046). */
 export function initials(name?: string | null) {
-  if (!name) return "?";
-  const parts = name.trim().split(/\s+/).filter(Boolean);
+  const words = (name ?? "").trim().split(/\s+/).filter(Boolean);
+  const lettered = words.filter((w) => /^\p{L}/u.test(w));
+  const parts = lettered.length ? lettered : words;
   if (parts.length === 0) return "?";
-  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
-  return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+  if (parts.length === 1) return graphemes(parts[0]).slice(0, 2).join("").toUpperCase();
+  return (graphemes(parts[0])[0] + graphemes(parts[parts.length - 1])[0]).toUpperCase();
 }
 
 // Each carries white initials at 4.5:1 or more (WCAG AA).
@@ -163,7 +198,9 @@ export function sortStages<T extends Pick<PipelineStage, "sort_order" | "id">>(s
 
 export function truncate(s: string | undefined | null, max = 60) {
   if (!s) return "";
-  return s.length > max ? `${s.slice(0, max - 1)}…` : s;
+  // Whole characters: a toast never shows half an emoji.
+  const chars = graphemes(s);
+  return chars.length > max ? `${chars.slice(0, max - 1).join("")}…` : s;
 }
 
 /** An open deal whose expected close date has passed. */
@@ -176,3 +213,9 @@ export function isOverdue(
   const d = toDate(expectedCloseDate);
   return !!d && d.getTime() < now.getTime();
 }
+
+/** An address the platform takes: one @, a dot in the domain, no spaces (FR-034). */
+export const isEmail = (value: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim());
+
+/** A phone the platform takes: at least one digit (FR-035). */
+export const isPhone = (value: string) => /\d/.test(value);

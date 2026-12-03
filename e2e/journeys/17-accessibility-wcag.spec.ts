@@ -190,3 +190,99 @@ test.describe("Journey 17: Accessibility — focus", () => {
     expect(ratio, "focus ring contrast").toBeGreaterThanOrEqual(3);
   });
 });
+
+test.describe("Journey 17: Accessibility — QA pass 1", () => {
+  test("a11y-07: admin's every open dialog, menu, picker, sheet and the palette, on a page with rows, has no serious or critical axe violations, colour contrast included", async ({
+    page,
+    lists,
+    dialogs,
+    record,
+    shell,
+  }) => {
+    test.setTimeout(300_000);
+    const { person, deal } = await makeRecords(page, lists, dialogs);
+    const found: string[] = [];
+    const scan = async (where: string, open: () => Promise<unknown>) => {
+      await open();
+      await page.waitForTimeout(300); // the overlay's entry animation
+      found.push(...(await violations(page, where)));
+      await page.keyboard.press("Escape");
+    };
+    const people = lists("people");
+    await people.goto();
+    await scan("New person", () => people.newButton.click());
+    await scan("the palette", () => shell.openPalette());
+
+    await page.goto(person);
+    await expect(record.main.locator("h1")).toBeVisible({ timeout: 30_000 });
+    const row = (label: string) => record.field(label).locator("dd").getByRole("button").first();
+    await scan("the record menu", () =>
+      record.main.getByRole("button", { name: "More actions" }).first().click(),
+    );
+    await scan("the owner picker", () => record.field("Owner").getByRole("combobox").click());
+    await scan("the search picker", () => row("Organization").click());
+    await scan("the tag picker", () =>
+      record.main.getByRole("button", { name: "Add tag" }).click(),
+    );
+
+    await page.goto(deal);
+    await expect(record.main.locator("h1")).toBeVisible({ timeout: 30_000 });
+    await scan("the lookup picker", () =>
+      record.main.getByRole("combobox", { name: "Pipeline" }).click(),
+    );
+    await scan("the Mark won question", () =>
+      record.main.getByRole("button", { name: "Mark won" }).click(),
+    );
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    await people.goto();
+    await scan("the phone sheet", () => shell.openSheet());
+    expect(found, "serious or critical axe violations in an open overlay").toEqual([]);
+  });
+
+  test("a11y-08: admin finds every control named from its visible text, and edit cues shown on keyboard focus", async ({
+    page,
+    lists,
+    dialogs,
+    record,
+    settings,
+  }) => {
+    const { person, deal } = await makeRecords(page, lists, dialogs);
+    const mismatched = () =>
+      page.evaluate(() =>
+        // A combobox shows its value and is named by its field; the SDK's profile trigger is named
+        // "More options" over the initials (fixme, as in violations()).
+        [...document.querySelectorAll("button[aria-label], a[aria-label]")]
+          .filter(
+            (el) =>
+              el.getAttribute("role") !== "combobox" &&
+              el.getAttribute("aria-label") !== "More options",
+          )
+          .map((el) => ({
+            text: (el as HTMLElement).innerText.replace(/\s+/g, " ").trim(),
+            label: el.getAttribute("aria-label")?.trim() ?? "",
+          }))
+          .filter(
+            ({ text, label }) =>
+              /\p{L}/u.test(text) && !label.toLowerCase().startsWith(text.toLowerCase()),
+          )
+          .map(({ text, label }) => `"${label}" on "${text}"`),
+      );
+    for (const path of [person, deal]) {
+      await page.goto(path);
+      await expect(record.main.locator("h1")).toBeVisible({ timeout: 30_000 });
+      expect(await mismatched(), path).toEqual([]);
+    }
+    await settings.goto("about");
+    expect(await mismatched(), "About").toEqual([]);
+
+    // The pencil a pointer finds on hover, the keyboard finds on focus.
+    await page.goto(person);
+    const job = record.field("Job title").locator("dd").getByRole("button").first();
+    await job.focus();
+    await page.keyboard.press("Shift+Tab");
+    await page.keyboard.press("Tab");
+    await expect(job).toBeFocused();
+    await expect(job.locator("svg").last()).toHaveCSS("opacity", "1");
+  });
+});

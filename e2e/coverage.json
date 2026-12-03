@@ -2,8 +2,8 @@
   "version": 2,
   "lastUpdated": "2026-12-02",
   "summary": {
-    "totalCheckpoints": 202,
-    "coveredCheckpoints": 202,
+    "totalCheckpoints": 229,
+    "coveredCheckpoints": 229,
     "pendingCheckpoints": 0,
     "deprecatedCheckpoints": 0,
     "percent": 100,
@@ -107,6 +107,11 @@
         {
           "id": "auth-14",
           "description": "admin whose remembered platform they have left lands on one they belong to",
+          "status": "covered"
+        },
+        {
+          "id": "auth-15",
+          "description": "the native sign-in landing stores only the session's keys from its payload",
           "status": "covered"
         }
       ]
@@ -221,6 +226,31 @@
           "id": "nav-16",
           "description": "on every page route, the header, the toolbar and the first row start on one left edge and the right cluster ends on its twin",
           "status": "covered"
+        },
+        {
+          "id": "nav-17",
+          "description": "admin in User mode finds the member's profile menu, with no Account",
+          "status": "covered"
+        },
+        {
+          "id": "nav-18",
+          "description": "admin's desktop shell has the sidebar's own toggle only, none in the top bar",
+          "status": "covered"
+        },
+        {
+          "id": "nav-19",
+          "description": "admin's one click on the Admin mode switch, as soon as a page shows, changes the mode",
+          "status": "covered"
+        },
+        {
+          "id": "nav-20",
+          "description": "admin finds every sidebar row and favorite a link to its page",
+          "status": "covered"
+        },
+        {
+          "id": "nav-21",
+          "description": "admin with more than eight favorites finds Favorites ending in Show N more, which lists the rest",
+          "status": "covered"
         }
       ]
     },
@@ -274,6 +304,11 @@
         {
           "id": "pal-08",
           "description": "closing the palette puts the focus back on Search",
+          "status": "covered"
+        },
+        {
+          "id": "pal-09",
+          "description": "admin's palette closed with Escape after a search opens again on an empty search",
           "status": "covered"
         }
       ]
@@ -342,11 +377,6 @@
           "status": "covered"
         },
         {
-          "id": "ppl-13",
-          "description": "the invitation offers Invite as admin to an admin in Admin mode only",
-          "status": "covered"
-        },
-        {
           "id": "ppl-08",
           "description": "More actions offers link, merge and delete; Link to user opens its dialog",
           "status": "covered"
@@ -369,6 +399,11 @@
         {
           "id": "ppl-12",
           "description": "admin deletes the person and the list no longer finds them",
+          "status": "covered"
+        },
+        {
+          "id": "ppl-13",
+          "description": "the invitation offers Invite as admin to an admin in Admin mode only",
           "status": "covered"
         },
         {
@@ -429,6 +464,31 @@
         {
           "id": "ppl-25",
           "description": "the Deals tab and the timeline page through every record, every owner read as “User #id”",
+          "status": "covered"
+        },
+        {
+          "id": "ppl-26",
+          "description": "admin re-picking the member a person is linked to sends nothing, and the dialog says they are already linked",
+          "status": "covered"
+        },
+        {
+          "id": "ppl-27",
+          "description": "admin's malformed email or phone without digits is refused where it is typed, in the CRM's words, and nothing is sent",
+          "status": "covered"
+        },
+        {
+          "id": "ppl-28",
+          "description": "admin typing an active person's email into New person sees a note linking to them, and Create still works",
+          "status": "covered"
+        },
+        {
+          "id": "ppl-29",
+          "description": "admin's merge candidates each show their email, organization and created date",
+          "status": "covered"
+        },
+        {
+          "id": "ppl-30",
+          "description": "admin sees whole-character initials for a name with emoji and non-Latin letters, in the list, on the record and among merge candidates",
           "status": "covered"
         }
       ]
@@ -560,6 +620,11 @@
           "status": "covered"
         },
         {
+          "id": "deal-09",
+          "description": "admin deletes the deal",
+          "status": "covered"
+        },
+        {
           "id": "deal-10",
           "description": "on the board, Lost asks why and a reopen or Won asks first; nothing moves before",
           "status": "covered"
@@ -567,11 +632,6 @@
         {
           "id": "deal-11",
           "description": "the deal page changes the person and, while open, the pipeline",
-          "status": "covered"
-        },
-        {
-          "id": "deal-09",
-          "description": "admin deletes the deal",
           "status": "covered"
         },
         {
@@ -622,6 +682,21 @@
         {
           "id": "deal-22",
           "description": "on a platform without a default pipeline, Deals and New deal say so and pick none",
+          "status": "covered"
+        },
+        {
+          "id": "deal-23",
+          "description": "admin's cleared, negative or thirteen-digit Value is refused where it is typed, and nothing is sent",
+          "status": "covered"
+        },
+        {
+          "id": "deal-24",
+          "description": "admin's Reopen names the stage the deal left and returns it there",
+          "status": "covered"
+        },
+        {
+          "id": "deal-25",
+          "description": "admin's deal page offers New deal's currencies, the configured default first",
           "status": "covered"
         }
       ]
@@ -702,6 +777,11 @@
           "id": "act-13",
           "description": "with more activities than one page holds, each section is the platform's own query, most urgent first, Done by last change, with its own count and paging",
           "status": "covered"
+        },
+        {
+          "id": "act-14",
+          "description": "admin's Overdue range lists the Overdue section's activities, and not one scheduled earlier today",
+          "status": "covered"
         }
       ]
     },
@@ -744,6 +824,11 @@
         {
           "id": "tag-06",
           "description": "admin gets one tag for Enter pressed twice, and Create stays disabled while the hex is invalid",
+          "status": "covered"
+        },
+        {
+          "id": "tag-07",
+          "description": "admin's typed hex saves once, on Enter or when the field is left, and never per keystroke",
           "status": "covered"
         }
       ]
@@ -883,6 +968,16 @@
           "id": "set-11",
           "description": "Rotten after or a stage probability out of range is refused in place, and nothing is sent",
           "status": "covered"
+        },
+        {
+          "id": "set-12",
+          "description": "admin's outcome change on a stage that holds deals is refused in place, saying how many to move first",
+          "status": "covered"
+        },
+        {
+          "id": "set-13",
+          "description": "admin's typed dashes and underscores stay in every Code field",
+          "status": "covered"
         }
       ]
     },
@@ -937,6 +1032,11 @@
         {
           "id": "dash-07",
           "description": "at 1280 px every stat label shows in full",
+          "status": "covered"
+        },
+        {
+          "id": "dash-08",
+          "description": "admin's Up next View all opens Activities for Everyone, as the panel is",
           "status": "covered"
         }
       ]
@@ -1040,6 +1140,21 @@
           "id": "mem-08",
           "description": "a member's Notifications shows the Inbox only, with no Alerts tab and no send tools",
           "status": "covered"
+        },
+        {
+          "id": "mem-09",
+          "description": "viewer finds nothing to create, edit, delete, merge, link, invite, tag or move a stage, and keeps the star and saved views",
+          "status": "covered"
+        },
+        {
+          "id": "mem-10",
+          "description": "viewer's writes sent outside the screens are refused by the platform",
+          "status": "covered"
+        },
+        {
+          "id": "mem-11",
+          "description": "viewer stars a person and saves a view, and both are still there after a reload",
+          "status": "covered"
         }
       ]
     },
@@ -1115,6 +1230,11 @@
           "id": "mob-09",
           "description": "every record page, onboarding, the preview, the sign-in landings, /join, the notices and not-found fit a phone",
           "status": "covered"
+        },
+        {
+          "id": "mob-10",
+          "description": "on a phone, an activity row's Edit is in view without a tap on the row",
+          "status": "covered"
         }
       ]
     },
@@ -1174,6 +1294,11 @@
         {
           "id": "err-07",
           "description": "what failed to load offline loads again once the connection is back",
+          "status": "covered"
+        },
+        {
+          "id": "err-08",
+          "description": "admin's save the platform itself fails on says it couldn't, nothing changed, and the control tries again",
           "status": "covered"
         }
       ]
@@ -1273,6 +1398,16 @@
         {
           "id": "a11y-06",
           "description": "each loading screen, held open by a stalled request, is the spinner alone with an accessible name",
+          "status": "covered"
+        },
+        {
+          "id": "a11y-07",
+          "description": "admin's every open dialog, menu, picker, sheet and the palette, on a page with rows, has no serious or critical axe violations, colour contrast included",
+          "status": "covered"
+        },
+        {
+          "id": "a11y-08",
+          "description": "admin finds every control named from its visible text, and edit cues shown on keyboard focus",
           "status": "covered"
         }
       ]

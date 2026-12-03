@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Check } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -40,16 +40,28 @@ export function nextTagColor(index: number): string {
 export function TagColorSwatches({
   color,
   onChange,
+  hexOnCommit,
   className,
 }: {
   color: string;
   onChange: (color: string) => void;
+  /** Typed hex reaches `onChange` once, on Enter or when the field is left, if valid (FR-090). */
+  hexOnCommit?: boolean;
   className?: string;
 }) {
   const t = useTranslations("tags");
   const [hex, setHex] = useState(color);
+  // The last colour sent: Enter then blur sends it once.
+  const sent = useRef(color);
 
   useEffect(() => setHex(color), [color]);
+
+  const commit = () => {
+    const same = (c: string) => c.toLowerCase() === hex.toLowerCase();
+    if (!hexOnCommit || !isValidHex(hex) || same(color) || same(sent.current)) return;
+    sent.current = hex;
+    onChange(hex);
+  };
 
   const hexValid = isValidHex(hex);
 
@@ -60,7 +72,10 @@ export function TagColorSwatches({
           <button
             key={c}
             type="button"
-            onClick={() => onChange(c)}
+            onClick={() => {
+              sent.current = c;
+              onChange(c);
+            }}
             aria-label={t("colorPicker.use", { color: c })}
             className={cn(
               "flex size-7 items-center justify-center rounded-lg ring-1 ring-black/10 transition-transform hover:scale-105",
@@ -83,8 +98,14 @@ export function TagColorSwatches({
           onChange={(e) => {
             const v = e.target.value;
             setHex(v);
-            onChange(v);
+            if (!hexOnCommit) onChange(v);
           }}
+          onKeyDown={(e) => {
+            if (e.key !== "Enter") return;
+            e.preventDefault();
+            commit();
+          }}
+          onBlur={commit}
           placeholder={t("colorPicker.hexPlaceholder")}
           spellCheck={false}
           aria-invalid={!hexValid}
@@ -133,6 +154,7 @@ export function TagColorPicker({
       <PopoverContent className="w-60" align="start">
         <TagColorSwatches
           color={color}
+          hexOnCommit
           onChange={(c) => {
             if (isValidHex(c)) onChange(c);
           }}

@@ -92,12 +92,16 @@ export function PeopleTable({
                     <Link
                       href={href(`/people/${p.id}`)}
                       onClick={(e) => e.stopPropagation()}
+                      title={p.name}
                       className="focus-visible:ring-ring/50 block truncate rounded-sm font-medium text-gray-900 outline-none focus-visible:ring-[3px]"
                     >
                       {p.name}
                     </Link>
                     {p.primary_email ? (
-                      <div className="text-muted-foreground truncate text-xs">
+                      <div
+                        title={p.primary_email}
+                        className="text-muted-foreground truncate text-xs"
+                      >
                         {p.primary_email}
                       </div>
                     ) : null}

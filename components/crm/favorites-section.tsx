@@ -1,6 +1,8 @@
 "use client";
 
-import { usePathname, useRouter } from "next/navigation";
+import { useState } from "react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { Star } from "lucide-react";
 import {
@@ -22,7 +24,8 @@ function pathFor(favorite: Favorite) {
 
 /**
  * The sidebar's Favorites: the user's newest eight stars, from the platform, as rows (Twenty's
- * Favorites section). Renders nothing until something is starred (FR-094).
+ * Favorites section), then "Show N more" for the rest. Renders nothing until something is
+ * starred (FR-094).
  */
 export function FavoritesSection({
   collapsed,
@@ -35,11 +38,14 @@ export function FavoritesSection({
 }) {
   const t = useTranslations("favorites");
   const errorText = useFailureText();
-  const router = useRouter();
   const pathname = usePathname() ?? "";
   const { href } = useSession();
   const { data, error } = useListFavoritesQuery({ page_size: 8 });
-  const favorites = data?.results ?? [];
+  // ponytail: the rest is one page of 100; page it if anyone stars more.
+  const [all, setAll] = useState(false);
+  const { data: rest } = useListFavoritesQuery({ page_size: 100 }, { skip: !all });
+  const favorites = (all ? rest?.results : undefined) ?? data?.results ?? [];
+  const hidden = all ? 0 : (data?.count ?? 0) - favorites.length;
   if (error && !collapsed) {
     return <p className="text-muted-foreground px-3 py-1 text-xs">{errorText(error)}</p>;
   }
@@ -73,13 +79,10 @@ export function FavoritesSection({
         const target = href(pathFor(favorite));
         const active = pathname === target || pathname.startsWith(`${target}/`);
         return (
-          <button
+          <Link
             key={favorite.id}
-            type="button"
-            onClick={() => {
-              router.push(target);
-              onAfterNav();
-            }}
+            href={target}
+            onClick={onAfterNav}
             aria-current={active ? "page" : undefined}
             className={cn(
               "flex h-8 w-full min-w-0 cursor-pointer items-center gap-2 rounded-md px-2 text-left text-[13px] transition-colors",
@@ -93,9 +96,18 @@ export function FavoritesSection({
               size="xs"
             />
             <span className="min-w-0 flex-1 truncate">{favorite.label}</span>
-          </button>
+          </Link>
         );
       })}
+      {hidden > 0 ? (
+        <button
+          type="button"
+          onClick={() => setAll(true)}
+          className="flex h-8 w-full cursor-pointer items-center rounded-md px-2 text-left text-[13px] text-[#5f5f61] hover:bg-[#f4f4f4]"
+        >
+          {t("showMore", { count: hidden })}
+        </button>
+      ) : null}
     </div>
   );
 }

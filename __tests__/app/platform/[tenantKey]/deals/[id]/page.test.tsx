@@ -42,6 +42,7 @@ const ALDER = "5a3e0002-0000-4000-8000-000000000001";
 
 const ID = 7;
 const RECORD = `${CRM}/deals/${ID}/`;
+const HISTORY = `GET ${RECORD}history/`;
 const AT = "2026-11-01T10:00:00Z";
 const EMPTY = { count: 0, next_page: null, previous_page: null, results: [] };
 
@@ -366,7 +367,6 @@ describe("DealDetailPage", () => {
   it.each([
     ["Title", "Fleet renewal", " Fleet renewal 2027 ", { title: "Fleet renewal 2027" }],
     ["Value", "$1,200", "2500", { lead_value: "2500" }],
-    ["Value", "$1,200", "", { lead_value: "0" }],
     ["Expected close", "Jan 15, 2099", "", { expected_close_date: null }],
   ])("saves the %s field as the API takes it", async (field, open, text, body) => {
     const user = userEvent.setup({ delay: null });
@@ -377,6 +377,26 @@ describe("DealDetailPage", () => {
     await user.keyboard("{Enter}");
     await waitFor(() => expect(screen.queryByLabelText(field)).toBeNull());
     expect(sent).toContain(patched(body));
+  });
+
+  it.each([
+    ["cleared", "", "This can’t be empty."],
+    ["negative", "-5", "Enter 0 or more, with at most twelve digits before the point."],
+    [
+      "13 digits long",
+      "1234567890123",
+      "Enter 0 or more, with at most twelve digits before the point.",
+    ],
+  ])("refuses a Value %s where it is typed, sending nothing (deal-23)", async (_, text, why) => {
+    const user = userEvent.setup({ delay: null });
+    await showFleet();
+    await user.click(screen.getByRole("button", { name: "$1,200" }));
+    await user.clear(screen.getByLabelText("Value"));
+    if (text) await user.paste(text);
+    await user.keyboard("{Enter}");
+    expect(await screen.findByText(why)).toBeDefined();
+    expect(screen.getByLabelText("Value")).toBeDefined();
+    expect(sent.filter((s) => s.startsWith("PATCH"))).toEqual([]);
   });
 
   it("saves a new close date", async () => {
@@ -542,9 +562,42 @@ describe("DealDetailPage", () => {
     expect(sent).toContain(`POST /deals/${ID}/lost/ {"lost_reason":"Went with a competitor"}`);
   });
 
-  it("reopens a closed deal in its pipeline’s first open stage", async () => {
+  it("reopens a closed deal in the stage it left, named in the question (deal-24)", async () => {
     const user = userEvent.setup({ delay: null });
-    await showFleet(WON, { [`POST ${RECORD}move-stage/`]: { body: fleet() } });
+    const closed = (from: string, at: string) => ({
+      id: Number(from),
+      timestamp: at,
+      action: "update",
+      actor_username: null,
+      changes: { stage: [from, "3"] },
+    });
+    await showFleet(WON, {
+      [`POST ${RECORD}move-stage/`]: { body: fleet() },
+      // An older close from Lead, then the one that counts, from Proposal.
+      [HISTORY]: {
+        body: [closed("1", "2026-11-01T10:00:00Z"), closed("2", "2026-11-20T10:00:00Z")],
+      },
+    });
+    await user.click(screen.getByRole("button", { name: "Reopen" }));
+    const dialog = await screen.findByRole("alertdialog", { name: "Reopen this deal?" });
+    expect(
+      within(dialog).getByText("The deal reopens in “Proposal” and its closed date is cleared."),
+    ).toBeDefined();
+    await user.click(within(dialog).getByRole("button", { name: "Reopen" }));
+    await waitFor(() => expect(sent).toContain(`POST /deals/${ID}/move-stage/ {"stage_id":2}`));
+  });
+
+  it("keeps Reopen off until the history names the stage the deal left (deal-24)", async () => {
+    await showFleet(WON, { [HISTORY]: { pending: true } });
+    expect(screen.getByRole("button", { name: "Reopen" }).hasAttribute("disabled")).toBe(true);
+  });
+
+  it("reopens a closed deal in its pipeline’s first open stage when its history names none", async () => {
+    const user = userEvent.setup({ delay: null });
+    await showFleet(WON, {
+      [`POST ${RECORD}move-stage/`]: { body: fleet() },
+      [HISTORY]: { body: [] },
+    });
     expect(screen.getByText("Closed won")).toBeDefined();
     expect(screen.queryByRole("button", { name: "Mark won" })).toBeNull();
     await user.click(screen.getByRole("button", { name: "Reopen" }));
@@ -579,17 +632,21 @@ describe("DealDetailPage", () => {
       );
       await user.click(screen.getByRole("button", { name: "$1,200" }));
       await user.clear(screen.getByLabelText("Value"));
-      await user.paste("-5");
+      await user.paste("2500");
       await user.keyboard("{Enter}");
       await waitFor(() => expect(failure).toHaveBeenCalledWith("Enter a positive value."));
-      expect((screen.getByLabelText("Value") as HTMLInputElement).value).toBe("-5");
+      expect((screen.getByLabelText("Value") as HTMLInputElement).value).toBe("2500");
     });
 
     it("says the deal couldn’t move", async () => {
       const user = userEvent.setup({ delay: null });
       await showFleet({}, { [`POST ${RECORD}move-stage/`]: { status: 500 } });
       await user.click(screen.getByRole("button", { name: "Lead 10%: move this deal here" }));
-      await waitFor(() => expect(failure).toHaveBeenCalledWith("Could not move the deal"));
+      await waitFor(() =>
+        expect(failure).toHaveBeenCalledWith(
+          "The platform couldn’t do that, so nothing changed. Try again.",
+        ),
+      );
       expect(success).not.toHaveBeenCalled();
     });
 
@@ -597,6 +654,7 @@ describe("DealDetailPage", () => {
       const user = userEvent.setup({ delay: null });
       await showFleet(WON, {
         [`POST ${RECORD}move-stage/`]: { status: 400, body: { detail: "The stage is closed." } },
+        [HISTORY]: { body: [] },
       });
       await user.click(screen.getByRole("button", { name: "Reopen" }));
       const dialog = await screen.findByRole("alertdialog", { name: "Reopen this deal?" });
@@ -608,11 +666,15 @@ describe("DealDetailPage", () => {
 
     it("keeps the won dialog open, saying why", async () => {
       const user = userEvent.setup({ delay: null });
-      await showFleet({}, { [`POST ${RECORD}won/`]: { status: 500 } });
+      await showFleet({}, { [`POST ${RECORD}won/`]: { status: 502 } });
       await user.click(screen.getByRole("button", { name: "Mark won" }));
       const dialog = await screen.findByRole("alertdialog", { name: "Mark this deal won?" });
       await user.click(within(dialog).getByRole("button", { name: "Mark won" }));
-      await waitFor(() => expect(failure).toHaveBeenCalledWith("Something went wrong"));
+      await waitFor(() =>
+        expect(failure).toHaveBeenCalledWith(
+          "The platform couldn’t do that, so nothing changed. Try again.",
+        ),
+      );
       expect(screen.getByRole("alertdialog", { name: "Mark this deal won?" })).toBeDefined();
     });
 
@@ -636,8 +698,36 @@ describe("DealDetailPage", () => {
       await user.click(screen.getByRole("button", { name: "Delete deal" }));
       const dialog = await screen.findByRole("alertdialog", { name: "Delete this deal?" });
       await user.click(within(dialog).getByRole("button", { name: "Delete" }));
-      await waitFor(() => expect(failure).toHaveBeenCalledWith("Something went wrong"));
+      await waitFor(() =>
+        expect(failure).toHaveBeenCalledWith(
+          "The platform couldn’t do that, so nothing changed. Try again.",
+        ),
+      );
       expect(router.push).not.toHaveBeenCalled();
     });
+  });
+});
+
+describe("DealDetailPage for a CRM Viewer (FR-004, mem-09)", () => {
+  it("shows the stages and fields with the star, and nothing to close, move, edit or delete", async () => {
+    renderWithProviders(page, {
+      path: `/platform/acme/deals/${ID}`,
+      params: { tenantKey: "acme", id: String(ID) },
+      replies: { [`GET ${RECORD}`]: { body: fleet() }, ...AROUND },
+      canWrite: () => false,
+    });
+    await screen.findByRole("button", { name: "Add to favorites" });
+    for (const name of ["Mark won", "Mark lost", "Delete deal"]) {
+      expect(screen.queryByRole("button", { name })).toBeNull();
+    }
+    expect(screen.queryByRole("button", { name: /move this deal here/ })).toBeNull();
+    const stages = within(screen.getByRole("navigation", { name: /stage/i })).getAllByRole(
+      "button",
+    );
+    expect(stages.every((s) => (s as HTMLButtonElement).disabled)).toBe(true);
+    expect(screen.queryByRole("button", { name: /^Edit / })).toBeNull();
+    expect((screen.getByRole("combobox", { name: "Pipeline" }) as HTMLButtonElement).disabled).toBe(
+      true,
+    );
   });
 });

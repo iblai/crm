@@ -7,7 +7,8 @@
  */
 import { test, expect } from "../fixtures/crm-test";
 import { pipelineName, SDK, sourceName } from "../fixtures/test-data";
-import { checkAdminStatus } from "../utils/app";
+import { checkAdminStatus, pickOption } from "../utils/app";
+import { makeRecords } from "../utils/records";
 
 test.describe.configure({ mode: "serial" });
 
@@ -237,5 +238,63 @@ test.describe("Journey 10: Settings — touch pass", () => {
       await settings.removePipeline();
       await expect(shell.toast("Pipeline deleted")).toBeVisible({ timeout: 20_000 });
     }
+  });
+});
+
+test.describe("Journey 10: Settings — QA pass 1", () => {
+  test("set-13: admin's typed dashes and underscores stay in every Code field", async ({
+    page,
+    settings,
+  }) => {
+    const typed = "a-b_c-";
+    const check = async (field: string) => {
+      const code = page.locator(field);
+      await code.fill("");
+      await code.pressSequentially(typed);
+      await expect(code).toHaveValue(typed);
+      await page.keyboard.press("Escape");
+    };
+    await settings.goto();
+    await settings.newPipeline.click();
+    await check("#pipeline-code");
+    await settings.addStage.click();
+    await check("#stage-code");
+    await settings.goto("sources");
+    await settings.newLeadSource.click();
+    await check("#source-code");
+  });
+
+  test("set-12: admin's outcome change on a stage that holds deals is refused in place, saying how many to move first", async ({
+    page,
+    lists,
+    dialogs,
+    record,
+    settings,
+  }) => {
+    const { deal } = await makeRecords(page, lists, dialogs);
+    await page.goto(deal);
+    await record.win();
+    await expect(page.getByRole("main").getByText("Won", { exact: true }).first()).toBeVisible({
+      timeout: 20_000,
+    });
+    const patches: string[] = [];
+    page.on("request", (r) => {
+      if (r.method() === "PATCH" && /\/stages\/\d+\/$/.test(new URL(r.url()).pathname))
+        patches.push(r.url());
+    });
+    await settings.goto();
+    const won = settings.main
+      .getByRole("combobox", { name: /^Outcome of / })
+      .filter({ hasText: "Won" })
+      .first();
+    await won.click();
+    await pickOption(page, "In flight");
+    await expect(
+      settings.main.getByRole("alert").filter({
+        hasText: /^Move this stage’s \d+ deals? to another stage first\.$/,
+      }),
+    ).toBeVisible({ timeout: 20_000 });
+    await expect(won).toContainText("Won");
+    expect(patches).toEqual([]);
   });
 });

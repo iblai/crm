@@ -38,6 +38,7 @@ import { useFailureText } from "@/components/crm/people/crm-error";
 import { useSession } from "@/hooks/use-session";
 import { useSearchQuery } from "@/lib/crm/api";
 import { formatCurrency } from "@/lib/crm/format";
+import { WriteAccess } from "@/components/crm/write-access";
 
 const PaletteContext = createContext<{ open: () => void; close: () => void }>({
   open: () => {},
@@ -100,6 +101,7 @@ function CommandPalette({
   finalFocus: () => HTMLElement | null;
 }) {
   const t = useTranslations("palette");
+  const canWrite = useContext(WriteAccess);
   const tn = useTranslations("nav");
   const tc = useTranslations("common");
   const errorText = useFailureText();
@@ -115,9 +117,13 @@ function CommandPalette({
   const matchedOrgs = q ? (data?.organizations ?? []) : [];
   const matchedDeals = q ? (data?.deals ?? []) : [];
 
-  const go = (path: string) => {
+  // However it closes, it opens again on an empty search (FR-095).
+  const close = () => {
     onOpenChange(false);
     setQuery("");
+  };
+  const go = (path: string) => {
+    close();
     router.push(href(path));
   };
 
@@ -126,12 +132,12 @@ function CommandPalette({
   const shows = (label: string) => label.toLowerCase().includes(typed);
   const creates = (
     [
-      ["newPerson", "/people?new=1"],
-      ["newOrganization", "/organizations?new=1"],
-      ["newDeal", "/deals?new=1"],
-      ["newActivity", "/activities?new=1"],
+      ["newPerson", "/people?new=1", "persons"],
+      ["newOrganization", "/organizations?new=1", "organizations"],
+      ["newDeal", "/deals?new=1", "deals"],
+      ["newActivity", "/activities?new=1", "activities"],
     ] as const
-  ).filter(([key]) => shows(t(key)));
+  ).filter(([key, , what]) => canWrite(what) && shows(t(key)));
   const pages = (
     [
       ["home", "", Home],
@@ -147,7 +153,7 @@ function CommandPalette({
   return (
     <CommandDialog
       open={open}
-      onOpenChange={onOpenChange}
+      onOpenChange={(next) => (next ? onOpenChange(true) : close())}
       title={tc("search")}
       description={t("description")}
       finalFocus={finalFocus}
@@ -159,13 +165,14 @@ function CommandPalette({
           value={query}
           onValueChange={setQuery}
         />
+        {/* Above the list: a listbox holds options and groups only. */}
+        {q && error ? (
+          <p role="alert" className="text-destructive px-3 py-2 text-xs">
+            {errorText(error)}
+          </p>
+        ) : null}
         <CommandList className="max-h-[60vh]">
           {query.trim() === q && !isFetching ? <CommandEmpty>{t("noResults")}</CommandEmpty> : null}
-          {q && error ? (
-            <p role="alert" className="text-destructive px-3 py-2 text-xs">
-              {errorText(error)}
-            </p>
-          ) : null}
           {matchedPeople.length ? (
             <CommandGroup heading={tn("people")}>
               {matchedPeople.map((p) => (

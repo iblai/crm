@@ -59,6 +59,7 @@ export function LookupSelect({
   label,
   emptyLabel,
   size = "sm",
+  disabled,
   className,
 }: {
   kind: LookupKind;
@@ -69,6 +70,8 @@ export function LookupSelect({
   /** Offers no choice at all, in these words ("No source"). */
   emptyLabel?: string;
   size?: "sm" | "default";
+  /** Read-only: the value without a picker (FR-004). */
+  disabled?: boolean;
   className?: string;
 }) {
   const tc = useTranslations("common");
@@ -111,7 +114,8 @@ export function LookupSelect({
             // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role, jsx-a11y/role-has-required-aria-props
             role="combobox"
             aria-label={label}
-            className={cn("justify-between font-normal", className)}
+            disabled={disabled}
+            className={cn("justify-between font-normal disabled:opacity-100", className)}
           />
         }
       >
@@ -122,7 +126,7 @@ export function LookupSelect({
             ? (emptyLabel ?? tf("select"))
             : (picked.data?.name ?? (picked.error ? unread : "…"))}
         </span>
-        <ChevronsUpDown className="text-muted-foreground size-3.5" />
+        {disabled ? null : <ChevronsUpDown className="text-muted-foreground size-3.5" />}
       </PopoverTrigger>
       <PopoverContent align="start" className="w-[--anchor-width] min-w-60 p-0">
         <Command shouldFilter={false}>

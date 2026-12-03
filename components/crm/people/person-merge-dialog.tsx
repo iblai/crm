@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { Search } from "lucide-react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { toast } from "sonner";
 import {
   Dialog,
@@ -24,7 +24,7 @@ import { useToastApiError } from "@/components/crm/people/crm-error";
 import { useDebounced } from "@/hooks/use-debounced";
 import { useListPersonsQuery, useMergePersonsMutation } from "@/lib/crm/api";
 import type { Person } from "@/lib/crm/types";
-import { truncate } from "@/lib/crm/format";
+import { formatDate, truncate } from "@/lib/crm/format";
 import { cn } from "@/lib/utils";
 
 /**
@@ -43,6 +43,7 @@ export function PersonMergeDialog({
 }) {
   const t = useTranslations("people");
   const tc = useTranslations("common");
+  const locale = useLocale();
   const toastApiError = useToastApiError();
   const [merge, { isLoading: merging }] = useMergePersonsMutation();
   const [query, setQuery] = useState("");
@@ -65,6 +66,16 @@ export function PersonMergeDialog({
     () => (data?.results ?? []).filter((p) => p.id !== person.id),
     [data, person.id],
   );
+
+  // What tells look-alike people apart: email, organization and when each was created (FR-039).
+  const details = (p: Person) =>
+    [
+      p.primary_email,
+      p.organization_name,
+      t("merge.created", { date: formatDate(p.created_at, locale) }),
+    ]
+      .filter(Boolean)
+      .join(" · ");
 
   const toggle = (id: string) =>
     setSelected((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
@@ -124,22 +135,30 @@ export function PersonMergeDialog({
               <ul className="divide-y divide-gray-100">
                 {candidates.map((p) => (
                   <li key={p.id}>
-                    <label className="flex cursor-pointer items-center gap-3 px-3 py-2 hover:bg-gray-50">
+                    <label
+                      htmlFor={`merge-${p.id}`}
+                      className="flex cursor-pointer items-center gap-3 px-3 py-2 hover:bg-gray-50"
+                    >
                       <Checkbox
+                        id={`merge-${p.id}`}
                         checked={selected.includes(p.id)}
                         onCheckedChange={() => toggle(p.id)}
                         aria-label={t("merge.select", { name: p.name })}
                       />
                       <EntityAvatar name={p.name} seed={p.id} kind="person" size="sm" />
                       <span className="min-w-0 flex-1">
-                        <span className="block truncate text-sm font-medium text-gray-900">
+                        <span
+                          title={p.name}
+                          className="block truncate text-sm font-medium text-gray-900"
+                        >
                           {p.name}
                         </span>
-                        {p.primary_email ? (
-                          <span className="text-muted-foreground block truncate text-xs">
-                            {p.primary_email}
-                          </span>
-                        ) : null}
+                        <span
+                          title={details(p)}
+                          className="text-muted-foreground block truncate text-xs"
+                        >
+                          {details(p)}
+                        </span>
                       </span>
                     </label>
                   </li>

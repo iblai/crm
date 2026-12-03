@@ -89,4 +89,18 @@ test.describe("Journey 3: Command Palette — touch pass", () => {
     await expect(shell.paletteInput).toBeHidden();
     await expect(search).toBeFocused();
   });
+
+  test("pal-09: admin's palette closed with Escape after a search opens again on an empty search", async ({
+    shell,
+    page,
+  }) => {
+    await shell.goto("");
+    await shell.openPalette();
+    await shell.paletteInput.fill("E2E");
+    await page.keyboard.press("Escape");
+    await expect(shell.paletteInput).toBeHidden();
+    await shell.openPalette();
+    await expect(shell.paletteInput).toHaveValue("");
+    await page.keyboard.press("Escape");
+  });
 });

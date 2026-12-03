@@ -4,6 +4,9 @@
  *
  * Fails on:
  *   - a literal key used with a translator but missing from messages/en.json
+ *   - a key no code reaches: none names it, as a literal, a template's prefix, or a literal in a
+ *     file that hands its translator a value; a translator passed on, asked `has` of a value or
+ *     given a parameter reaches its whole namespace (keys built at runtime, as History's)
  *   - an empty value, "tenant", "company" or "companies", an ASCII apostrophe or "..."
  *   - copy hard-coded under app/ and components/: letters in JSX text, in an aria-label, title,
  *     placeholder or alt string, or in a toast(…) message, beyond scripts/copy-baseline.json
@@ -95,10 +98,35 @@ function hardCoded(ast) {
   return [...found].sort();
 }
 
-/** Literal keys handed to a translator, each under the namespace of the nearest binding. */
+/** The names a parameter pattern binds: never an identifier inside a default value. */
+const boundNames = (p) =>
+  !p
+    ? []
+    : p.type === "Identifier"
+      ? [p]
+      : p.type === "Parameter"
+        ? boundNames(p.pat)
+        : p.type === "AssignmentPattern"
+          ? boundNames(p.left)
+          : p.type === "RestElement"
+            ? boundNames(p.argument)
+            : p.type === "ArrayPattern"
+              ? p.elements.flatMap(boundNames)
+              : p.type === "ObjectPattern"
+                ? p.properties.flatMap((q) =>
+                    q.type === "AssignmentPatternProperty"
+                      ? [q.key]
+                      : boundNames(q.value ?? q.argument),
+                  )
+                : [];
+
+/** Keys handed to a translator, each under the namespace of the nearest binding: literal keys,
+ * template prefixes, and the namespaces given a value, whose keys may be any literal in the file. */
 function usedKeys(ast) {
   const bindings = []; // { name, at, namespace }: namespace null when it isn't a translator
   const calls = [];
+  const passed = []; // identifiers handed to a call: a translator among them escapes
+  const literals = new Set();
   visit(ast, (n) => {
     if (n.type === "VariableDeclarator" && n.id.type === "Identifier") {
       const init = n.init?.type === "AwaitExpression" ? n.init.argument : n.init;
@@ -115,28 +143,49 @@ function usedKeys(ast) {
       bindings.push({ name: n.id.value, at: n.span.start, namespace });
     }
     for (const param of n.params ?? [])
-      visit(param, (p) => {
-        if (p.type === "Identifier")
-          bindings.push({ name: p.value, at: p.span.start, namespace: null });
-      });
+      for (const p of boundNames(param))
+        bindings.push({ name: p.value, at: p.span.start, namespace: null, param: true });
+    if (n.type === "StringLiteral") literals.add(n.value);
     if (n.type === "CallExpression") {
       const callee = calleeName(n.callee);
       const arg = n.arguments[0]?.expression;
-      if (callee && arg?.type === "StringLiteral" && callee.member !== "has")
-        calls.push({ ...callee, key: arg.value, at: n.span.start });
+      if (callee && arg) calls.push({ ...callee, arg, at: n.span.start });
+      for (const a of n.arguments)
+        if (a.expression?.type === "Identifier")
+          passed.push({ name: a.expression.value, at: n.span.start });
     }
   });
   const keys = [];
-  for (const call of calls) {
-    const binding = bindings
-      .filter((b) => b.name === call.name && b.at <= call.at)
-      .sort((a, b) => b.at - a.at)[0];
-    if (!binding || binding.namespace === null) continue;
-    if (call.member && !["rich", "markup", "raw"].includes(call.member)) continue;
-    const key = binding.namespace ? `${binding.namespace}.${call.key}` : call.key;
-    keys.push({ key, raw: call.member === "raw" });
+  const prefixes = [];
+  const dynamic = new Set();
+  const escaped = new Set();
+  const under = (namespace, key) => (namespace ? `${namespace}.${key}` : key);
+  const bound = (name, at) =>
+    bindings.filter((b) => b.name === name && b.at <= at).sort((a, b) => b.at - a.at)[0];
+  for (const { name, at } of passed) {
+    const binding = bound(name, at);
+    if (binding?.namespace) escaped.add(binding.namespace);
   }
-  return keys;
+  for (const call of calls) {
+    const binding = bound(call.name, call.at);
+    if (!binding || binding.namespace === null) continue;
+    if (call.member && !["rich", "markup", "raw", "has"].includes(call.member)) continue;
+    if (call.arg.type === "StringLiteral") {
+      // `has` asks whether a key exists: a guard, never a key that must.
+      if (call.member !== "has")
+        keys.push({ key: under(binding.namespace, call.arg.value), raw: call.member === "raw" });
+    } else if (call.arg.type === "TemplateLiteral") {
+      prefixes.push(under(binding.namespace, call.arg.quasis[0].cooked ?? call.arg.quasis[0].raw));
+    } else if (
+      call.member === "has" ||
+      (call.arg.type === "Identifier" && bound(call.arg.value, call.at)?.param)
+    ) {
+      // A key built at runtime, or handed in by the caller: the whole namespace is in reach.
+      if (binding.namespace) escaped.add(binding.namespace);
+    } else dynamic.add(binding.namespace);
+  }
+  const reached = [...dynamic].flatMap((ns) => [...literals].map((l) => under(ns, l)));
+  return { keys, prefixes, reached, escaped: [...escaped] };
 }
 
 export async function checkCopy(root, { record = false } = {}) {
@@ -153,18 +202,36 @@ export async function checkCopy(root, { record = false } = {}) {
 
   const parse = await parser();
   const offenders = {};
+  const reached = new Set();
+  const branches = new Set();
+  const prefixes = [];
   const files = [...new Set([...KEY_DIRS, ...COPY_DIRS].flatMap((d) => walkFiles(root, d)))];
   for (const file of files.sort()) {
     const ast = await parse(file, readFileSync(join(root, file), "utf8"));
-    for (const { key, raw } of usedKeys(ast)) {
+    const used = usedKeys(ast);
+    for (const { key, raw } of used.keys) {
       const value = catalog.get(key);
       if (value === undefined || (!raw && typeof value !== "string"))
         errors.push(`${file}: the key ${key} is not in messages/en.json`);
+      (raw ? branches : reached).add(key);
     }
+    for (const key of used.reached) reached.add(key);
+    for (const namespace of used.escaped) branches.add(namespace);
+    prefixes.push(...used.prefixes);
     if (COPY_DIRS.some((d) => file.startsWith(`${d}/`))) {
       const copy = hardCoded(ast);
       if (copy.length) offenders[file] = copy;
     }
+  }
+
+  for (const [key, value] of catalog) {
+    if (typeof value !== "string" || reached.has(key)) continue;
+    // A raw read takes a whole branch; a template reaches every key under its prefix.
+    const branch = key
+      .split(".")
+      .some((_, i, parts) => i && branches.has(parts.slice(0, i).join(".")));
+    if (!branch && !prefixes.some((p) => key.startsWith(p)))
+      errors.push(`messages/en.json: ${key} is used by no code; drop it`);
   }
 
   const baselinePath = join(root, BASELINE);

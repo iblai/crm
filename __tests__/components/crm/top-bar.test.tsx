@@ -56,10 +56,9 @@ beforeEach(() => {
 });
 
 describe("TopBar", () => {
-  it("toggles the sidebar and shows the breadcrumb, the Admin switch, the bell and the profile, in order", async () => {
+  it("leaves the toggle to the sidebar's own on a desktop, and shows the breadcrumb, the Admin switch, the bell and the profile, in order (nav-18)", () => {
     show();
-    await userEvent.click(screen.getByRole("button", { name: "Toggle sidebar" }));
-    expect(seen.sidebar.toggleSidebar).toHaveBeenCalledOnce();
+    expect(screen.queryByRole("button", { name: "Toggle sidebar" })).toBeNull();
     expect(screen.getByRole("navigation", { name: "Breadcrumb" }).textContent).toContain("People");
     const order = ["Admin mode", "bell", "profile"].map((name) =>
       screen.getByRole(name === "Admin mode" ? "switch" : "button", { name }),
@@ -107,11 +106,12 @@ describe("TopBar", () => {
     expect(seen.bell).toMatchObject({ org: "acme", userId: "ann", isAdmin: false });
   });
 
-  it("has no bell before the user is known, and a phone toggle on a phone", () => {
+  it("has no bell before the user is known, and a toggle on a phone that opens the sheet", async () => {
     seen.sidebar.isMobile = true;
     show({ admin: false, user: "" });
     expect(seen.bell).toBeNull();
     expect(screen.queryByRole("switch")).toBeNull();
-    expect(screen.getByRole("button", { name: "Toggle sidebar" })).toBeDefined();
+    await userEvent.click(screen.getByRole("button", { name: "Toggle sidebar" }));
+    expect(seen.sidebar.toggleSidebar).toHaveBeenCalledOnce();
   });
 });

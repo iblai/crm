@@ -2,7 +2,7 @@
 
 import { useCallback, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Menu, PanelLeft } from "lucide-react";
+import { Menu } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { NotificationDropdown } from "@iblai/iblai-js/web-containers";
 import { useSidebar } from "@iblai/iblai-js/web-containers/next";
@@ -39,24 +39,27 @@ export function TopBar() {
   );
 
   return (
-    <header className="z-10 flex h-16 shrink-0 items-center justify-between gap-3 border-b border-[#D0E0FF] bg-white pr-3 pl-2.5 font-[ui-sans-serif,system-ui,sans-serif] md:pr-5 md:pl-4.5">
+    <header className="z-10 flex h-16 shrink-0 items-center justify-between gap-3 border-b border-[#D0E0FF] bg-white pr-3 pl-2.5 font-[ui-sans-serif,system-ui,sans-serif] md:pr-5 md:pl-6">
       <div className="flex min-w-0 items-center gap-1">
-        <Tooltip>
-          <TooltipTrigger
-            render={
-              <Button
-                variant="ghost"
-                size="icon"
-                className="cursor-pointer text-[#646464]"
-                onClick={toggleSidebar}
-                aria-label={t("toggleSidebar")}
-              />
-            }
-          >
-            {isMobile ? <Menu className="size-5" /> : <PanelLeft className="size-5" />}
-          </TooltipTrigger>
-          <TooltipContent side="bottom">{t("toggleSidebarHint")}</TooltipContent>
-        </Tooltip>
+        {/* On a desktop the sidebar has its own toggle; on a phone this one opens the sheet (FR-021). */}
+        {isMobile ? (
+          <Tooltip>
+            <TooltipTrigger
+              render={
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="cursor-pointer text-[#646464]"
+                  onClick={toggleSidebar}
+                  aria-label={t("toggleSidebar")}
+                />
+              }
+            >
+              <Menu className="size-5" />
+            </TooltipTrigger>
+            <TooltipContent side="bottom">{t("toggleSidebarHint")}</TooltipContent>
+          </Tooltip>
+        ) : null}
         <Breadcrumbs />
       </div>
       <div className="flex items-center gap-0 md:gap-6">

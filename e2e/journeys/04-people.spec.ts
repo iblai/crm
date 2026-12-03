@@ -6,12 +6,13 @@
  * pagination bar, delete. Serial: every test works on the person ppl-01
  * creates (and the duplicate ppl-07 adds).
  */
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import { test, expect } from "../fixtures/crm-test";
 import type { Dialogs } from "../page-objects/dialogs.page";
 import type { ListPage } from "../page-objects/list.page";
-import { activityTitle, dealTitle, personName, tagName } from "../fixtures/test-data";
+import { activityTitle, dealTitle, personName, stamp, tagName } from "../fixtures/test-data";
 import { confirm, confirmDialog, esc } from "../utils/app";
+import { makeRecords } from "../utils/records";
 
 test.describe.configure({ mode: "serial" });
 
@@ -75,7 +76,7 @@ test.describe("Journey 4: People — Admin", () => {
     await expect(record.favorite).toHaveAttribute("aria-label", "Remove from favorites", {
       timeout: 20_000,
     });
-    const row = shell.sidebar.getByRole("button", { name: new RegExp(esc(name)) });
+    const row = shell.sidebar.getByRole("link", { name: new RegExp(esc(name)) });
     await expect(row).toBeVisible({ timeout: 20_000 });
     await record.favorite.click();
     await expect(record.favorite).toHaveAttribute("aria-label", "Add to favorites", {
@@ -248,7 +249,7 @@ test.describe("Journey 4: People — form edges", () => {
     await emailBox.fill("not-an-email");
     await create.click();
     await expect(d).toBeVisible();
-    expect(await emailBox.evaluate((el: HTMLInputElement) => el.validity.typeMismatch)).toBe(true);
+    await expect(d.getByText("Enter an email like ada@example.com.")).toBeVisible();
     expect(posts).toBe(0);
     await d.getByRole("button", { name: "Cancel" }).click();
     await expect(d).toBeHidden();
@@ -399,13 +400,14 @@ test.describe("Journey 4: People — inline editing", () => {
     const email = record.field("Email");
     await email.locator("dd").getByRole("button").first().click();
     const box = email.getByRole("textbox");
-    await box.fill("someone@");
+    // Well-formed, so the CRM sends it and the platform's refusal is what answers (ppl-27 refuses the rest).
+    await box.fill("someone@example.com");
     await box.press("Enter");
     await expect(shell.toast(/Email: Enter a valid email address\./)).toBeVisible({
       timeout: 20_000,
     });
     await expect(shell.toast(/primary_email/)).toHaveCount(0);
-    await expect(box).toHaveValue("someone@");
+    await expect(box).toHaveValue("someone@example.com");
     await page.keyboard.press("Escape");
     await page.unrouteAll({ behavior: "ignoreErrors" });
     // An emptied name is refused on the spot: nothing is sent, the editor stays.
@@ -641,5 +643,155 @@ test.describe("Journey 4: People — beyond the first page", () => {
     await expect(record.tabpanel.getByText("51–51 of 51 deals")).toBeVisible();
     await page.unrouteAll({ behavior: "ignoreErrors" });
     await record.deleteRecord("Delete person");
+  });
+});
+
+test.describe("Journey 4: People — QA pass 1", () => {
+  test("ppl-28: admin typing an active person's email into New person sees a note linking to them, and Create still works", async ({
+    page,
+    lists,
+    dialogs,
+  }) => {
+    const name = personName();
+    const email = `e2e-${stamp()}@example.com`;
+    const people = lists("people");
+    await people.goto();
+    await people.newButton.click();
+    await dialogs.createPerson({ name, email });
+    await page.waitForURL(/\/people\/[0-9a-f-]{36}$/, { timeout: 30_000 });
+    const first = new URL(page.url()).pathname;
+
+    await people.goto();
+    await people.newButton.click();
+    const d = dialogs.person;
+    await d.locator("#person-name").fill(personName());
+    await d.locator("#person-email").fill(email);
+    await expect(d.getByRole("link", { name })).toHaveAttribute("href", first, {
+      timeout: 20_000,
+    });
+    await d.getByRole("button", { name: "Create person" }).click();
+    await page.waitForURL(
+      (u) => /\/people\/[0-9a-f-]{36}$/.test(u.pathname) && u.pathname !== first,
+      { timeout: 30_000 },
+    );
+  });
+
+  test("ppl-29: admin's merge candidates each show their email, organization and created date", async ({
+    page,
+    lists,
+    dialogs,
+    record,
+  }) => {
+    const { person } = await makeRecords(page, lists, dialogs);
+    const name = personName();
+    const email = `e2e-${stamp()}@example.com`;
+    const people = lists("people");
+    await people.goto();
+    await people.newButton.click();
+    await dialogs.createPerson({ name, email });
+    await page.waitForURL(/\/people\/[0-9a-f-]{36}$/, { timeout: 30_000 });
+    await page.goto(person);
+    await record.menu("Merge duplicates");
+    await page.getByRole("textbox", { name: "Search people to merge" }).fill(name);
+    const candidate = page.getByRole("dialog").getByRole("listitem").filter({ hasText: name });
+    await expect(candidate).toContainText(
+      new RegExp(`${esc(email)} · Created [A-Z][a-z]{2} \\d{1,2}, \\d{4}`),
+      { timeout: 30_000 },
+    );
+    await page.keyboard.press("Escape");
+  });
+
+  test("ppl-30: admin sees whole-character initials for a name with emoji and non-Latin letters, in the list, on the record and among merge candidates", async ({
+    page,
+    lists,
+    dialogs,
+    record,
+  }) => {
+    const { person } = await makeRecords(page, lists, dialogs);
+    // "E2E Person …" first, "Ñúñez" last: the initials are E and Ñ, whatever the emoji.
+    const name = `${personName()} 🚀 Ñúñez`;
+    const people = lists("people");
+    await people.goto();
+    await people.newButton.click();
+    await dialogs.createPerson({ name });
+    await page.waitForURL(/\/people\/[0-9a-f-]{36}$/, { timeout: 30_000 });
+    const avatar = (scope: Locator) => scope.locator('[data-slot="avatar-fallback"]').first();
+    await expect(avatar(page.getByRole("main"))).toHaveText("EÑ");
+
+    await people.goto();
+    await people.searchFor("Ñúñez");
+    await expect(avatar(people.row(name).first())).toHaveText("EÑ", { timeout: 30_000 });
+
+    await page.goto(person);
+    await record.menu("Merge duplicates");
+    await page.getByRole("textbox", { name: "Search people to merge" }).fill("Ñúñez");
+    const candidate = page
+      .getByRole("dialog")
+      .getByRole("listitem")
+      .filter({ has: page.getByRole("checkbox", { name: /^Merge E2E Person .* Ñúñez/ }) });
+    await expect(avatar(candidate)).toHaveText("EÑ", { timeout: 30_000 });
+    await page.keyboard.press("Escape");
+  });
+
+  test("ppl-26: admin re-picking the member a person is linked to sends nothing, and the dialog says they are already linked", async ({
+    page,
+    lists,
+    dialogs,
+    record,
+  }) => {
+    const { person } = await makeRecords(page, lists, dialogs);
+    await page.goto(person);
+    const me = await page.evaluate(() =>
+      String(JSON.parse(localStorage.getItem("userData") ?? "{}").user_id ?? ""),
+    );
+    expect(me).not.toBe("");
+    const d = dialogs.linkUser;
+    const id = d.getByLabel("…or enter a user id");
+    await record.menu("Link to user");
+    await id.fill(me);
+    await d.getByRole("button", { name: "Link user" }).click();
+    await expect(d).toBeHidden({ timeout: 20_000 });
+
+    const posts: string[] = [];
+    page.on("request", (r) => {
+      if (r.method() === "POST" && new URL(r.url()).pathname.endsWith("/link-user/"))
+        posts.push(r.url());
+    });
+    await record.menu("Link to user");
+    await expect(d.getByRole("status")).toHaveText(/is already linked to this member\.$/);
+    await expect(d.getByRole("button", { name: "Link user" })).toBeDisabled();
+    await id.fill(me);
+    await id.press("Enter");
+    expect(posts).toEqual([]);
+    await d.getByRole("button", { name: "Cancel" }).click();
+  });
+
+  test("ppl-27: admin's malformed email or phone without digits is refused where it is typed, in the CRM's words, and nothing is sent", async ({
+    page,
+    lists,
+    dialogs,
+    record,
+  }) => {
+    const { person } = await makeRecords(page, lists, dialogs);
+    await page.goto(person);
+    const patches: string[] = [];
+    page.on("request", (r) => {
+      if (r.method() === "PATCH" && /\/api\/crm\/persons\//.test(r.url())) patches.push(r.url());
+    });
+    const email = "Enter an email like ada@example.com.";
+    for (const [label, text, why] of [
+      ["Email", "grace@", email],
+      ["Other emails", "a@x.example, nope", email],
+      ["Phones", "+1 555 0100, call me", "Enter a phone number with at least one digit."],
+    ]) {
+      const row = record.field(label);
+      await row.locator("dd").getByRole("button").first().click();
+      const box = row.getByRole("textbox");
+      await box.fill(text);
+      await box.press("Enter");
+      await expect(row.getByText(why)).toBeVisible();
+      await box.press("Escape");
+    }
+    expect(patches).toEqual([]);
   });
 });

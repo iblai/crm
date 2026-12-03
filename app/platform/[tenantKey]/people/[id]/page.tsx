@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { ArrowLeft, Link2, Merge, MoreHorizontal, Trash2, UserPlus, Users } from "lucide-react";
@@ -44,9 +44,10 @@ import {
   useGetPersonQuery,
   useUpdatePersonMutation,
 } from "@/lib/crm/api";
-import { formatDateTime, formatRelative, truncate } from "@/lib/crm/format";
+import { formatDateTime, formatRelative, isEmail, isPhone, truncate } from "@/lib/crm/format";
 import { useCrmEnums } from "@/lib/crm/i18n";
 import type { LabelledValue, LifecycleStage, PersonInput } from "@/lib/crm/types";
+import { useCanWrite } from "@/components/crm/write-access";
 
 const CARD =
   "rounded-xl border border-[var(--border-color,#e5e7eb)] bg-white shadow-[0_1px_2px_rgba(16,24,40,0.04)]";
@@ -65,6 +66,39 @@ function toList(value: string, before: Entry[] = []) {
     .filter(Boolean)
     .map((v) => before.find((e) => shown(e) === v) ?? v);
 }
+
+/** An email breaks only after its @ and dots; in a list, a phone stays whole (names that fit). */
+const emailParts = (v: string) =>
+  v.split(/(?<=[@.])/).map((part, i) => (
+    <Fragment key={i}>
+      {i ? <wbr /> : null}
+      {part}
+    </Fragment>
+  ));
+const listParts = (v: string, phones: boolean) =>
+  v.split(", ").map((item, i, all) => {
+    const comma = i < all.length - 1 ? "," : "";
+    return (
+      <Fragment key={i}>
+        {i ? " " : null}
+        {phones ? (
+          <span className="whitespace-nowrap">
+            {item}
+            {comma}
+          </span>
+        ) : (
+          <>
+            {emailParts(item)}
+            {comma}
+          </>
+        )}
+      </Fragment>
+    );
+  });
+
+/** The entries typed now: those already on the record pass as they are. */
+const typed = (value: string, before: Entry[] = []) =>
+  toList(value, before).filter((e): e is string => typeof e === "string" && !before.includes(e));
 
 /** Person "show page": the record, its fields, its timeline and its deals. */
 export default function PersonDetailPage() {
@@ -89,6 +123,8 @@ export default function PersonDetailPage() {
   const [inviteOpen, setInviteOpen] = useState(false);
   const [linkOpen, setLinkOpen] = useState(false);
   const [mergeOpen, setMergeOpen] = useState(false);
+  const canEdit = useCanWrite("persons");
+  const mayInvite = useCanWrite("invite");
   const [confirmDelete, setConfirmDelete] = useState(false);
 
   useBreadcrumbs([
@@ -154,6 +190,7 @@ export default function PersonDetailPage() {
                   required
                   label={tc("name")}
                   onSave={(v) => save({ name: v.trim() })}
+                  disabled={!canEdit}
                   placeholder={t("detail.unnamed")}
                 />
               </h1>
@@ -190,7 +227,7 @@ export default function PersonDetailPage() {
           </div>
 
           <div className="flex shrink-0 items-center gap-2">
-            {canInvite ? (
+            {!mayInvite ? null : canInvite ? (
               <Tooltip>
                 <TooltipTrigger
                   render={<Button variant="outline" onClick={() => setInviteOpen(true)} />}
@@ -211,34 +248,36 @@ export default function PersonDetailPage() {
               </Tooltip>
             )}
             <FavoriteButton target={{ person: person.id }} />
-            <DropdownMenu>
-              <Tooltip>
-                <TooltipTrigger
-                  render={
-                    <DropdownMenuTrigger
-                      render={
-                        <Button variant="outline" size="icon" aria-label={tc("moreActions")} />
-                      }
-                    />
-                  }
-                >
-                  <MoreHorizontal strokeWidth={1.75} />
-                </TooltipTrigger>
-                <TooltipContent side="bottom">{t("detail.moreHint")}</TooltipContent>
-              </Tooltip>
-              <DropdownMenuContent align="end" className="w-52">
-                <DropdownMenuItem onClick={() => setLinkOpen(true)}>
-                  <Link2 strokeWidth={1.75} /> {t("detail.linkUser")}
-                </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => setMergeOpen(true)}>
-                  <Merge strokeWidth={1.75} /> {t("detail.merge")}
-                </DropdownMenuItem>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem variant="destructive" onClick={() => setConfirmDelete(true)}>
-                  <Trash2 strokeWidth={1.75} /> {t("detail.delete")}
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
+            {canEdit ? (
+              <DropdownMenu>
+                <Tooltip>
+                  <TooltipTrigger
+                    render={
+                      <DropdownMenuTrigger
+                        render={
+                          <Button variant="outline" size="icon" aria-label={tc("moreActions")} />
+                        }
+                      />
+                    }
+                  >
+                    <MoreHorizontal strokeWidth={1.75} />
+                  </TooltipTrigger>
+                  <TooltipContent side="bottom">{t("detail.moreHint")}</TooltipContent>
+                </Tooltip>
+                <DropdownMenuContent align="end" className="w-52">
+                  <DropdownMenuItem onClick={() => setLinkOpen(true)}>
+                    <Link2 strokeWidth={1.75} /> {t("detail.linkUser")}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => setMergeOpen(true)}>
+                    <Merge strokeWidth={1.75} /> {t("detail.merge")}
+                  </DropdownMenuItem>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem variant="destructive" onClick={() => setConfirmDelete(true)}>
+                    <Trash2 strokeWidth={1.75} /> {t("detail.delete")}
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            ) : null}
           </div>
         </div>
 
@@ -255,7 +294,9 @@ export default function PersonDetailPage() {
                   maxLength={254}
                   type="email"
                   label={tc("email")}
+                  validate={(v) => (!v.trim() || isEmail(v) ? undefined : t("validation.email"))}
                   onSave={(v) => save({ primary_email: v.trim() })}
+                  disabled={!canEdit}
                   placeholder={t("detail.addEmail")}
                   link={(v) => (
                     <a
@@ -263,7 +304,7 @@ export default function PersonDetailPage() {
                       onClick={(e) => e.stopPropagation()}
                       className="text-[#0058cc] hover:underline"
                     >
-                      {v}
+                      {emailParts(v)}
                     </a>
                   )}
                 />
@@ -271,14 +312,26 @@ export default function PersonDetailPage() {
               <FieldRow label={t("detail.otherEmails")} hint={t("detail.commaSeparated")}>
                 <InlineText
                   value={(person.emails ?? []).map(shown).join(", ")}
+                  validate={(v) =>
+                    typed(v, person.emails).every(isEmail) ? undefined : t("validation.email")
+                  }
                   onSave={(v) => save({ emails: toList(v, person.emails) })}
+                  render={(v) => listParts(v, false)}
+                  disabled={!canEdit}
                   placeholder={t("detail.addEmails")}
                 />
               </FieldRow>
               <FieldRow label={t("detail.phones")} hint={t("detail.commaSeparated")}>
                 <InlineText
                   value={(person.contact_numbers ?? []).map(shown).join(", ")}
+                  validate={(v) =>
+                    typed(v, person.contact_numbers).every(isPhone)
+                      ? undefined
+                      : t("validation.phone")
+                  }
                   onSave={(v) => save({ contact_numbers: toList(v, person.contact_numbers) })}
+                  render={(v) => listParts(v, true)}
+                  disabled={!canEdit}
                   placeholder={t("detail.addPhones")}
                 />
               </FieldRow>
@@ -287,6 +340,7 @@ export default function PersonDetailPage() {
                   value={person.job_title}
                   maxLength={255}
                   onSave={(v) => save({ job_title: v.trim() })}
+                  disabled={!canEdit}
                   placeholder={t("detail.addJobTitle")}
                 />
               </FieldRow>
@@ -296,6 +350,7 @@ export default function PersonDetailPage() {
                     kind="organization"
                     value={person.organization}
                     onChange={(id) => void save({ organization: id })}
+                    disabled={!canEdit}
                     placeholder={t("fields.noOrganization")}
                     size="sm"
                     className="h-8 border-transparent bg-transparent shadow-none hover:bg-gray-50"
@@ -316,6 +371,7 @@ export default function PersonDetailPage() {
                 <OwnerSelect
                   value={person.owner}
                   onChange={(owner) => void save({ owner })}
+                  disabled={!canEdit}
                   size="sm"
                   className="h-8 border-transparent bg-transparent shadow-none hover:bg-gray-50"
                 />
@@ -325,6 +381,7 @@ export default function PersonDetailPage() {
                   value={person.lifecycle_stage ?? "lead"}
                   options={lifecycleOptions}
                   onSave={(v) => save({ lifecycle_stage: (v || "lead") as LifecycleStage })}
+                  disabled={!canEdit}
                 />
               </FieldRow>
               <FieldRow label={t("detail.externalId")} hint={t("detail.externalIdHint")}>
@@ -332,6 +389,7 @@ export default function PersonDetailPage() {
                   value={person.unique_id}
                   maxLength={128}
                   onSave={(v) => save({ unique_id: v.trim() })}
+                  disabled={!canEdit}
                   placeholder={t("detail.addExternalId")}
                 />
               </FieldRow>
@@ -340,6 +398,7 @@ export default function PersonDetailPage() {
                   tags={person.tags ?? []}
                   onAttach={(tag_id) => attachTag({ id: person.id, tag_id }).unwrap()}
                   onDetach={(tag_id) => detachTag({ id: person.id, tag_id }).unwrap()}
+                  disabled={!canEdit}
                   compact
                 />
               </FieldRow>

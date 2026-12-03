@@ -1,4 +1,5 @@
 import type { Page } from "@playwright/test";
+import type { Shell } from "../page-objects/shell.page";
 import { dealTitle, organizationName, personName } from "../fixtures/test-data";
 import type { Dialogs } from "../page-objects/dialogs.page";
 import type { ListKind, ListPage } from "../page-objects/list.page";
@@ -31,4 +32,17 @@ export async function makeRecords(
   await dialogs.createDeal({ title: dealTitle(), person: name });
   await page.waitForURL(/\/deals\/\d+$/, { timeout: 30_000 });
   return { person, organization, deal: new URL(page.url()).pathname };
+}
+
+/** The CRM API's base and the signed-in session's header, read off a request the app sends. */
+export async function crmSession(page: Page, shell: Shell) {
+  const sent = page.waitForRequest(
+    (r) => /\/api\/crm\//.test(r.url()) && !!r.headers().authorization,
+  );
+  await shell.goto("/people");
+  const request = await sent;
+  return {
+    api: request.url().replace(/(\/api\/crm)\/.*$/, "$1"),
+    headers: { Authorization: request.headers().authorization },
+  };
 }

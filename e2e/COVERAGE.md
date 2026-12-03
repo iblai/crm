@@ -1,6 +1,6 @@
 # ibl.ai/crm E2E coverage — user journey checklist
 
-> Last updated: 2026-12-02 | 202 checkpoints (202 covered, 0 pending, 0 deprecated) | 19 journeys | 100% covered | Auth: admin + member storageState
+> Last updated: 2026-12-02 | 229 checkpoints (229 covered, 0 pending, 0 deprecated) | 19 journeys | 100% covered | Auth: admin + member storageState
 
 ## How this works
 
@@ -19,13 +19,13 @@ When a page, dialog, button or flow changes:
 3. A known app defect is `// fixme:` with `test.fixme`, and `pending` in the registry
 4. Never delete a checkpoint: a retired surface becomes `deprecated`
 
-The journeys run as the two accounts `pnpm e2e:accounts` creates on a throwaway platform (an admin
-and a member holding the CRM User role); every record they create is `E2E`-prefixed and swept at
-the end of the run.
+The journeys run as the three accounts `pnpm e2e:accounts` creates on a throwaway platform (an
+admin, a member holding the CRM User role and one holding only the CRM Viewer role); every record
+they create is `E2E`-prefixed and swept at the end of the run.
 
 ---
 
-## Journey 1: Authentication (14 checkpoints) — `journeys/01-authentication.spec.ts`
+## Journey 1: Authentication (15 checkpoints) — `journeys/01-authentication.spec.ts`
 
 **Routes:** `/`, `/sso-login-complete`, `/mobile-sso-login`, `/api/auth-redirect`, `/join`, `/error/[code]`
 
@@ -45,10 +45,11 @@ the end of the run.
 - [x] auth-12 the sign-in landing with nothing in its URL leads to the error page
 - [x] auth-13 admin returns from sign-in with a malformed saved path and reaches home
 - [x] auth-14 admin whose remembered platform they have left lands on one they belong to
+- [x] auth-15 the native sign-in landing stores only the session's keys from its payload
 
 ---
 
-## Journey 2: Shell and Navigation (16 checkpoints) — `journeys/02-shell-navigation.spec.ts`
+## Journey 2: Shell and Navigation (21 checkpoints) — `journeys/02-shell-navigation.spec.ts`
 
 **Routes:** `/platform/[tenantKey]`, `/platform/[tenantKey]/people`, `/platform/[tenantKey]/people/[id]`, `/platform/[tenantKey]/organizations`, `/platform/[tenantKey]/deals`, `/platform/[tenantKey]/activities`, `/platform/[tenantKey]/tags`, `/platform/[tenantKey]/settings`, `any unknown path`, `/manifest.webmanifest`, `every response`
 
@@ -70,10 +71,15 @@ the end of the run.
 - [x] nav-14 visitor's every page declares English as its language
 - [x] nav-15 admin on an unnamed platform reads Platform and its short key in the breadcrumb, the profile and the switch-back message
 - [x] nav-16 on every page route, the header, the toolbar and the first row start on one left edge and the right cluster ends on its twin
+- [x] nav-17 admin in User mode finds the member's profile menu, with no Account
+- [x] nav-18 admin's desktop shell has the sidebar's own toggle only, none in the top bar
+- [x] nav-19 admin's one click on the Admin mode switch, as soon as a page shows, changes the mode
+- [x] nav-20 admin finds every sidebar row and favorite a link to its page
+- [x] nav-21 admin with more than eight favorites finds Favorites ending in Show N more, which lists the rest
 
 ---
 
-## Journey 3: Command Palette (8 checkpoints) — `journeys/03-command-palette.spec.ts`
+## Journey 3: Command Palette (9 checkpoints) — `journeys/03-command-palette.spec.ts`
 
 **Routes:** `/platform/[tenantKey]`, `/platform/[tenantKey]/people`, `/platform/[tenantKey]/people/[id]`, `/platform/[tenantKey]/activities`
 
@@ -87,10 +93,11 @@ the end of the run.
 - [x] pal-06 Escape closes the palette
 - [x] pal-07 typing a page's name and Enter opens that page
 - [x] pal-08 closing the palette puts the focus back on Search
+- [x] pal-09 admin's palette closed with Escape after a search opens again on an empty search
 
 ---
 
-## Journey 4: People (25 checkpoints) — `journeys/04-people.spec.ts`
+## Journey 4: People (30 checkpoints) — `journeys/04-people.spec.ts`
 
 **Routes:** `/platform/[tenantKey]/people`, `/platform/[tenantKey]/people/[id]`
 
@@ -103,12 +110,12 @@ the end of the run.
 - [x] ppl-05 the lifecycle select moves the person to Qualified
 - [x] ppl-06 the tag picker creates a tag and attaches it
 - [x] ppl-07 Invite to platform needs an email, then opens the invitation confirm
-- [x] ppl-13 the invitation offers Invite as admin to an admin in Admin mode only
 - [x] ppl-08 More actions offers link, merge and delete; Link to user opens its dialog
 - [x] ppl-09 merging a duplicate folds it into the person
 - [x] ppl-10 a person with a deal cannot be deleted until the deal goes
 - [x] ppl-11 the pagination bar counts the matching people
 - [x] ppl-12 admin deletes the person and the list no longer finds them
+- [x] ppl-13 the invitation offers Invite as admin to an admin in Admin mode only
 - [x] ppl-14 New person keeps Create disabled without a name and refuses a malformed email, sending nothing
 - [x] ppl-15 a double click on Create person makes one person
 - [x] ppl-16 New person's Name stops at the server's 255-character limit
@@ -121,6 +128,11 @@ the end of the run.
 - [x] ppl-23 a tag beyond the platform's first hundred is found through its search, in the tag picker and the Tags filter
 - [x] ppl-24 Enter twice in the timeline composer logs one activity
 - [x] ppl-25 the Deals tab and the timeline page through every record, every owner read as “User #id”
+- [x] ppl-26 admin re-picking the member a person is linked to sends nothing, and the dialog says they are already linked
+- [x] ppl-27 admin's malformed email or phone without digits is refused where it is typed, in the CRM's words, and nothing is sent
+- [x] ppl-28 admin typing an active person's email into New person sees a note linking to them, and Create still works
+- [x] ppl-29 admin's merge candidates each show their email, organization and created date
+- [x] ppl-30 admin sees whole-character initials for a name with emoji and non-Latin letters, in the list, on the record and among merge candidates
 
 ---
 
@@ -143,7 +155,7 @@ the end of the run.
 
 ---
 
-## Journey 6: Deals (21 checkpoints) — `journeys/06-deals.spec.ts`
+## Journey 6: Deals (24 checkpoints) — `journeys/06-deals.spec.ts`
 
 **Routes:** `/platform/[tenantKey]/deals`, `/platform/[tenantKey]/deals/[id]`
 
@@ -157,9 +169,9 @@ the end of the run.
 - [x] deal-06 the Activity tab logs a call on the deal
 - [x] deal-07 the History tab records the stage changes
 - [x] deal-08 the board's owner filter narrows the request
+- [x] deal-09 admin deletes the deal
 - [x] deal-10 on the board, Lost asks why and a reopen or Won asks first; nothing moves before
 - [x] deal-11 the deal page changes the person and, while open, the pipeline
-- [x] deal-09 admin deletes the deal
 - [x] deal-12 Mark won asks first, naming the deal, and Cancel keeps it open
 - [x] deal-13 a deal's title in the Table layout is a link: Tab reaches it, Enter opens the deal
 - [x] deal-14 a deal title stops at 255 characters, and a toast that repeats it stays short
@@ -170,10 +182,13 @@ the end of the run.
 - [x] deal-20 a stage's “N more deals” lists that stage's deals in the table
 - [x] deal-21 a move the platform refuses puts the card back in its stage and says why
 - [x] deal-22 on a platform without a default pipeline, Deals and New deal say so and pick none
+- [x] deal-23 admin's cleared, negative or thirteen-digit Value is refused where it is typed, and nothing is sent
+- [x] deal-24 admin's Reopen names the stage the deal left and returns it there
+- [x] deal-25 admin's deal page offers New deal's currencies, the configured default first
 
 ---
 
-## Journey 7: Activities (13 checkpoints) — `journeys/07-activities.spec.ts`
+## Journey 7: Activities (14 checkpoints) — `journeys/07-activities.spec.ts`
 
 **Routes:** `/platform/[tenantKey]`, `/platform/[tenantKey]/activities`
 
@@ -192,10 +207,11 @@ the end of the run.
 - [x] act-11 deleting an activity hands the focus to the next one, not the page
 - [x] act-12 the Activities sections are lists of items, each row an item of its list
 - [x] act-13 with more activities than one page holds, each section is the platform's own query, most urgent first, Done by last change, with its own count and paging
+- [x] act-14 admin's Overdue range lists the Overdue section's activities, and not one scheduled earlier today
 
 ---
 
-## Journey 8: Tags (6 checkpoints) — `journeys/08-tags.spec.ts`
+## Journey 8: Tags (7 checkpoints) — `journeys/08-tags.spec.ts`
 
 **Routes:** `/platform/[tenantKey]/tags`, `/platform/[tenantKey]/people`
 
@@ -207,6 +223,7 @@ the end of the run.
 - [x] tag-04 the People list filters by the tag
 - [x] tag-05 admin deletes the tag
 - [x] tag-06 admin gets one tag for Enter pressed twice, and Create stays disabled while the hex is invalid
+- [x] tag-07 admin's typed hex saves once, on Enter or when the field is left, and never per keystroke
 
 ---
 
@@ -229,7 +246,7 @@ the end of the run.
 
 ---
 
-## Journey 10: Settings (11 checkpoints) — `journeys/10-settings.spec.ts`
+## Journey 10: Settings (13 checkpoints) — `journeys/10-settings.spec.ts`
 
 **Routes:** `/platform/[tenantKey]/settings`
 
@@ -246,10 +263,12 @@ the end of the run.
 - [x] set-09 the default pipeline, where new deals land, offers no Delete
 - [x] set-10 a pipeline takes one Won stage: the second is refused in Add stage
 - [x] set-11 Rotten after or a stage probability out of range is refused in place, and nothing is sent
+- [x] set-12 admin's outcome change on a stage that holds deals is refused in place, saying how many to move first
+- [x] set-13 admin's typed dashes and underscores stay in every Code field
 
 ---
 
-## Journey 11: Home Dashboard (7 checkpoints) — `journeys/11-dashboard.spec.ts`
+## Journey 11: Home Dashboard (8 checkpoints) — `journeys/11-dashboard.spec.ts`
 
 **Routes:** `/platform/[tenantKey]`
 
@@ -262,6 +281,7 @@ the end of the run.
 - [x] dash-05 an organization without records gets the onboarding card
 - [x] dash-06 every About button on the home carries its help as an accessible description
 - [x] dash-07 at 1280 px every stat label shows in full
+- [x] dash-08 admin's Up next View all opens Activities for Everyone, as the panel is
 
 ---
 
@@ -280,7 +300,7 @@ the end of the run.
 
 ---
 
-## Journey 13: Member View (8 checkpoints) — `journeys/13-member-view.spec.ts`
+## Journey 13: Member View (11 checkpoints) — `journeys/13-member-view.spec.ts`
 
 **Routes:** `/platform/[tenantKey]`, `/platform/[tenantKey]/people`, `/platform/[tenantKey]/organizations`, `/platform/[tenantKey]/deals`, `/platform/[tenantKey]/activities`, `/platform/[tenantKey]/tags`, `/platform/[tenantKey]/settings`, `/platform/[tenantKey]/notifications[/id]`
 
@@ -294,10 +314,13 @@ the end of the run.
 - [x] mem-06 ⌘K's Go to offers the member no Settings
 - [x] mem-07 a member sees each person's owner as “User #id”, with no 403 and no console error
 - [x] mem-08 a member's Notifications shows the Inbox only, with no Alerts tab and no send tools
+- [x] mem-09 viewer finds nothing to create, edit, delete, merge, link, invite, tag or move a stage, and keeps the star and saved views
+- [x] mem-10 viewer's writes sent outside the screens are refused by the platform
+- [x] mem-11 viewer stars a person and saves a view, and both are still there after a reload
 
 ---
 
-## Journey 14: Mobile View (9 checkpoints) — `journeys/14-mobile-view.spec.ts`
+## Journey 14: Mobile View (10 checkpoints) — `journeys/14-mobile-view.spec.ts`
 
 **Routes:** `/platform/[tenantKey]`, `/platform/[tenantKey]/people`, `/platform/[tenantKey]/organizations`, `/platform/[tenantKey]/deals`, `/platform/[tenantKey]/activities`, `/platform/[tenantKey]/tags`, `/platform/[tenantKey]/settings`, `/platform/[tenantKey]/notifications[/id]`
 
@@ -312,10 +335,11 @@ the end of the run.
 - [x] mob-07 the sheet carries the Admin mode switch and no language select
 - [x] mob-08 tapping an About button shows its help
 - [x] mob-09 every record page, onboarding, the preview, the sign-in landings, /join, the notices and not-found fit a phone
+- [x] mob-10 on a phone, an activity row's Edit is in view without a tap on the row
 
 ---
 
-## Journey 15: Error States (7 checkpoints) — `journeys/15-error-states.spec.ts`
+## Journey 15: Error States (8 checkpoints) — `journeys/15-error-states.spec.ts`
 
 **Routes:** `/platform/[tenantKey]/people`, `/platform/[tenantKey]/people/[id]`, `/platform/[tenantKey]/organizations/[id]`, `/platform/[tenantKey]/deals/[id]`, `any unknown path`
 
@@ -328,6 +352,7 @@ the end of the run.
 - [x] err-05 an unknown route shows the app's own not-found page, with Go home and no sign-out
 - [x] err-06 a save that fails offline keeps the record on screen
 - [x] err-07 what failed to load offline loads again once the connection is back
+- [x] err-08 admin's save the platform itself fails on says it couldn't, nothing changed, and the control tries again
 
 ---
 
@@ -343,7 +368,7 @@ the end of the run.
 
 ---
 
-## Journey 17: Accessibility (6 checkpoints) — `journeys/17-accessibility-wcag.spec.ts`
+## Journey 17: Accessibility (8 checkpoints) — `journeys/17-accessibility-wcag.spec.ts`
 
 **Routes:** `/platform/[tenantKey]`, `/platform/[tenantKey]/people`, `/platform/[tenantKey]/organizations`, `/platform/[tenantKey]/deals`, `/platform/[tenantKey]/activities`, `/platform/[tenantKey]/tags`, `/platform/[tenantKey]/settings`, `/platform/[tenantKey]/notifications[/id]`
 
@@ -355,6 +380,8 @@ the end of the run.
 - [x] a11y-04 a sidebar row's focus ring has 3:1 contrast with the sidebar
 - [x] a11y-05 every page route of the inventory, the platform preview included, has no serious or critical axe violations
 - [x] a11y-06 each loading screen, held open by a stalled request, is the spinner alone with an accessible name
+- [x] a11y-07 admin's every open dialog, menu, picker, sheet and the palette, on a page with rows, has no serious or critical axe violations, colour contrast included
+- [x] a11y-08 admin finds every control named from its visible text, and edit cues shown on keyboard focus
 
 ---
 

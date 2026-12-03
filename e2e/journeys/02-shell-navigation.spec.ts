@@ -9,9 +9,9 @@
  * Serial: nav-03, nav-05, nav-06 and nav-15 change shared state and restore it.
  */
 import { test, expect } from "../fixtures/crm-test";
-import { APP_HOST, PAGES, SDK } from "../fixtures/test-data";
-import { alignmentMisses, isVisibleWithin, platformUrl } from "../utils/app";
-import { makeRecords } from "../utils/records";
+import { APP_HOST, PAGES, SDK, personName } from "../fixtures/test-data";
+import { alignmentMisses, esc, isVisibleWithin, platformUrl } from "../utils/app";
+import { crmSession, makeRecords } from "../utils/records";
 
 test.describe.configure({ mode: "serial" });
 
@@ -110,6 +110,113 @@ test.describe("Journey 2: Shell and Navigation — Admin", () => {
       await shell.goto("");
       await shell.setAdminMode(true);
       await expect(shell.navRow("Settings")).toBeVisible();
+    }
+  });
+
+  test("nav-17: admin in User mode finds the member's profile menu, with no Account", async ({
+    shell,
+    page,
+  }) => {
+    await shell.goto("");
+    try {
+      await shell.setAdminMode(false);
+      await shell.profile.click();
+      await expect(shell.menuItem(SDK.profileItem)).toBeVisible();
+      await expect(shell.menuItem(SDK.logOut)).toBeVisible();
+      await expect(shell.menuItem(SDK.account)).toHaveCount(0);
+      await page.keyboard.press("Escape");
+    } finally {
+      await shell.goto("");
+      await shell.setAdminMode(true);
+    }
+  });
+
+  test("nav-18: admin's desktop shell has the sidebar's own toggle only, none in the top bar", async ({
+    shell,
+    page,
+  }) => {
+    await shell.goto("");
+    const bar = page.locator("header").filter({
+      has: page.getByRole("navigation", { name: "Breadcrumb" }),
+    });
+    await expect(bar).toBeVisible();
+    await expect(bar.getByRole("button", { name: "Toggle sidebar" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: /^(Collapse|Expand) sidebar$/ })).toHaveCount(1);
+  });
+
+  test("nav-19: admin's one click on the Admin mode switch, as soon as a page shows, changes the mode", async ({
+    shell,
+    page,
+  }) => {
+    const org = await shell.goto("");
+    try {
+      // No wait for the page to settle: the first moment the switch can be clicked.
+      for (const [path, mode] of [
+        ["/people", "false"],
+        ["/deals", "true"],
+      ] as const) {
+        await page.goto(platformUrl(org, path));
+        await shell.adminMode.click();
+        await expect(shell.adminMode).toHaveAttribute("aria-checked", mode);
+      }
+    } finally {
+      await shell.goto("");
+      await shell.setAdminMode(true);
+    }
+  });
+
+  test("nav-20: admin finds every sidebar row and favorite a link to its page", async ({
+    shell,
+    page,
+    lists,
+    dialogs,
+    record,
+  }) => {
+    const org = await shell.goto("");
+    for (const [path, title] of PAGES.filter(([p]) => p !== "/notifications"))
+      await expect(shell.navRow(title)).toHaveAttribute(
+        "href",
+        new RegExp(`/platform/${esc(org)}${path}$`),
+      );
+    const { person } = await makeRecords(page, lists, dialogs);
+    await page.goto(person);
+    const name = (await record.main.locator("h1").innerText()).trim();
+    await record.favorite.click();
+    const star = shell.sidebar.getByRole("link", { name: new RegExp(esc(name)) });
+    await expect(star).toHaveAttribute("href", new URL(person, APP_HOST).pathname);
+    await record.favorite.click();
+    await expect(star).toHaveCount(0, { timeout: 20_000 });
+  });
+
+  test("nav-21: admin with more than eight favorites finds Favorites ending in Show N more, which lists the rest", async ({
+    shell,
+    page,
+  }) => {
+    const { api, headers } = await crmSession(page, shell);
+    const starred: string[] = [];
+    for (let i = 0; i < 9; i++) {
+      const made = await page.request.post(`${api}/persons/`, {
+        headers,
+        data: { name: personName() },
+      });
+      expect(made.status()).toBe(201);
+      const { id } = (await made.json()) as { id: string };
+      const star = await page.request.post(`${api}/favorites/`, { headers, data: { person: id } });
+      expect(star.status()).toBe(201);
+      starred.push(String(((await star.json()) as { id: number }).id));
+    }
+    try {
+      await shell.goto("");
+      const more = shell.sidebar.getByRole("button", { name: /^Show \d+ more$/ });
+      await expect(more).toBeVisible({ timeout: 30_000 });
+      const before = await shell.sidebar.locator('a[href*="/people/"]').count();
+      await more.click();
+      await expect(more).toHaveCount(0);
+      await expect
+        .poll(() => shell.sidebar.locator('a[href*="/people/"]').count(), { timeout: 20_000 })
+        .toBeGreaterThan(before);
+    } finally {
+      for (const id of starred) await page.request.delete(`${api}/favorites/${id}/`, { headers });
     }
   });
 

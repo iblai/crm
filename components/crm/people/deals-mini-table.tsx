@@ -15,6 +15,7 @@ import { useSession } from "@/hooks/use-session";
 import { useListDealsQuery } from "@/lib/crm/api";
 import { formatCurrency, formatDate } from "@/lib/crm/format";
 import { fallbackName } from "@/lib/crm/types";
+import { useCanWrite } from "@/components/crm/write-access";
 
 const th =
   "h-9 whitespace-nowrap px-4 text-left text-[11px] font-semibold tracking-wide text-muted-foreground uppercase";
@@ -44,6 +45,7 @@ export function DealsMiniTable({
   const router = useRouter();
   const { href } = useSession();
   const [page, setPage] = useState(1);
+  const canCreate = useCanWrite("deals");
   const { data, isLoading, isFetching, error } = useListDealsQuery(
     { person, organization, page, page_size: PAGE_SIZE },
     { skip: !person && !organization },
@@ -66,9 +68,15 @@ export function DealsMiniTable({
         title={t("dealsTable.empty")}
         description={emptyDescription ?? t("dealsTable.emptyHint")}
         action={
-          <Button className="ibl-button-primary" size="sm" onClick={() => router.push(newDealHref)}>
-            <Plus data-icon="inline-start" strokeWidth={1.75} /> {t("dealsTable.newDeal")}
-          </Button>
+          canCreate ? (
+            <Button
+              className="ibl-button-primary"
+              size="sm"
+              onClick={() => router.push(newDealHref)}
+            >
+              <Plus data-icon="inline-start" strokeWidth={1.75} /> {t("dealsTable.newDeal")}
+            </Button>
+          ) : undefined
         }
       />
     );
@@ -83,9 +91,11 @@ export function DealsMiniTable({
         <span className="text-muted-foreground text-xs font-medium">
           {t("dealsTable.count", { count: data?.count ?? deals.length })}
         </span>
-        <Button variant="outline" size="sm" onClick={() => router.push(newDealHref)}>
-          <Plus data-icon="inline-start" strokeWidth={1.75} /> {t("dealsTable.newDeal")}
-        </Button>
+        {canCreate ? (
+          <Button variant="outline" size="sm" onClick={() => router.push(newDealHref)}>
+            <Plus data-icon="inline-start" strokeWidth={1.75} /> {t("dealsTable.newDeal")}
+          </Button>
+        ) : null}
       </div>
       <div className="overflow-x-auto">
         <table className="w-full min-w-[42rem] border-separate border-spacing-0 text-sm">

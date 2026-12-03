@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { MANAGE_CRM_FLAG, canManageCrm, decideEntry } from "../lib/crm/permissions";
+import { MANAGE_CRM_FLAG, canManageCrm, canWriteCrm, decideEntry } from "../lib/crm/permissions";
 
 describe("canManageCrm", () => {
   const granted = { "/platforms/acme/": { [MANAGE_CRM_FLAG]: true, can_manage_users: false } };
@@ -20,6 +20,47 @@ describe("canManageCrm", () => {
   it("follows the switch for an org admin, who holds every flag", () => {
     expect(canManageCrm(granted, "acme", { isAdmin: true, adminMode: false })).toBe(false);
     expect(canManageCrm({}, "acme", { isAdmin: true, adminMode: true })).toBe(true);
+  });
+});
+
+describe("canWriteCrm (FR-004)", () => {
+  // The DM's flags for a CRM User and a CRM Viewer on acme.
+  const user = {
+    "/platforms/acme/": {
+      can_view_crm_persons: true,
+      can_write_crm_persons: true,
+      can_write_crm_deals: true,
+      can_crm_invite: false,
+    },
+  };
+  const viewer = { "/platforms/acme/": { can_view_crm_persons: true, can_view_crm_deals: true } };
+
+  it("follows the platform's write flag for each object and the invite flag", () => {
+    expect(canWriteCrm(user, "acme", "persons", false)).toBe(true);
+    expect(canWriteCrm(user, "acme", "deals", false)).toBe(true);
+    expect(canWriteCrm(user, "acme", "tags", false)).toBe(false);
+    expect(canWriteCrm(user, "acme", "invite", false)).toBe(false);
+    expect(
+      canWriteCrm({ "/platforms/acme/": { can_crm_invite: true } }, "acme", "invite", false),
+    ).toBe(true);
+  });
+
+  it("gives a Viewer nothing to write, and reads only the platform in the URL", () => {
+    for (const what of [
+      "persons",
+      "organizations",
+      "deals",
+      "activities",
+      "tags",
+      "invite",
+    ] as const) {
+      expect(canWriteCrm(viewer, "acme", what, false)).toBe(false);
+    }
+    expect(canWriteCrm(user, "globex", "persons", false)).toBe(false);
+  });
+
+  it("lets an admin write without reading a flag", () => {
+    expect(canWriteCrm({}, "acme", "invite", true)).toBe(true);
   });
 });
 

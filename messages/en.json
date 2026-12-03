@@ -154,14 +154,12 @@
     "moreActions": "More actions",
     "name": "Name",
     "next": "Next",
-    "no": "No",
     "none": "None",
     "open": "Open",
     "overdue": "Overdue",
     "owner": "Owner",
     "page": "Page {page} of {total}",
     "previous": "Previous",
-    "remove": "Remove",
     "save": "Save",
     "search": "Search",
     "showing": "{from}–{to} of {count, plural, one {# {label}} other {# {label}}}",
@@ -172,13 +170,13 @@
     "unscheduled": "Unscheduled",
     "updated": "Updated",
     "user": "User",
-    "yes": "Yes",
     "errorLoadTitle": "Couldn’t load this",
     "errorProtectedByDeals": "{count, plural, one {# deal still references} other {# deals still reference}} this record.",
     "errorNetwork": "No connection to the server.",
     "required": "This can’t be empty.",
     "close": "Close",
-    "logoAlt": "ibl.ai"
+    "logoAlt": "ibl.ai",
+    "errorPlatform": "The platform couldn’t do that, so nothing changed. Try again."
   },
   "organizations": {
     "actions": {
@@ -461,7 +459,6 @@
       "noSource": "No source",
       "person": "Person",
       "pipeline": "Pipeline",
-      "pipelineStage": "{pipeline} › {stage}",
       "source": "Source",
       "stage": "Stage",
       "status": "Status",
@@ -558,7 +555,8 @@
   "favorites": {
     "add": "Add to favorites",
     "remove": "Remove from favorites",
-    "title": "Favorites"
+    "title": "Favorites",
+    "showMore": "Show {count} more"
   },
   "fields": {
     "about": "About {label}",
@@ -655,7 +653,8 @@
     "empty": "empty",
     "emptyDescription": "Changes made through the CRM appear here, newest first; bulk operations such as a merge leave no entry.",
     "emptyTitle": "No history yet",
-    "system": "System"
+    "system": "System",
+    "truncated": "Older changes aren’t shown: this lists the newest {count}."
   },
   "join": {
     "body": "The CRM lives inside an ibl.ai platform you administer. Creating one is free and takes a minute.",
@@ -759,7 +758,8 @@
       "emailPlaceholder": "ada@example.com",
       "jobTitlePlaceholder": "Head of Learning",
       "namePlaceholder": "Ada Lovelace",
-      "submit": "Create person"
+      "submit": "Create person",
+      "sameEmail": "<link>{name}</link> already has this email."
     },
     "fields": {
       "organization": "Organization",
@@ -789,7 +789,8 @@
       "submit": "Link user",
       "title": "Link to a platform user",
       "alreadyLinked": "This person is already linked to another user.",
-      "notMember": "Not a member of this platform yet — invite them instead."
+      "notMember": "Not a member of this platform yet — invite them instead.",
+      "sameUser": "{name} is already linked to this member."
     },
     "list": {
       "addFirst": "Add your first person",
@@ -818,10 +819,15 @@
       "searchPlaceholder": "Search people…",
       "select": "Merge {name}",
       "submit": "{count, plural, =0 {Merge records} one {Merge # record} other {Merge # records}}",
-      "title": "Merge duplicates into {name}"
+      "title": "Merge duplicates into {name}",
+      "created": "Created {date}"
     },
     "table": {
       "viewOrganization": "View organization"
+    },
+    "validation": {
+      "email": "Enter an email like ada@example.com.",
+      "phone": "Enter a phone number with at least one digit."
     }
   },
   "picker": {
@@ -841,7 +847,7 @@
       "app": "App",
       "communityOrg": "community platform",
       "docs": "ibl.ai docs",
-      "docsLabel": "Open the ibl.ai documentation",
+      "docsLabel": "ibl.ai docs, in a new tab",
       "manageRoles": "Manage roles",
       "mandate": "Mandate",
       "mandates": {
@@ -852,10 +858,10 @@
       },
       "organizationKey": "Platform key",
       "role": "Role",
-      "rolesFootnote": "Roles are granted on the platform’s Users & roles screen. CRM Managers and platform admins can change pipelines, stages and lead sources.",
+      "rolesFootnote": "Roles are granted in Management, on its Users tab. CRM Managers and platform admins can change pipelines, stages and lead sources.",
       "rolesTitle": "CRM roles",
       "support": "Support",
-      "supportLabel": "Open ibl.ai support",
+      "supportLabel": "Support, in a new tab",
       "thisOrganization": "This platform",
       "roleNames": {
         "inviter": "CRM Inviter",
@@ -948,7 +954,8 @@
       "reorderLabel": "Reorder {name}",
       "title": "Stages",
       "probabilityOf": "Probability of {name}",
-      "probabilityInvalid": "Enter a whole number from 0 to 100."
+      "probabilityInvalid": "Enter a whole number from 0 to 100.",
+      "outcomeHeld": "Move this stage’s {count, plural, one {# deal} other {# deals}} to another stage first."
     },
     "tabs": {
       "about": "About",

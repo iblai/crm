@@ -31,6 +31,7 @@ import { skipToken } from "@reduxjs/toolkit/query/react";
 import { useCrmEnums } from "@/lib/crm/i18n";
 import type { Activity, ActivityType, Paginated } from "@/lib/crm/types";
 import { cn } from "@/lib/utils";
+import { useCanWrite } from "@/components/crm/write-access";
 
 /** A section's page, as the platform's lists page. */
 const PAGE_SIZE = 50;
@@ -66,11 +67,15 @@ function ActivitiesView() {
   const { userId, href } = useSession();
   useBreadcrumbs([{ label: tn("activities"), href: href("/activities") }]);
 
-  const [scope, setScope] = useState<Scope>("mine");
+  // Home's Up next lists everyone's work, so its View all asks for Everyone (FR-072).
+  const [scope, setScope] = useState<Scope>(() =>
+    searchParams.get("scope") === "everyone" ? "everyone" : "mine",
+  );
   const [status, setStatus] = useState<Status>("open");
   const [type, setType] = useState<string>("");
   const [range, setRange] = useState<Range>("all");
   const [dialogOpen, setDialogOpen] = useState(false);
+  const canCreate = useCanWrite("activities");
   const [editing, setEditing] = useState<Activity | undefined>(undefined);
   const [showDone, setShowDone] = useState(false);
   // ponytail: "today" is the day the page opened; a tab left open past midnight keeps it until reload.
@@ -78,12 +83,12 @@ function ActivitiesView() {
 
   // `?new=1` (from the command palette / a link) opens the composer once.
   useEffect(() => {
-    if (searchParams.get("new") === "1") {
+    if (canCreate && searchParams.get("new") === "1") {
       setEditing(undefined);
       setDialogOpen(true);
       router.replace(href("/activities"));
     }
-  }, [searchParams, router, href]);
+  }, [searchParams, router, href, canCreate]);
 
   // Without the session's user id "Mine" would silently list everyone's.
   const meUnknown = scope === "mine" && userId == null;
@@ -135,16 +140,18 @@ function ActivitiesView() {
         count={isLoading || meUnknown ? null : total}
         description={t("list.description")}
         actions={
-          <Tooltip>
-            <TooltipTrigger
-              render={
-                <Button size="sm" className="ibl-button-primary" onClick={() => openEdit()} />
-              }
-            >
-              <Plus data-icon="inline-start" /> {t("newActivity")}
-            </TooltipTrigger>
-            <TooltipContent side="bottom">{t("list.newHint")}</TooltipContent>
-          </Tooltip>
+          canCreate ? (
+            <Tooltip>
+              <TooltipTrigger
+                render={
+                  <Button size="sm" className="ibl-button-primary" onClick={() => openEdit()} />
+                }
+              >
+                <Plus data-icon="inline-start" /> {t("newActivity")}
+              </TooltipTrigger>
+              <TooltipContent side="bottom">{t("list.newHint")}</TooltipContent>
+            </Tooltip>
+          ) : undefined
         }
         toolbar={
           <>
@@ -328,7 +335,8 @@ function ActivitiesView() {
 }
 
 const TONES = {
-  overdue: "text-rose-600",
+  // rose-600 is 4.4:1 on the page's #fafbfc; 700 passes AA (FR-116).
+  overdue: "text-rose-700",
   today: "text-[#0058cc]",
   upcoming: "text-muted-foreground",
   done: "text-muted-foreground",

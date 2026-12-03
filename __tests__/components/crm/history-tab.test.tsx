@@ -42,6 +42,14 @@ function stallReads() {
 }
 
 describe("HistoryTab", () => {
+  it("says when older changes aren't shown, once the route's 200 are all there (FR-044)", async () => {
+    const many = Array.from({ length: 200 }, (_, i) => entry(200 - i, "access", "ann"));
+    show({ kind: "person", id: "p-1" }, { [`GET ${CRM}/persons/p-1/history/`]: { body: many } });
+    expect(
+      await screen.findByText("Older changes aren’t shown: this lists the newest 200."),
+    ).toBeDefined();
+  });
+
   it("shows the spinner in a frame of its own while the history loads", () => {
     const { container } = show(
       { kind: "person", id: "p-1" },

@@ -117,7 +117,8 @@ export function SearchPicker({
             disabled={disabled}
             aria-expanded={open}
             aria-invalid={invalid || undefined}
-            className={cn("w-full justify-between font-normal", className)}
+            // Disabled is read-only (FR-004): the value stays legible.
+            className={cn("w-full justify-between font-normal disabled:opacity-100", className)}
           />
         }
       >
@@ -128,7 +129,7 @@ export function SearchPicker({
             ? (selectedLabel ?? (unread ? tc("errorGeneric") : "…"))
             : (placeholder ?? t(kind))}
         </span>
-        <ChevronsUpDown className="text-muted-foreground size-3.5" />
+        {disabled ? null : <ChevronsUpDown className="text-muted-foreground size-3.5" />}
       </PopoverTrigger>
       <PopoverContent align="start" className="w-[--anchor-width] min-w-72 p-0">
         <Command shouldFilter={false}>
@@ -138,19 +139,19 @@ export function SearchPicker({
             onValueChange={setQuery}
             placeholder={t("searchPlaceholder")}
           />
-          <CommandList>
-            {results.length === 0 ? (
-              // Outside CommandEmpty: cmdk hides that while the clear row is mounted.
-              <p className="text-muted-foreground px-3 py-6 text-center text-sm">
-                {q.length === 0
-                  ? t("typeToSearch")
-                  : isFetching
-                    ? t("searching")
-                    : error
-                      ? errorText(error)
-                      : t("noMatches")}
-              </p>
-            ) : null}
+          {/* Above the list, which holds only options; with none, it hides (FR-116). */}
+          {results.length === 0 ? (
+            <p className="text-muted-foreground px-3 py-6 text-center text-sm">
+              {q.length === 0
+                ? t("typeToSearch")
+                : isFetching
+                  ? t("searching")
+                  : error
+                    ? errorText(error)
+                    : t("noMatches")}
+            </p>
+          ) : null}
+          <CommandList hidden={!(value && !required) && results.length === 0}>
             {value && !required ? (
               <CommandGroup>
                 <CommandItem

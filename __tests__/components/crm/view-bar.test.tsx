@@ -491,7 +491,8 @@ describe("filters", () => {
     await user.type(screen.getByLabelText("Created"), "2026-11-01");
     expect(last()?.filters[0]).toEqual({ field: "created_at", op: "isAfter", value: "2026-11-01" });
     await user.click(screen.getByRole("combobox", { name: "Condition" }));
-    expect(screen.getAllByRole("option").map((option) => option.textContent)).toEqual([
+    // The list opens a tick after the click.
+    expect((await screen.findAllByRole("option")).map((option) => option.textContent)).toEqual([
       "is on or after",
       "is on or before",
     ]);

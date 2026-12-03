@@ -1,6 +1,33 @@
 /** The DM's platform flag behind `Ibl.CRM/Pipelines/write`; CRM Managers hold it. */
 export const MANAGE_CRM_FLAG = "can_write_crm_pipelines";
 
+/** A platform's flags in the SDK store's RBAC map, `{"/platforms/<key>/": {<flag>: boolean}}`. */
+const platformFlags = (permissions: object, tenantKey: string) =>
+  (permissions as Record<string, Record<string, unknown> | undefined>)[`/platforms/${tenantKey}/`];
+
+/** What a CRM write changes: an object, or an invitation. */
+export type CrmWrite = "persons" | "organizations" | "deals" | "activities" | "tags" | "invite";
+
+/** The DM's flags behind `Ibl.CRM/<Object>/write` and `Ibl.CRM/Invite/action`; a CRM Viewer holds none. */
+const WRITE_FLAG: Record<CrmWrite, string> = {
+  persons: "can_write_crm_persons",
+  organizations: "can_write_crm_organizations",
+  deals: "can_write_crm_deals",
+  activities: "can_write_crm_activities",
+  tags: "can_write_crm_tags",
+  invite: "can_crm_invite",
+};
+
+/** Whether controls making this change show (FR-004): an admin's always do, a member's by flag. */
+export function canWriteCrm(
+  permissions: object,
+  tenantKey: string,
+  what: CrmWrite,
+  isAdmin: boolean,
+) {
+  return isAdmin || platformFlags(permissions, tenantKey)?.[WRITE_FLAG[what]] === true;
+}
+
 /**
  * Settings opens to org admins in Admin mode and to members holding the CRM
  * Manager flag. An admin holds every flag (Tenant Admins → `Ibl.*`), so for
@@ -13,10 +40,7 @@ export function canManageCrm(
   { isAdmin, adminMode }: { isAdmin: boolean; adminMode: boolean },
 ) {
   if (isAdmin) return adminMode;
-  const flags = (permissions as Record<string, Record<string, unknown> | undefined>)[
-    `/platforms/${tenantKey}/`
-  ];
-  return Boolean(flags?.[MANAGE_CRM_FLAG]);
+  return Boolean(platformFlags(permissions, tenantKey)?.[MANAGE_CRM_FLAG]);
 }
 
 /** The DM's list flags (`Ibl.CRM/<object>/list`): what it takes to see CRM data. */
@@ -39,9 +63,7 @@ export function decideEntry(
   main?: string,
 ): Entry {
   if (main && tenantKey === main) return "sample";
-  const flags = (permissions as Record<string, Record<string, unknown> | undefined>)[
-    `/platforms/${tenantKey}/`
-  ];
+  const flags = platformFlags(permissions, tenantKey);
   const admin = !!tenants.find((t) => t.key === tenantKey)?.is_admin;
   const canView =
     !!flags && Object.entries(flags).some(([name, on]) => VIEW_FLAG.test(name) && on === true);

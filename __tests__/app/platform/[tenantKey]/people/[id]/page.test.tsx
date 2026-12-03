@@ -38,6 +38,8 @@ const AVA = "5a3e0001-0000-4000-8000-000000000001";
 const ALDER = "5a3e0002-0000-4000-8000-000000000001";
 
 const ID = "p-1";
+/** An email's name in jsdom, which counts each <wbr> as a space; a browser counts none. */
+const spaced = (email: string) => (name: string) => name.replace(/(?<=[@.]) /g, "") === email;
 const RECORD = `${CRM}/persons/${ID}/`;
 const EMPTY = { count: 0, next_page: null, previous_page: null, results: [] };
 
@@ -145,7 +147,7 @@ describe("PersonDetailPage", () => {
 
     expect(
       screen
-        .getByRole("link", { name: "ava.thompson@alderhealth.example.com" })
+        .getByRole("link", { name: spaced("ava.thompson@alderhealth.example.com") })
         .getAttribute("href"),
     ).toBe("mailto:ava.thompson%40alderhealth.example.com");
     expect(screen.getByRole("button", { name: "+1 555 0110" })).toBeDefined();
@@ -244,6 +246,34 @@ describe("PersonDetailPage", () => {
     expect(failure).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ["Email", "Edit Email", "grace@", "Enter an email like ada@example.com."],
+    [
+      "Other emails",
+      "Add emails, comma separated",
+      "a@x.example, nope",
+      "Enter an email like ada@example.com.",
+    ],
+    [
+      "Phones",
+      "Add phone numbers",
+      "+1 555 0100, call me",
+      "Enter a phone number with at least one digit.",
+    ],
+  ])(
+    "refuses a malformed %s where it is typed, sending nothing (ppl-27)",
+    async (field, open, text, why) => {
+      const user = userEvent.setup({ delay: null });
+      await showGrace();
+      await user.click(screen.getByRole("button", { name: open }));
+      await user.clear(screen.getByRole("textbox", { name: field }));
+      await user.paste(text);
+      await user.keyboard("{Enter}");
+      expect(await screen.findByText(why)).toBeDefined();
+      expect(sent.filter((s) => s.startsWith("PATCH"))).toEqual([]);
+    },
+  );
+
   it("shows another tool's labelled entries as “label: value”, keeping them while plain ones are added", async () => {
     const user = userEvent.setup({ delay: null });
     const work = { label: "work", email: "grace@fleet.example" };
@@ -255,7 +285,7 @@ describe("PersonDetailPage", () => {
     // An entry with no label reads as its value alone.
     expect(screen.getByRole("button", { name: "mobile: +1 555 0199, +1 555 0100" })).toBeDefined();
     await user.click(
-      screen.getByRole("button", { name: "a@x.example, work: grace@fleet.example" }),
+      screen.getByRole("button", { name: spaced("a@x.example, work: grace@fleet.example") }),
     );
     await user.type(screen.getByRole("textbox", { name: "Other emails" }), ", c@z.example{Enter}");
     // The unchanged entry goes back as it was written; what the user typed is a plain value.
@@ -305,10 +335,10 @@ describe("PersonDetailPage", () => {
     await user.click(screen.getByRole("button", { name: "Edit Email" }));
     const input = screen.getByRole("textbox", { name: "Email" });
     await user.clear(input);
-    await user.type(input, "grace@{Enter}");
+    await user.type(input, "grace@fleet.example{Enter}");
     await waitFor(() => expect(failure).toHaveBeenCalledWith("Enter a valid email address."));
     expect((screen.getByRole("textbox", { name: "Email" }) as HTMLInputElement).value).toBe(
-      "grace@",
+      "grace@fleet.example",
     );
   });
 
@@ -371,7 +401,11 @@ describe("PersonDetailPage", () => {
     await user.click(await screen.findByRole("menuitem", { name: "Delete person" }));
     const dialog = await screen.findByRole("alertdialog", { name: "Delete Grace Hopper?" });
     await user.click(within(dialog).getByRole("button", { name: "Delete person" }));
-    await waitFor(() => expect(failure).toHaveBeenCalledWith("Could not delete this person"));
+    await waitFor(() =>
+      expect(failure).toHaveBeenCalledWith(
+        "The platform couldn’t do that, so nothing changed. Try again.",
+      ),
+    );
     expect(router.push).not.toHaveBeenCalled();
     expect(screen.getByRole("alertdialog", { name: "Delete Grace Hopper?" })).toBeDefined();
   });
@@ -432,5 +466,27 @@ describe("PersonDetailPage", () => {
       "/platform/acme/organizations/o-1",
     );
     expect(await screen.findByRole("button", { name: "Alder Health" })).toBeDefined();
+  });
+});
+
+describe("PersonDetailPage for a CRM Viewer (FR-004, mem-09)", () => {
+  it("keeps the star and offers nothing to edit, invite, link, merge, delete, tag or log", async () => {
+    renderWithProviders(page, {
+      path: `/platform/acme/people/${ID}`,
+      params: { tenantKey: "acme", id: ID },
+      replies: {
+        [`GET ${RECORD}`]: { body: grace({ primary_email: "grace@navy.example" }) },
+        ...AROUND,
+      },
+      canWrite: () => false,
+    });
+    await screen.findByRole("button", { name: "Add to favorites" });
+    expect(screen.queryByRole("button", { name: /Invite to platform/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: "More actions" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Edit / })).toBeNull();
+    expect(screen.queryByRole("button", { name: /add a tag/i })).toBeNull();
+    expect(screen.queryByPlaceholderText("Write a note…")).toBeNull();
+    const name = screen.getByText("Grace Hopper", { selector: "h1 span" }).closest("button");
+    expect(name?.disabled).toBe(true);
   });
 });

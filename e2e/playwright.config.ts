@@ -11,7 +11,7 @@ const MOBILE_SPEC = "journeys/14-mobile-view.spec.ts";
  * Playwright configuration — the OS shape: numbered journeys in `journeys/`,
  * page objects, a signed-in admin per browser plus a member context.
  *
- *   pnpm e2e:accounts          # once: the two test accounts in a throwaway organization
+ *   pnpm e2e:accounts          # once: the three test accounts in a throwaway organization
  *   pnpm test:e2e              # chromium + a phone
  *   pnpm test:e2e:all          # every browser
  *   pnpm test:e2e:ui / :headed

@@ -77,6 +77,23 @@ test.describe("Journey 1: Authentication — Admin", () => {
     }
   });
 
+  test("auth-15: the native sign-in landing stores only the session's keys from its payload", async ({
+    page,
+  }) => {
+    // The return path is a stub on the app's origin, so the stored keys are read before any app code runs.
+    await page.route(`${APP_HOST}/e2e-landed`, (route) =>
+      route.fulfill({ contentType: "text/html", body: "<p>landed</p>" }),
+    );
+    const payload = { dm_token: "e2e-not-a-token", tenant: "e2e", theme: "dark", next: "/x" };
+    const data = encodeURIComponent(JSON.stringify(payload));
+    await page.goto(`${APP_HOST}/mobile-sso-login?data=${data}&redirect-path=/e2e-landed`);
+    await page.waitForURL(`${APP_HOST}/e2e-landed`, { timeout: 30_000 });
+    const stored = await page.evaluate(() =>
+      ["dm_token", "tenant", "theme", "next"].map((key) => localStorage.getItem(key)),
+    );
+    expect(stored).toEqual(["e2e-not-a-token", "e2e", null, null]);
+  });
+
   test("auth-11: back from the $0 checkout on the community organization's session, the SDK moves the admin to their own", async ({
     page,
   }) => {

@@ -110,4 +110,41 @@ test.describe("Journey 8: Tags — Admin", () => {
     await shell.confirm("Delete tag");
     await expect(shell.toast("Tag deleted")).toBeVisible({ timeout: 20_000 });
   });
+
+  test("tag-07: admin's typed hex saves once, on Enter or when the field is left, and never per keystroke", async ({
+    lists,
+    dialogs,
+    shell,
+    page,
+  }) => {
+    const name = tagName();
+    const tags = lists("tags");
+    await tags.goto();
+    await tags.newButton.click();
+    await dialogs.createTag(name);
+    await tags.searchFor(name);
+    const saves: string[] = [];
+    page.on("request", (r) => {
+      if (r.method() === "PATCH" && /\/api\/crm\/tags\/\d+\/$/.test(new URL(r.url()).pathname))
+        saves.push(r.postData() ?? "");
+    });
+    const hex = page.locator("#tag-hex");
+    for (const [color, leave] of [
+      ["#123456", "Enter"],
+      ["#654321", "Tab"],
+    ]) {
+      await tags.tagColor(name).click();
+      await hex.fill("");
+      await hex.pressSequentially(color);
+      expect(saves).toHaveLength(color === "#123456" ? 0 : 1);
+      await hex.press(leave);
+      await expect.poll(() => saves.length).toBe(color === "#123456" ? 1 : 2);
+      await page.keyboard.press("Escape");
+    }
+    await page.waitForLoadState("networkidle", { timeout: 10_000 }).catch(() => {});
+    expect(saves.map((body) => JSON.parse(body).color)).toEqual(["#123456", "#654321"]);
+    await tags.tagDelete(name).click();
+    await shell.confirm("Delete tag");
+    await expect(shell.toast("Tag deleted")).toBeVisible({ timeout: 20_000 });
+  });
 });

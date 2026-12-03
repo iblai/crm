@@ -40,7 +40,9 @@ export function FieldRow({
       className={cn("grid grid-cols-[7.5rem_minmax(0,1fr)] items-start gap-2 py-1.5", className)}
     >
       <dt className="text-muted-foreground flex items-center gap-1 pt-1 text-xs font-medium">
-        <span className="min-w-0 truncate">{label}</span>
+        <span title={typeof label === "string" ? label : undefined} className="min-w-0 truncate">
+          {label}
+        </span>
         {hint ? (
           <InfoTip label={typeof label === "string" ? t("about", { label }) : t("aboutThisField")}>
             {hint}
@@ -122,7 +124,7 @@ export function InlineText({
   const row =
     "group/field -mx-1.5 flex w-[calc(100%+0.75rem)] min-w-0 items-start justify-between gap-2 rounded-md px-1.5 py-1";
   const pencil =
-    "mt-0.5 size-3 shrink-0 text-gray-300 opacity-0 transition-opacity group-hover/field:opacity-100 pointer-coarse:opacity-100";
+    "mt-0.5 size-3 shrink-0 text-gray-300 opacity-0 transition-opacity group-hover/field:opacity-100 group-focus-visible/field:opacity-100 pointer-coarse:opacity-100";
 
   useEffect(() => {
     if (editing) ref.current?.focus();

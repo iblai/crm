@@ -35,7 +35,8 @@ export class Shell {
     this.nav = page.getByRole("navigation", { name: SDK.nav });
     this.sidebar = page.locator('[data-sidebar="sidebar"]').first();
     this.sheet = page.getByRole("dialog", { name: SDK.sheet });
-    this.toggleSidebar = page.getByRole("button", { name: "Toggle sidebar" });
+    // The sidebar's own toggle: on a desktop the top bar has none (nav-18).
+    this.toggleSidebar = page.getByRole("button", { name: /^(Collapse|Expand) sidebar$/ });
     this.breadcrumb = page.getByRole("navigation", { name: "Breadcrumb" });
     this.adminMode = page.getByRole("switch", { name: "Admin mode" });
     this.credits = page.getByTestId(SDK.credits);
@@ -70,9 +71,9 @@ export class Shell {
     return heading(this.page, title);
   }
 
-  /** A sidebar row — the rows are buttons; on a phone they live in the sheet. */
+  /** A sidebar row — the rows are links; on a phone they live in the sheet. */
   navRow(label: string): Locator {
-    return this.nav.getByRole("button", { name: label, exact: true });
+    return this.nav.getByRole("link", { name: label, exact: true });
   }
 
   async navigate(label: string) {

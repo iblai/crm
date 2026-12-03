@@ -213,6 +213,14 @@ describe("ActivitiesPage", () => {
     expect(await screen.findByText(late.title)).toBeDefined();
   });
 
+  it("opens on Everyone from Home's View all, as Up next is (dash-08)", async () => {
+    show(open({ overdue: page([late]) }, { owner: null }), "scope=everyone");
+    expect(await screen.findByText(late.title)).toBeDefined();
+    expect(screen.getByRole("button", { name: "Everyone" }).getAttribute("aria-pressed")).toBe(
+      "true",
+    );
+  });
+
   it("says nothing is scheduled, in Mine's words and in Everyone's, and offers a new one", async () => {
     const user = userEvent.setup();
     show({ ...open({}), ...open({}, { owner: null }) });

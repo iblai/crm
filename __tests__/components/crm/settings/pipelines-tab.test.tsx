@@ -70,6 +70,12 @@ const LIST = `GET ${CRM}/pipelines/?page=1&page_size=50`;
 /** The default, asked for by itself: it may sit on another page of the list. */
 const DEFAULT = `GET ${CRM}/pipelines/?is_default=true`;
 const STAGES = (id: number) => `GET ${CRM}/pipelines/${id}/stages/?page_size=100`;
+/** A stage's deal count, read before its outcome changes: `count` deals in it. */
+const holding = (id: number, count = 0): Record<string, Reply> => ({
+  [`GET ${CRM}/deals/?stage=${id}&page_size=1`]: {
+    body: { count, next_page: null, previous_page: null, results: [] },
+  },
+});
 
 // Each write as the API received it; the render helper's stub answers it.
 const sent: [string, unknown][] = [];
@@ -276,7 +282,7 @@ describe("PipelinesTab", () => {
     show({
       [`POST ${CRM}/pipelines/`]: { status: 201, body: pipeline(3, "Partners", [], {}) },
       [`PATCH ${CRM}/pipelines/1/`]: { body: SALES },
-      [`PATCH ${CRM}/pipelines/3/`]: { status: 500, body: { detail: "Try again later." } },
+      [`PATCH ${CRM}/pipelines/3/`]: { status: 400, body: { detail: "Try again later." } },
     });
     await screen.findByRole("button", { name: "Lead" });
     await user.click(screen.getByRole("button", { name: "New pipeline" }));
@@ -469,7 +475,11 @@ describe("PipelinesTab", () => {
 
   it.each([
     [409, {}, "Deals still reference this pipeline — move them to another pipeline first."],
-    [500, { detail: "Try again later." }, "Try again later."],
+    [
+      500,
+      { detail: "Try again later." },
+      "The platform couldn’t do that, so nothing changed. Try again.",
+    ],
   ])("keeps the delete open when the platform answers %i", async (status, body, said) => {
     const user = userEvent.setup();
     show({ [`DELETE ${CRM}/pipelines/2/`]: { status, body } });
@@ -600,7 +610,7 @@ describe("PipelinesTab's stages", () => {
 
   it("offers Won and Lost only where no other stage holds them", async () => {
     const user = userEvent.setup();
-    show({ [`PATCH ${CRM}/pipelines/1/stages/13/`]: { body: SALES_STAGES[0] } });
+    show({ [`PATCH ${CRM}/pipelines/1/stages/13/`]: { body: SALES_STAGES[0] }, ...holding(13) });
     await user.click(await screen.findByRole("combobox", { name: "Outcome of Proposal" }));
     expect(
       screen.getAllByRole("option").map((o) => [o.textContent, o.getAttribute("aria-disabled")]),
@@ -616,11 +626,25 @@ describe("PipelinesTab's stages", () => {
     expect(sent).toEqual([["PATCH /pipelines/1/stages/13/", { is_won: false, is_lost: false }]]);
   });
 
+  it("refuses a new outcome while the stage holds deals, saying how many to move first (set-12)", async () => {
+    const user = userEvent.setup();
+    show(holding(13, 3));
+    await user.click(await screen.findByRole("combobox", { name: "Outcome of Won" }));
+    await user.click(screen.getByRole("option", { name: "In flight" }));
+    expect((await screen.findByRole("alert")).textContent).toBe(
+      "Move this stage’s 3 deals to another stage first.",
+    );
+    expect(sent).toEqual([]);
+    expect(screen.getByRole("combobox", { name: "Outcome of Won" }).textContent).toContain("Won");
+  });
+
   it("closes a pipeline's stages as Won or Lost", async () => {
     const user = userEvent.setup();
     show({
       [`PATCH ${CRM}/pipelines/2/stages/22/`]: { body: RENEWAL_STAGES[1] },
       [`PATCH ${CRM}/pipelines/2/stages/21/`]: { status: 403, body: {} },
+      ...holding(22),
+      ...holding(21),
     });
     await openRenewals(user);
     await user.click(screen.getByRole("combobox", { name: "Outcome of Signed" }));
@@ -776,7 +800,11 @@ describe("PipelinesTab's stages", () => {
 
   it.each([
     [409, {}, "Deals still sit in this stage — move them first."],
-    [500, { detail: "Try again later." }, "Try again later."],
+    [
+      500,
+      { detail: "Try again later." },
+      "The platform couldn’t do that, so nothing changed. Try again.",
+    ],
   ])("keeps a stage delete open when the platform answers %i", async (status, body, said) => {
     const user = userEvent.setup();
     show({ [`DELETE ${CRM}/pipelines/1/stages/11/`]: { status, body } });
@@ -797,7 +825,7 @@ describe("PipelinesTab's stages", () => {
 
   it("puts the stages back when the platform refuses the order", async () => {
     show({
-      [`POST ${CRM}/pipelines/1/stages/reorder/`]: { status: 500, body: { detail: "No." } },
+      [`POST ${CRM}/pipelines/1/stages/reorder/`]: { status: 400, body: { detail: "No." } },
     });
     await screen.findByRole("button", { name: "Lead" });
     await drop(14, 11);

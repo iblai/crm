@@ -1,10 +1,11 @@
 #!/usr/bin/env node
-// pnpm e2e:accounts — creates the two Playwright test accounts, an organization
-// admin and a member holding the CRM User role, in the throwaway organization
-// iblai.env names (PLATFORM) with its Platform API Token (TOKEN), after the
-// platform confirms the token belongs to it. Saves them in the gitignored
-// e2e/.env.development. A pair already saved there is kept (delete it to get a
-// new account). Prints usernames only: never a password, never the token.
+// pnpm e2e:accounts — creates the three Playwright test accounts, an organization
+// admin, a member holding the CRM User role and a member holding only the CRM
+// Viewer role, in the throwaway organization iblai.env names (PLATFORM) with its
+// Platform API Token (TOKEN), after the platform confirms the token belongs to it.
+// Saves them in the gitignored e2e/.env.development. A pair already saved there is
+// kept (delete it to get a new account). Prints usernames only: never a password,
+// never the token.
 import { randomBytes } from "node:crypto";
 import { chmodSync, existsSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -23,13 +24,18 @@ const ROLES = [
     prefix: "e2e-mem",
     name: "E2E Member",
     isAdmin: false,
+    crmRole: "CRM User",
     keys: ["PLAYWRIGHT_MEMBER_USERNAME", "PLAYWRIGHT_MEMBER_PASSWORD"],
   },
+  {
+    role: "viewer",
+    prefix: "e2e-vwr",
+    name: "E2E Viewer",
+    isAdmin: false,
+    crmRole: "CRM Viewer",
+    keys: ["PLAYWRIGHT_VIEWER_USERNAME", "PLAYWRIGHT_VIEWER_PASSWORD"],
+  },
 ];
-
-/** The seeded, global CRM role the member gets; without one the CRM sends a member to registration. */
-const MEMBER_ROLE = "CRM User";
-const MEMBER_POLICY = "E2E CRM User";
 
 /** A fresh account. Platform usernames are [\w.@+-], at most 30 characters. */
 export function newAccount(prefix) {
@@ -71,11 +77,11 @@ export function mergeEnv(text, values) {
   return text;
 }
 
-/** A policy binding the global CRM User role to one user on the whole organization (`/` = the platform root). */
-export function crmUserPolicy(org, roleId, userId) {
+/** A policy binding a seeded, global CRM role to one user on the whole organization (`/` = the platform root). */
+export function crmRolePolicy(org, crmRole, roleId, userId) {
   return {
     platform_key: org,
-    name: MEMBER_POLICY,
+    name: `E2E ${crmRole}`,
     role_id: roleId,
     resources: ["/"],
     users_to_add: [userId],
@@ -158,28 +164,29 @@ async function main() {
     }
   };
 
-  // The seeded "CRM User" policy is internal and cannot take members, so the member gets a policy of its own.
-  const grantCrmUser = async (userId) => {
+  // A seeded CRM policy is internal and cannot take members, so each account gets a policy of its own.
+  const grantCrmRole = async (userId, crmRole, role) => {
     const roles = await list(
-      `/core/rbac/roles/?platform_key=${org}&include_global_roles=true&name=${encodeURIComponent(MEMBER_ROLE)}`,
+      `/core/rbac/roles/?platform_key=${org}&include_global_roles=true&name=${encodeURIComponent(crmRole)}`,
     );
-    const role = roles.rows.find((r) => r.name === MEMBER_ROLE);
-    if (!role)
+    const found = roles.rows.find((r) => r.name === crmRole);
+    if (!found)
       fail(
-        `member: "${org}" has no ${MEMBER_ROLE} role (HTTP ${roles.status}): its CRM roles are not seeded; ask your ibl.ai operator.`,
+        `${role}: "${org}" has no ${crmRole} role (HTTP ${roles.status}): its CRM roles are not seeded; ask your ibl.ai operator.`,
       );
+    const policy = crmRolePolicy(org, crmRole, found.id, userId);
     const policies = await list(
-      `/core/rbac/policies/?platform_key=${org}&name=${encodeURIComponent(MEMBER_POLICY)}`,
+      `/core/rbac/policies/?platform_key=${org}&name=${encodeURIComponent(policy.name)}`,
     );
-    const existing = policies.rows.find((p) => p.name === MEMBER_POLICY);
+    const existing = policies.rows.find((p) => p.name === policy.name);
     const res = existing
       ? await send("PATCH", `/core/rbac/policies/${existing.id}/`, {
           platform_key: org,
           users_to_add: [userId],
         })
-      : await post("/core/rbac/policies/", crmUserPolicy(org, role.id, userId));
+      : await post("/core/rbac/policies/", policy);
     if (res.status >= 300)
-      fail(`member: granting ${MEMBER_ROLE} failed: HTTP ${res.status} ${res.text.slice(0, 300)}`);
+      fail(`${role}: granting ${crmRole} failed: HTTP ${res.status} ${res.text.slice(0, 300)}`);
   };
 
   const envFile = at(".env.development");
@@ -189,6 +196,7 @@ async function main() {
     prefix,
     name,
     isAdmin,
+    crmRole,
     keys: [userKey, passKey],
   } of ROLES) {
     const saved = dotenv.parse(text);
@@ -209,7 +217,7 @@ async function main() {
         `${role}: adding ${account.username} to the organization failed: HTTP ${link.status} ${link.text.slice(0, 300)}`,
       );
     // The pair is saved only once the member can enter the CRM; a member without a CRM role is sent to registration.
-    if (!isAdmin) await grantCrmUser(id);
+    if (crmRole) await grantCrmRole(id, crmRole, role);
     text = mergeEnv(text, { [userKey]: account.email, [passKey]: account.password });
     writeFileSync(envFile, text);
     chmodSync(envFile, 0o600);

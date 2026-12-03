@@ -7,7 +7,14 @@
  * Admin mode switch, then every page beyond the lists.
  */
 import { test, expect } from "../fixtures/crm-test";
-import { APP_HOST, PAGES, stamp } from "../fixtures/test-data";
+import {
+  APP_HOST,
+  PAGES,
+  activityTitle,
+  personName,
+  stamp,
+  tomorrowAtTen,
+} from "../fixtures/test-data";
 import { expectNoSidewaysOverflow, platformUrl } from "../utils/app";
 import { makeRecords } from "../utils/records";
 
@@ -25,7 +32,7 @@ test.describe("Journey 14: Mobile View — Admin", () => {
   test("mob-02: the sidebar sheet reaches People and closes", async ({ shell, page }) => {
     await shell.goto("");
     await shell.openSheet();
-    await shell.sheet.getByRole("button", { name: "People", exact: true }).click();
+    await shell.sheet.getByRole("link", { name: "People", exact: true }).click();
     await page.waitForURL(/\/people$/, { timeout: 30_000 });
     await expect(shell.sheet).toBeHidden();
     await expect(shell.heading("People")).toBeVisible({ timeout: 60_000 });
@@ -140,5 +147,29 @@ test.describe("Journey 14: Mobile View — beyond the lists", () => {
       await page.waitForLoadState("networkidle", { timeout: 15_000 }).catch(() => {});
       await expectNoSidewaysOverflow(page);
     }
+  });
+});
+
+test.describe("Journey 14: Mobile View — QA pass 1", () => {
+  test("mob-10: on a phone, an activity row's Edit is in view without a tap on the row", async ({
+    page,
+    lists,
+    dialogs,
+    activities,
+  }) => {
+    // An open activity, scheduled: the Activities page shows it without unfolding Done.
+    const name = personName();
+    const people = lists("people");
+    await people.goto();
+    await people.newButton.click();
+    await dialogs.createPerson({ name });
+    await page.waitForURL(/\/people\/[0-9a-f-]{36}$/, { timeout: 30_000 });
+    const title = activityTitle();
+    await activities.goto();
+    await activities.newButton.click();
+    await dialogs.createActivity({ title, person: name, startsAt: tomorrowAtTen() });
+    const edit = activities.row(title).getByRole("button", { name: "Edit", exact: true });
+    // toBeVisible passes at opacity 0: the computed opacity is what a phone shows.
+    await expect(edit).toHaveCSS("opacity", "1", { timeout: 20_000 });
   });
 });

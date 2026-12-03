@@ -147,7 +147,8 @@ const baseQuery: typeof rawBaseQuery = async (args, api, extra) => {
         redirectToAuthSpa(undefined, undefined, true),
       );
     }
-    const normalized: CrmApiError = { status, detail, data };
+    const { originalStatus } = result.error as { originalStatus?: number };
+    const normalized: CrmApiError = { status, detail, data, originalStatus };
     return { error: normalized as unknown as typeof result.error };
   }
   return result;

@@ -46,6 +46,7 @@ import { isAutoStageNote } from "@/lib/crm/activities";
 import { useCrmEnums } from "@/lib/crm/i18n";
 import type { Activity, ActivityType } from "@/lib/crm/types";
 import { cn } from "@/lib/utils";
+import { useCanWrite } from "@/components/crm/write-access";
 
 /** A timeline section's page, as the platform's lists page. */
 const SECTION_SIZE = 50;
@@ -72,6 +73,7 @@ export function ActivityTimeline({
 }) {
   const t = useTranslations("activities");
   const tc = useTranslations("common");
+  const canLog = useCanWrite("activities");
   const [openPage, setOpenPage] = useState(1);
   const [historyPage, setHistoryPage] = useState(1);
   const record = { person: deal ? undefined : person, deal, organization };
@@ -149,7 +151,7 @@ export function ActivityTimeline({
 
   return (
     <div className={cn("flex flex-col gap-5", className)}>
-      <ActivityComposer person={person} deal={deal} organization={organization} />
+      {canLog ? <ActivityComposer person={person} deal={deal} organization={organization} /> : null}
 
       {open.isLoading || history.isLoading ? (
         <LoadingScreen className="h-48 min-h-0 bg-transparent" />
@@ -198,8 +200,9 @@ export function ActivityRow({
   const rowRef = useRef<HTMLLIElement>(null);
   const neighbour = useRef<HTMLElement | null>(null);
   const at = activity.schedule_from;
-  // The stage-change note the DM writes itself: read-only.
+  // The stage-change note the DM writes itself, like any row for a role that can't write: read-only.
   const isAutoNote = isAutoStageNote(activity);
+  const readOnly = !useCanWrite("activities") || isAutoNote;
   const { kind } = scheduleState(at, !!activity.is_done);
   const scheduleText =
     kind === "unscheduled"
@@ -302,7 +305,7 @@ export function ActivityRow({
           ) : null}
         </div>
       </div>
-      {onEdit && !isAutoNote ? (
+      {onEdit && !readOnly ? (
         <button
           type="button"
           onClick={onEdit}
@@ -311,7 +314,7 @@ export function ActivityRow({
           {tc("edit")}
         </button>
       ) : null}
-      {isAutoNote ? null : (
+      {readOnly ? null : (
         <div className="flex shrink-0 items-start gap-1">
           <Tooltip>
             <TooltipTrigger

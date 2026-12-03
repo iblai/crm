@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import dotenv from "dotenv";
-import { crmUserPolicy, mergeEnv, newAccount, resolveOrg } from "../e2e/create-accounts.mjs";
+import { crmRolePolicy, mergeEnv, newAccount, resolveOrg } from "../e2e/create-accounts.mjs";
 
 /** e2e/create-accounts.mjs — Playwright must read back exactly what the script wrote. */
 describe("mergeEnv", () => {
@@ -44,14 +44,15 @@ describe("newAccount", () => {
   });
 });
 
-describe("crmUserPolicy", () => {
-  it("binds the global CRM User role to one user on the whole organization", () => {
-    expect(crmUserPolicy("acme", 7, 42)).toEqual({
+describe("crmRolePolicy", () => {
+  it("binds a global CRM role to one user on the whole organization, in a policy named for it", () => {
+    expect(crmRolePolicy("acme", "CRM User", 7, 42)).toEqual({
       platform_key: "acme",
       name: "E2E CRM User",
       role_id: 7,
       resources: ["/"],
       users_to_add: [42],
     });
+    expect(crmRolePolicy("acme", "CRM Viewer", 9, 43).name).toBe("E2E CRM Viewer");
   });
 });

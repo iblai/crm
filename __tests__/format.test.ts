@@ -12,7 +12,9 @@ import {
   formatRelative,
   formatTime,
   initials,
+  isEmail,
   isOverdue,
+  isPhone,
   scheduleState,
   sortStages,
   tagStyle,
@@ -143,6 +145,25 @@ describe("formatHistoryValue", () => {
     expect(formatHistoryValue("Bad timing", "en-US")).toBe("Bad timing");
   });
 
+  it("shows a list as its items, as JSON or as the DM's Python repr writes it (FR-044)", () => {
+    expect(formatHistoryValue('["a@x.example", "b@y.example"]', "en-US")).toBe(
+      "a@x.example, b@y.example",
+    );
+    expect(formatHistoryValue("['+1 555 0100', '+1 555 0101']", "en-US")).toBe(
+      "+1 555 0100, +1 555 0101",
+    );
+    expect(
+      formatHistoryValue("[{'label': 'work', 'email': 'g@fleet.example', 'note': None}]", "en-US"),
+    ).toBe("work: g@fleet.example");
+    expect(formatHistoryValue("[]", "en-US")).toBeNull();
+    // Brackets that aren't a list read as written.
+    expect(formatHistoryValue("[Draft] O'Brien's renewal", "en-US")).toBe(
+      "[Draft] O'Brien's renewal",
+    );
+    expect(formatHistoryValue('[{"a": 1}', "en-US")).toBe('[{"a": 1}');
+    expect(formatHistoryValue('[1, "x"]', "en-US")).toBe("1, x");
+  });
+
   it("reads None and an empty string as no value", () => {
     expect(formatHistoryValue("None", "en-US")).toBeNull();
     expect(formatHistoryValue("", "en-US")).toBeNull();
@@ -158,6 +179,17 @@ describe("initials", () => {
   it("uses the first two letters of a single name", () => {
     expect(initials("Ada")).toBe("AD");
     expect(initials("x")).toBe("X");
+  });
+
+  it("takes whole characters from the words that start with a letter (ppl-30)", () => {
+    expect(initials("🚀 Rocket Team")).toBe("RT");
+    expect(initials("Ada 🚀")).toBe("AD");
+    expect(initials("José Ñúñez")).toBe("JÑ");
+    expect(initials("Zoë")).toBe("ZO");
+    expect(initials("李小龍")).toBe("李小");
+    expect(initials("e\u0301mile zola")).toBe("E\u0301Z");
+    // No word starts with a letter: whole emoji, never half of one.
+    expect(initials("🚀🎉 ✨")).toBe("🚀✨");
   });
 
   it("falls back to a question mark", () => {
@@ -298,6 +330,11 @@ describe("truncate", () => {
     expect(truncate("abcdefgh", 4)).toBe("abc…");
   });
 
+  it("cuts on whole characters, never half an emoji", () => {
+    expect(truncate("🚀🚀🚀🚀", 3)).toBe("🚀🚀…");
+    expect(truncate("🚀🚀", 2)).toBe("🚀🚀");
+  });
+
   it("returns an empty string for nothing", () => {
     expect(truncate(undefined)).toBe("");
     expect(truncate(null)).toBe("");
@@ -326,5 +363,15 @@ describe("isOverdue", () => {
     expect(isOverdue("2026-03-09", "open", now)).toBe(false);
     expect(isOverdue("2026-03-01", "won", now)).toBe(false);
     expect(isOverdue(null, "open", now)).toBe(false);
+  });
+});
+
+describe("isEmail and isPhone (FR-034, FR-035)", () => {
+  it("takes an address with one @ and a dotted domain, and a phone with a digit", () => {
+    for (const ok of ["ada@example.com", " a.b+c@x.co.uk "]) expect(isEmail(ok)).toBe(true);
+    for (const bad of ["ada@", "ada@example", "ada example@x.io", "@x.io", "a@b@c.io"])
+      expect(isEmail(bad)).toBe(false);
+    expect(isPhone("+1 (555) 0100")).toBe(true);
+    expect(isPhone("call me")).toBe(false);
   });
 });

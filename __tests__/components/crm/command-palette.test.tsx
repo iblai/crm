@@ -178,7 +178,40 @@ describe("Go to", () => {
   });
 });
 
+describe("Closing", () => {
+  it("opens again on an empty search after Escape (pal-09)", async () => {
+    // Answered in case the search starts before Escape lands.
+    show({ replies: { [search("ada")]: { body: { q: "ada" } } } });
+    await open();
+    await user.type(box(), "ada");
+    await user.keyboard("{Escape}");
+    await closed();
+    await open();
+    expect((box() as HTMLInputElement).value).toBe("");
+  });
+});
+
 describe("Create", () => {
+  it("lists only the New actions the role allows, and none for a CRM Viewer (FR-004)", async () => {
+    const view = renderWithProviders(shell(false, "acme"), {
+      path: "/platform/acme",
+      params: { tenantKey: "acme" },
+      canWrite: (what) => what === "activities",
+    });
+    await open();
+    expect(listed("Create")).toEqual(["New activity"]);
+    await user.keyboard("{Escape}");
+    await closed();
+    view.unmount();
+    renderWithProviders(shell(false, "acme"), {
+      path: "/platform/acme",
+      params: { tenantKey: "acme" },
+      canWrite: () => false,
+    });
+    await open();
+    expect(screen.queryByRole("group", { name: "Create" })).toBeNull();
+  });
+
   it("lists the four New actions and opens the one chosen", async () => {
     show();
     await open();

@@ -33,7 +33,7 @@ const person = (id: string, name: string, primary_email?: string): Person => ({
   updated_at: T,
 });
 const GRACE = person("p-1", "Grace Hopper", "grace@navy.example");
-const TWIN = person("p-2", "Grace B. Hopper", "gbh@navy.example");
+const TWIN = { ...person("p-2", "Grace B. Hopper", "gbh@navy.example"), organization_name: "Navy" };
 const INITIAL = person("p-3", "G. Hopper");
 
 const PEOPLE = `GET ${CRM}/persons/?active=true&page_size=50`;
@@ -74,10 +74,11 @@ describe("PersonMergeDialog", () => {
     expect(merge.querySelector('[data-slot="skeleton"]')).toBeNull();
   });
 
-  it("offers everyone else on the platform, with their email where there is one", async () => {
+  it("offers everyone else on the platform, each with its email, organization and created date (ppl-29)", async () => {
     show({ [PEOPLE]: page([GRACE, TWIN, INITIAL]) });
     expect(await screen.findByText("Grace B. Hopper")).toBeDefined();
-    expect(screen.getByText("gbh@navy.example")).toBeDefined();
+    expect(screen.getByText("gbh@navy.example · Navy · Created Nov 2, 2026")).toBeDefined();
+    expect(screen.getByText("Created Nov 2, 2026")).toBeDefined();
     expect(screen.getAllByRole("checkbox")).toHaveLength(2);
     expect(screen.queryByRole("checkbox", { name: /^Merge Grace Hopper/ })).toBeNull();
     expect(box().classList.contains("h-72")).toBe(false);
@@ -165,7 +166,7 @@ describe("PersonMergeDialog", () => {
 
   it("falls back to its own words when a refusal carries none", async () => {
     const user = userEvent.setup();
-    show({ [PEOPLE]: page([GRACE, TWIN]), [MERGE]: { status: 500 } });
+    show({ [PEOPLE]: page([GRACE, TWIN]), [MERGE]: { status: 400 } });
     await user.click(await screen.findByRole("checkbox", { name: /^Merge Grace B\. Hopper/ }));
     await user.click(screen.getByRole("button", { name: "Merge 1 record" }));
     const confirm = await screen.findByRole("alertdialog", { name: "Merge these records?" });

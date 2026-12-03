@@ -24,6 +24,7 @@ import {
   sortsToOrdering,
   type ViewDraft,
 } from "@/lib/crm/views";
+import { useCanWrite } from "@/components/crm/write-access";
 
 const PAGE_SIZE = 50;
 
@@ -49,17 +50,18 @@ export default function PeoplePage() {
   const [search, setSearch] = useState("");
   const [draft, setDraft] = useState<ViewDraft>(() => emptyDraft("persons"));
   const [createOpen, setCreateOpen] = useState(false);
+  const canCreate = useCanWrite("persons");
   const q = useDebounced(search.trim());
 
   // `?new=1` (sidebar / command palette / deep link) opens the create dialog.
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
-    if (params.get("new") !== "1") return;
+    if (!canCreate || params.get("new") !== "1") return;
     setCreateOpen(true);
     params.delete("new");
     const qs = params.toString();
     router.replace(`${window.location.pathname}${qs ? `?${qs}` : ""}`);
-  }, [router]);
+  }, [router, canCreate]);
 
   const serverFilters = useMemo(() => filtersToParams("persons", draft.filters), [draft.filters]);
   const ordering = sortsToOrdering("persons", draft.sorts);
@@ -102,14 +104,18 @@ export default function PeoplePage() {
         count={data?.count ?? null}
         description={t("list.description")}
         actions={
-          <Tooltip>
-            <TooltipTrigger
-              render={<Button className="ibl-button-primary" onClick={() => setCreateOpen(true)} />}
-            >
-              <Plus data-icon="inline-start" strokeWidth={1.75} /> {t("actions.new")}
-            </TooltipTrigger>
-            <TooltipContent side="bottom">{t("actions.newHint")}</TooltipContent>
-          </Tooltip>
+          canCreate ? (
+            <Tooltip>
+              <TooltipTrigger
+                render={
+                  <Button className="ibl-button-primary" onClick={() => setCreateOpen(true)} />
+                }
+              >
+                <Plus data-icon="inline-start" strokeWidth={1.75} /> {t("actions.new")}
+              </TooltipTrigger>
+              <TooltipContent side="bottom">{t("actions.newHint")}</TooltipContent>
+            </Tooltip>
+          ) : undefined
         }
         toolbar={
           <>
@@ -173,9 +179,11 @@ export default function PeoplePage() {
             title={t("list.emptyTitle")}
             description={t("list.emptyHint")}
             action={
-              <Button className="ibl-button-primary" onClick={() => setCreateOpen(true)}>
-                <Plus data-icon="inline-start" strokeWidth={1.75} /> {t("list.addFirst")}
-              </Button>
+              canCreate ? (
+                <Button className="ibl-button-primary" onClick={() => setCreateOpen(true)}>
+                  <Plus data-icon="inline-start" strokeWidth={1.75} /> {t("list.addFirst")}
+                </Button>
+              ) : undefined
             }
           />
         ) : (

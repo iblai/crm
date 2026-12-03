@@ -267,7 +267,7 @@ describe("HomePage", () => {
     expect(within(panel("Recent deals")).getByText("$21,000")).toBeDefined();
     expect(href(panel("Up next"), "View person")).toBe("/platform/acme/people/p-1");
     expect(href(panel("Deals by stage"), "Open board")).toBe("/platform/acme/deals");
-    expect(href(panel("Up next"), "View all")).toBe("/platform/acme/activities");
+    expect(href(panel("Up next"), "View all")).toBe("/platform/acme/activities?scope=everyone");
     expect(href(panel("Recently added people"), "View all")).toBe("/platform/acme/people");
     expect(href(panel("Recent deals"), "View all")).toBe("/platform/acme/deals");
   });

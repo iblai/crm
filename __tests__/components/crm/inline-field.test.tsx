@@ -1,7 +1,7 @@
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
-import { InlineText } from "@/components/crm/inline-field";
+import { FieldRow, InlineText } from "@/components/crm/inline-field";
 import { renderWithProviders } from "../../utils/render";
 
 const save = vi.fn<(value: string) => Promise<unknown> | void>();
@@ -47,5 +47,18 @@ describe("InlineText", () => {
     const field = await open(user);
     fireEvent.blur(field);
     await waitFor(() => expect(save).toHaveBeenCalledWith("Ada L"));
+  });
+});
+
+describe("FieldRow", () => {
+  it("gives a label it cuts short its full text", () => {
+    renderWithProviders(
+      <dl>
+        <FieldRow label="Expected close date">x</FieldRow>
+      </dl>,
+    );
+    expect(screen.getByText("Expected close date").getAttribute("title")).toBe(
+      "Expected close date",
+    );
   });
 });

@@ -147,9 +147,9 @@ When a page, dialog, button or flow changes:
 3. A known app defect is \`// fixme:\` with \`test.fixme\`, and \`pending\` in the registry
 4. Never delete a checkpoint: a retired surface becomes \`deprecated\`
 
-The journeys run as the two accounts \`pnpm e2e:accounts\` creates on a throwaway platform (an admin
-and a member holding the CRM User role); every record they create is \`E2E\`-prefixed and swept at
-the end of the run.
+The journeys run as the three accounts \`pnpm e2e:accounts\` creates on a throwaway platform (an
+admin, a member holding the CRM User role and one holding only the CRM Viewer role); every record
+they create is \`E2E\`-prefixed and swept at the end of the run.
 
 ---
 
@@ -186,6 +186,20 @@ export function check(root) {
       if (!titled.includes(id)) errors.push(`${j.spec}: checkpoint ${id} heads no test title`);
     for (const id of titled)
       if (!ids.includes(id)) errors.push(`${j.spec}: test ${id} is not in coverage.json`);
+  }
+  // Every checkpoint a spec names, `_(ppl-26…`, is a registered test (FR-122).
+  const specs = existsSync(at("specs"))
+    ? readdirSync(at("specs"))
+        .map((d) => `specs/${d}/spec.md`)
+        .filter((f) => existsSync(at(f)))
+    : [];
+  for (const spec of specs) {
+    const named = new Set(
+      [...readFileSync(at(spec), "utf8").matchAll(/_\(([a-z0-9]+-\d{2})/g)].map((m) => m[1]),
+    );
+    for (const id of named)
+      if (!seen.has(id))
+        errors.push(`${spec}: checkpoint ${id} is not registered in coverage.json`);
   }
 
   // 3–4. Routes and source files.

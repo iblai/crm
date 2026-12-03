@@ -108,3 +108,21 @@ test.describe("Journey 11: Home Dashboard — 1280 px", () => {
     }
   });
 });
+
+test.describe("Journey 11: Home Dashboard — QA pass 1", () => {
+  test("dash-08: admin's Up next View all opens Activities for Everyone, as the panel is", async ({
+    home,
+    page,
+  }) => {
+    await home.goto();
+    const upNext = home.panel("Up next");
+    await expect(upNext).toBeVisible({ timeout: 60_000 });
+    await upNext.getByRole("link", { name: "View all" }).click();
+    await page.waitForURL(/\/activities\?scope=everyone$/, { timeout: 30_000 });
+    await expect(page.getByRole("button", { name: "Everyone", exact: true })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+      { timeout: 20_000 },
+    );
+  });
+});

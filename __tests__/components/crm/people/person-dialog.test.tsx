@@ -22,6 +22,12 @@ vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
 
 const ADA = { id: "p-9", name: "Ada Lovelace" } as Person;
 const CREATE = `POST ${CRM}/persons/`;
+/** New person's lookup of the typed email, answered with these people. */
+const twins = (email: string, results: Person[] = []): Record<string, Reply> => ({
+  [`GET ${CRM}/persons/?active=true&search=${encodeURIComponent(email)}&page_size=5`]: {
+    body: { count: results.length, next_page: null, previous_page: null, results },
+  },
+});
 
 const show = (
   props: Partial<Parameters<typeof PersonDialog>[0]> = {},
@@ -68,9 +74,37 @@ describe("PersonDialog", () => {
     expect(sent).toEqual([]);
   });
 
+  it("refuses a malformed email in the CRM's words, sending nothing until it is fixed (ppl-27)", async () => {
+    const user = userEvent.setup();
+    show({}, { [CREATE]: { status: 201, body: ADA }, ...twins("ada@example.com") });
+    await user.type(field("Name *"), "Ada Lovelace");
+    await user.type(field("Email"), "ada@");
+    await user.click(create());
+    expect(screen.getByText("Enter an email like ada@example.com.")).toBeDefined();
+    expect(field("Email").getAttribute("aria-invalid")).toBe("true");
+    expect(sent).toEqual([]);
+    await user.type(field("Email"), "example.com");
+    expect(screen.queryByText("Enter an email like ada@example.com.")).toBeNull();
+    await user.click(create());
+    await waitFor(() => expect(sent).toHaveLength(1));
+  });
+
+  it("notes an active person who already has the typed email, linking to them, and still creates (ppl-28)", async () => {
+    const user = userEvent.setup();
+    const ann = { ...ADA, id: "p-2", name: "Ann Lovelace", primary_email: "ada@example.com" };
+    show({}, { [CREATE]: { status: 201, body: ADA }, ...twins("ada@example.com", [ann]) });
+    await user.type(field("Name *"), "Ada Lovelace");
+    await user.type(field("Email"), "Ada@Example.com");
+    const link = await screen.findByRole("link", { name: "Ann Lovelace" });
+    expect(link.getAttribute("href")).toBe("/platform/acme/people/p-2");
+    expect(link.parentElement?.textContent).toBe("Ann Lovelace already has this email.");
+    await user.click(create());
+    await waitFor(() => expect(sent).toHaveLength(1));
+  });
+
   it("creates the person once, trimmed, and opens the new record", async () => {
     const user = userEvent.setup();
-    show({}, { [CREATE]: { status: 201, body: ADA } });
+    show({}, { [CREATE]: { status: 201, body: ADA }, ...twins("ada@example.com") });
     await user.type(field("Name *"), "  Ada Lovelace ");
     await user.type(field("Email"), " ada@example.com ");
     await user.type(field("Job title"), " Analyst ");

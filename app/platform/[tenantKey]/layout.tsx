@@ -10,6 +10,7 @@ import { TopBar } from "@/components/crm/top-bar";
 import { BreadcrumbProvider } from "@/components/crm/breadcrumbs";
 import { CommandPaletteProvider } from "@/components/crm/command-palette";
 import { AdminModeProvider } from "@/components/crm/admin-mode";
+import { WriteAccessProvider } from "@/components/crm/write-access";
 import { LoadingScreen } from "@/components/loading-screen";
 import { FirstRunGate } from "@/components/house/first-run-gate";
 import { OrganizationPreview } from "@/components/house/organization-preview";
@@ -61,40 +62,42 @@ export default function TenantLayout({ children }: { children: ReactNode }) {
   return (
     <AdminModeProvider isAdmin={isAdmin || sample} tenantKey={tenantKey}>
       <UpgradeModal org={tenantKey} app={config.iblPlatform()} />
-      <TooltipProvider>
-        <AccountSheetProvider>
-          <CommandPaletteProvider>
-            <BreadcrumbProvider>
-              <div className="flex min-h-dvh flex-col bg-white md:h-dvh md:overflow-hidden">
-                <SidebarProvider defaultOpen={sidebarOpen} className="min-h-0 flex-1">
-                  <AppSidebar />
-                  <SidebarInset
-                    asChild
-                    className="flex min-h-0 w-full flex-1 flex-col bg-[var(--sidebar-bg,#fafbfc)] md:overflow-hidden"
-                  >
-                    <div>
-                      <TopBar />
-                      {sample ? <SampleNotice /> : null}
-                      <main
-                        id="main-content"
-                        className="flex min-h-0 flex-1 flex-col md:overflow-hidden"
-                      >
-                        <FirstRunGate
-                          org={tenantKey}
-                          isAdmin={isAdmin}
-                          onboardingPath={href("/onboarding")}
+      <WriteAccessProvider>
+        <TooltipProvider>
+          <AccountSheetProvider>
+            <CommandPaletteProvider>
+              <BreadcrumbProvider>
+                <div className="flex min-h-dvh flex-col bg-white md:h-dvh md:overflow-hidden">
+                  <SidebarProvider defaultOpen={sidebarOpen} className="min-h-0 flex-1">
+                    <AppSidebar />
+                    <SidebarInset
+                      asChild
+                      className="flex min-h-0 w-full flex-1 flex-col bg-[var(--sidebar-bg,#fafbfc)] md:overflow-hidden"
+                    >
+                      <div>
+                        <TopBar />
+                        {sample ? <SampleNotice /> : null}
+                        <main
+                          id="main-content"
+                          className="flex min-h-0 flex-1 flex-col md:overflow-hidden"
                         >
-                          {children}
-                        </FirstRunGate>
-                      </main>
-                    </div>
-                  </SidebarInset>
-                </SidebarProvider>
-              </div>
-            </BreadcrumbProvider>
-          </CommandPaletteProvider>
-        </AccountSheetProvider>
-      </TooltipProvider>
+                          <FirstRunGate
+                            org={tenantKey}
+                            isAdmin={isAdmin}
+                            onboardingPath={href("/onboarding")}
+                          >
+                            {children}
+                          </FirstRunGate>
+                        </main>
+                      </div>
+                    </SidebarInset>
+                  </SidebarProvider>
+                </div>
+              </BreadcrumbProvider>
+            </CommandPaletteProvider>
+          </AccountSheetProvider>
+        </TooltipProvider>
+      </WriteAccessProvider>
     </AdminModeProvider>
   );
 }

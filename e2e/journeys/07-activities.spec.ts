@@ -298,3 +298,42 @@ test.describe("Journey 7: Activities — sections", () => {
     await page.unrouteAll({ behavior: "ignoreErrors" });
   });
 });
+
+test.describe("Journey 7: Activities — QA pass 1", () => {
+  test("act-14: admin's Overdue range lists the Overdue section's activities, and not one scheduled earlier today", async ({
+    page,
+    lists,
+    dialogs,
+    activities,
+  }) => {
+    const name = personName();
+    const people = lists("people");
+    await people.goto();
+    await people.newButton.click();
+    await dialogs.createPerson({ name });
+    await page.waitForURL(/\/people\/[0-9a-f-]{36}$/, { timeout: 30_000 });
+    const pad = (n: number) => String(n).padStart(2, "0");
+    const local = (d: Date) =>
+      `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    // A minute past midnight: earlier today for any run after it.
+    const today = new Date();
+    today.setHours(0, 1, 0, 0);
+    const yesterday = new Date(today);
+    yesterday.setDate(today.getDate() - 1);
+    yesterday.setHours(10, 0);
+    const late = activityTitle();
+    const early = activityTitle();
+    await activities.goto();
+    for (const [title, at] of [
+      [late, yesterday],
+      [early, today],
+    ] as const) {
+      await activities.newButton.click();
+      await dialogs.createActivity({ title, person: name, startsAt: local(at) });
+      await expect(activities.row(title)).toBeVisible({ timeout: 20_000 });
+    }
+    await activities.setRange("Overdue");
+    await expect(activities.row(late)).toBeVisible({ timeout: 20_000 });
+    await expect(activities.row(early)).toHaveCount(0);
+  });
+});

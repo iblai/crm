@@ -31,21 +31,7 @@ import type { Deal } from "@/lib/crm/types";
 import config from "@/lib/iblai/config";
 import { cn } from "@/lib/utils";
 import { truncate } from "@/lib/crm/format";
-
-const CURRENCIES = [
-  "USD",
-  "EUR",
-  "GBP",
-  "CAD",
-  "AUD",
-  "CHF",
-  "JPY",
-  "INR",
-  "BRL",
-  "MXN",
-  "SGD",
-  "ZAR",
-];
+import { currencies, isDealValue } from "@/lib/crm/deals";
 
 /** Create a deal — the one place deals are born (person and stage required). */
 export function DealDialog({
@@ -139,13 +125,12 @@ export function DealDialog({
     setOrganizationId(seededPerson.organization);
   }, [seededPerson, personId, organizationId]);
 
-  const currencyOptions = useMemo(() => {
-    const all = new Set([config.defaultCurrency(), ...CURRENCIES]);
-    return [...all].filter(Boolean).map((c) => ({ value: c, label: c }));
-  }, []);
+  const currencyOptions = useMemo(
+    () => currencies(config.defaultCurrency()).map((c) => ({ value: c, label: c })),
+    [],
+  );
 
-  // 0 or more, at most twelve whole digits: the platform's decimal (FR-055).
-  const valueOk = !value.trim() || /^(\d{1,12}(\.\d*)?|\.\d+)$/.test(value.trim());
+  const valueOk = !value.trim() || isDealValue(value);
   const valid = title.trim().length > 0 && !!personId && !!pipelineId && !!stageId && valueOk;
 
   const submit = async () => {

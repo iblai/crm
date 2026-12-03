@@ -48,27 +48,15 @@ import {
   useMarkDealLostMutation,
   useMarkDealWonMutation,
   useMoveDealStageMutation,
+  useDealHistoryQuery,
   useUpdateDealMutation,
 } from "@/lib/crm/api";
-import { stageTransition } from "@/lib/crm/deals";
+import { currencies, isDealValue, reopenStage, stageTransition } from "@/lib/crm/deals";
 import { formatCurrency, formatDate, formatDateTime, formatRelative } from "@/lib/crm/format";
 import { fallbackName, type DealInput, type Pipeline, type PipelineStage } from "@/lib/crm/types";
 import { cn } from "@/lib/utils";
-
-const CURRENCIES = [
-  "USD",
-  "EUR",
-  "GBP",
-  "CAD",
-  "AUD",
-  "CHF",
-  "JPY",
-  "INR",
-  "BRL",
-  "MXN",
-  "SGD",
-  "ZAR",
-];
+import { useCanWrite } from "@/components/crm/write-access";
+import config from "@/lib/iblai/config";
 
 export default function DealDetailPage() {
   const t = useTranslations("deals");
@@ -108,6 +96,7 @@ export default function DealDetailPage() {
   const [lostStage, setLostStage] = useState<PipelineStage | null>(null);
   const [confirmWon, setConfirmWon] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const canEdit = useCanWrite("deals");
 
   useBreadcrumbs(
     useMemo(
@@ -116,7 +105,11 @@ export default function DealDetailPage() {
     ),
   );
 
-  const firstOpenStage = openStages(pipeline)[0];
+  // A closed deal reopens to the stage it left (FR-056): its history names it.
+  const { currentData: history, isError: historyFailed } = useDealHistoryQuery(deal?.id ?? 0, {
+    skip: !deal || deal.status === "open",
+  });
+  const reopenTo = reopenStage(openStages(pipeline), history, deal?.stage);
 
   const patch = async (body: DealInput) => {
     if (!deal) return;
@@ -172,6 +165,8 @@ export default function DealDetailPage() {
   const pipelineName = pipeline?.name ?? fallbackName(tu, "pipeline", deal.pipeline);
   const stage = pipeline?.stages.find((s) => s.id === deal.stage);
   const closed = deal.status !== "open";
+  // Reopen waits for the history that names the stage the deal left; without one, the first open stage.
+  const historyPending = closed && !history && !historyFailed;
   const overdue = isOverdue(deal.expected_close_date, deal.status);
   const askMove = (stage: PipelineStage) => {
     setPendingStage({ stage, reopen: closed && !stage.is_won && !stage.is_lost });
@@ -226,6 +221,7 @@ export default function DealDetailPage() {
                       required
                       label={t("fields.title")}
                       onSave={(v) => patch({ title: v.trim() })}
+                      disabled={!canEdit}
                       placeholder={t("detail.untitled")}
                     />
                   </h1>
@@ -265,15 +261,15 @@ export default function DealDetailPage() {
 
             <div className="flex flex-wrap items-center gap-2">
               <FavoriteButton target={{ deal: deal.id }} />
-              {closed ? (
+              {!canEdit ? null : closed ? (
                 <Tooltip>
                   <TooltipTrigger
                     render={
                       <Button
                         variant="outline"
                         size="sm"
-                        disabled={!firstOpenStage || moving}
-                        onClick={() => firstOpenStage && askMove(firstOpenStage)}
+                        disabled={!reopenTo || moving || historyPending}
+                        onClick={() => reopenTo && askMove(reopenTo)}
                       />
                     }
                   >
@@ -281,7 +277,7 @@ export default function DealDetailPage() {
                   </TooltipTrigger>
                   <TooltipContent side="bottom">
                     {t("detail.reopenHint", {
-                      stage: firstOpenStage?.name ?? t("detail.firstStage"),
+                      stage: reopenTo?.name ?? t("detail.firstStage"),
                     })}
                   </TooltipContent>
                 </Tooltip>
@@ -322,22 +318,24 @@ export default function DealDetailPage() {
                   </Tooltip>
                 </>
               )}
-              <Tooltip>
-                <TooltipTrigger
-                  render={
-                    <Button
-                      variant="ghost"
-                      size="icon-sm"
-                      aria-label={t("detail.deleteLabel")}
-                      className="text-gray-400 hover:text-rose-600"
-                      onClick={() => setConfirmDelete(true)}
-                    />
-                  }
-                >
-                  <Trash2 />
-                </TooltipTrigger>
-                <TooltipContent side="bottom">{t("detail.deleteHint")}</TooltipContent>
-              </Tooltip>
+              {canEdit ? (
+                <Tooltip>
+                  <TooltipTrigger
+                    render={
+                      <Button
+                        variant="ghost"
+                        size="icon-sm"
+                        aria-label={t("detail.deleteLabel")}
+                        className="text-gray-400 hover:text-rose-600"
+                        onClick={() => setConfirmDelete(true)}
+                      />
+                    }
+                  >
+                    <Trash2 />
+                  </TooltipTrigger>
+                  <TooltipContent side="bottom">{t("detail.deleteHint")}</TooltipContent>
+                </Tooltip>
+              ) : null}
             </div>
           </div>
 
@@ -348,6 +346,7 @@ export default function DealDetailPage() {
               status={deal.status}
               onSelect={onStageSelect}
               disabled={moving || winning || losing}
+              readOnly={!canEdit}
             />
           </div>
         </section>
@@ -375,6 +374,7 @@ export default function DealDetailPage() {
                           : { person: id },
                       );
                     }}
+                    disabled={!canEdit}
                     size="sm"
                     className="h-8 border-transparent bg-transparent shadow-none hover:bg-gray-50"
                   />
@@ -394,6 +394,7 @@ export default function DealDetailPage() {
                     value={deal.organization}
                     label={deal.organization_name}
                     onChange={(id) => void patch({ organization: id })}
+                    disabled={!canEdit}
                     placeholder={t("fields.noOrganization")}
                     size="sm"
                     className="h-8 border-transparent bg-transparent shadow-none hover:bg-gray-50"
@@ -417,6 +418,7 @@ export default function DealDetailPage() {
                     kind="pipeline"
                     value={deal.pipeline}
                     onChange={changePipeline}
+                    disabled={!canEdit}
                     label={t("fields.pipeline")}
                     className="h-8 w-full border-transparent bg-transparent shadow-none hover:bg-gray-50"
                   />
@@ -433,7 +435,10 @@ export default function DealDetailPage() {
                 <InlineText
                   value={deal.lead_value ?? ""}
                   type="number"
-                  onSave={(v) => patch({ lead_value: v.trim() ? String(Number(v)) : "0" })}
+                  required
+                  validate={(v) => (isDealValue(v) ? undefined : t("dialog.valueInvalid"))}
+                  onSave={(v) => patch({ lead_value: String(Number(v)) })}
+                  disabled={!canEdit}
                   placeholder={t("detail.noValue")}
                   render={(v) => formatCurrency(v, deal.currency, locale)}
                 />
@@ -442,8 +447,12 @@ export default function DealDetailPage() {
               <FieldRow label={t("fields.currency")}>
                 <InlineSelect
                   value={deal.currency ?? "USD"}
-                  options={CURRENCIES.map((c) => ({ value: c, label: c }))}
+                  options={currencies(config.defaultCurrency(), deal.currency).map((c) => ({
+                    value: c,
+                    label: c,
+                  }))}
                   onSave={(v) => patch({ currency: v })}
+                  disabled={!canEdit}
                 />
               </FieldRow>
 
@@ -456,6 +465,7 @@ export default function DealDetailPage() {
                   }}
                   label={t("fields.source")}
                   emptyLabel={t("fields.noSource")}
+                  disabled={!canEdit}
                   className="h-8 w-full border-transparent bg-transparent shadow-none hover:bg-gray-50"
                 />
               </FieldRow>
@@ -464,6 +474,7 @@ export default function DealDetailPage() {
                 <OwnerSelect
                   value={deal.owner}
                   onChange={(o) => void patch({ owner: o })}
+                  disabled={!canEdit}
                   size="sm"
                   className="border-transparent bg-transparent shadow-none hover:bg-gray-50"
                 />
@@ -474,6 +485,7 @@ export default function DealDetailPage() {
                   value={deal.expected_close_date ?? ""}
                   type="date"
                   onSave={(v) => patch({ expected_close_date: v || null })}
+                  disabled={!canEdit}
                   placeholder={t("detail.noDate")}
                   render={(v) => (
                     <span className={cn(overdue && "font-medium text-rose-600")}>
@@ -500,6 +512,7 @@ export default function DealDetailPage() {
                   tags={deal.tags ?? []}
                   onAttach={(tagId) => attachTag({ id: deal.id, tag_id: tagId }).unwrap()}
                   onDetach={(tagId) => detachTag({ id: deal.id, tag_id: tagId }).unwrap()}
+                  disabled={!canEdit}
                   compact
                 />
               </FieldRow>
@@ -509,6 +522,7 @@ export default function DealDetailPage() {
                   value={deal.description ?? ""}
                   multiline
                   onSave={(v) => patch({ description: v })}
+                  disabled={!canEdit}
                   placeholder={t("detail.descriptionPlaceholder")}
                 />
               </FieldRow>
