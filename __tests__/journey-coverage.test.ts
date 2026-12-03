@@ -170,7 +170,7 @@ describe("regressions", () => {
 
   it("fails without a base it can measure, and when checkpoints or journeys drop", () => {
     expect(regressions(root, undefined)).toEqual([
-      "BASE_BRANCH is unset: run with BASE_BRANCH=<remote>/revamp (CI passes origin/<base>)",
+      "BASE_BRANCH is unset: run with BASE_BRANCH=<remote>/main (CI passes origin/<base>)",
     ]);
     git("init", "-q", "-b", "main");
     git(

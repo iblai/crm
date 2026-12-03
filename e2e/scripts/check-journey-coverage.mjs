@@ -283,7 +283,7 @@ const git = (root, args) =>
 /** Check 5: the counts at the merge base with `base`, never fewer now. */
 export function regressions(root, base) {
   if (!base)
-    return ["BASE_BRANCH is unset: run with BASE_BRANCH=<remote>/revamp (CI passes origin/<base>)"];
+    return ["BASE_BRANCH is unset: run with BASE_BRANCH=<remote>/main (CI passes origin/<base>)"];
   let before;
   try {
     git(root, ["rev-parse", "--verify", "--quiet", `${base}^{commit}`]);

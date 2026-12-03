@@ -1,6 +1,6 @@
 # Implementation Plan: Bootstrap the CRM from the first CRM
 
-**Branch**: `001-bootstrap-crm` (nominal: the work lives on iblai/crm's `revamp` branch, R12) |
+**Branch**: `001-bootstrap-crm` (nominal: the work lives on iblai/crm's `main`, R12) |
 **Date**: 2026-12-01 | **Spec**: [spec.md](spec.md)
 
 **Input**: Feature specification from `specs/001-bootstrap-crm/spec.md`

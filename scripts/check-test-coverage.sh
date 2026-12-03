@@ -18,11 +18,10 @@ echo_step()    { echo -e "\n${BLUE}→ $1${NC}"; }
 echo_success() { echo -e "${GREEN}✔ $1${NC}"; }
 echo_error()   { echo -e "${RED}✖ $1${NC}" >&2; }
 
-# The base is never guessed: `revamp` shares no history with `main`, so a wrong default would
-# measure against an unrelated tree. CI passes the pull request's base, the pre-push hook its
-# remote's `revamp`.
+# The base is never guessed: a wrong default would measure against the wrong tree. CI passes the
+# pull request's base, the pre-push hook its remote's `main`.
 if [[ -z "${BASE_BRANCH}" ]]; then
-  echo_error "BASE_BRANCH is unset. Run with BASE_BRANCH=<remote>/revamp (CI passes origin/<base>)."
+  echo_error "BASE_BRANCH is unset. Run with BASE_BRANCH=<remote>/main (CI passes origin/<base>)."
   exit 1
 fi
 if ! git rev-parse --verify --quiet "${BASE_BRANCH}^{commit}" > /dev/null; then

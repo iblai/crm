@@ -1,6 +1,6 @@
 # Principle VI's gates before anything leaves this machine; never bypassed with --no-verify.
-# The base is the remote's revamp (main once revamp replaces it); git passes the remote as $1.
-export BASE_BRANCH="$1/revamp"
+# The base is the remote's main; git passes the remote as $1.
+export BASE_BRANCH="$1/main"
 
 pnpm typecheck
 pnpm lint

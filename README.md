@@ -84,7 +84,7 @@ Nothing is called working until these pass:
 
 ```bash
 pnpm typecheck && pnpm lint && pnpm format:check && pnpm copy:check \
-  && pnpm test && BASE_BRANCH=<remote>/revamp pnpm test:coverage && pnpm build
+  && pnpm test && BASE_BRANCH=<remote>/main pnpm test:coverage && pnpm build
 ```
 
 - The **pre-push hook** (husky) runs them, with the registry check's `--no-regress`, and `cargo test` when the shell changed. Never push with `--no-verify`.

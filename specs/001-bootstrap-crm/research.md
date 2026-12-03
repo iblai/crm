@@ -144,8 +144,8 @@ here.
     `public/`, generated `components/ui/`, and `vitest.config.ts`
   - `MIN_COVERAGE=95` on every touched `.ts`/`.tsx` file
   - a **failure, not a pass**, when the base ref is unset, cannot be resolved or shares no history
-    with `HEAD`; there is no default, since `revamp` shares none with `main`: CI passes the pull
-    request's base, and the pre-push hook `<remote>/revamp`
+    with `HEAD`; there is no default: CI passes the pull request's base, and the pre-push hook
+    `<remote>/main`
   - `pnpm test:coverage` runs it, so the constitution's named gate is this check
   - jsdom and Testing Library, at the OS's versions, give `.tsx` tests a DOM; the first CRM tested
     no component
@@ -250,12 +250,11 @@ here.
 
 - **Decision**: this directory becomes the repository, with the first CRM's identity: the name
   "ibl.ai/crm" (the native app "CRM"), the Auth SPA app `crm`, the scheme `iblai-crm`, and the
-  identifier `ai.ibl.crm`. It lives in iblai/crm, on the `revamp` branch; when it reaches
-  `main` is the maintainer's release decision, and it gets there by
-  `git merge -s ours --allow-unrelated-histories` on `revamp` and a fast-forward of `main`, which
-  keeps `revamp`'s tree and makes the first CRM's `v1.9.2` reachable, so the first release is one
-  step above it. No base tag is set: iblai/crm already holds `v1.0.0` to `v1.9.2`. The plan needs
-  the CI secrets of R4 and a Vercel project for staging.
+  identifier `ai.ibl.crm`. It lives in iblai/crm on `main`, which the maintainer force-pushed
+  from the `revamp` branch on 2026-12-04 (decided then over the planned
+  `git merge -s ours --allow-unrelated-histories`): the first CRM's `v1.0.0` to `v1.9.2` remain as
+  tags only, outside `main`'s history, and the first release, `v1.10.0`, is one step above them.
+  The plan needs the CI secrets of R4 and a Vercel project for staging.
 - **Rationale**: the spec's assumption, and it keeps sign-in, deep links and stores unchanged.
 - **Alternatives considered**: a new identity (needs an Auth SPA app entry, a new scheme and new
   store listings for no user benefit).
