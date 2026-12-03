@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.10.1](https://github.com/iblai/crm/compare/v1.10.0...v1.10.1) (2026-12-03)
+
+### Chores
+
+* base the gates and docs on main after the force push ([773f4f9](https://github.com/iblai/crm/commit/773f4f9c5db377e4bbad20da3ddd337236738b5a))
+
 ## 1.10.0 (2026-12-03)
 
 ### Features
