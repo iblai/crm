@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { Check, Plus, Tag as TagIcon } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
@@ -76,7 +76,12 @@ export function TagPicker({
     }
   };
 
+  // Set before the first re-render: a second click can arrive while `creating` still reads false.
+  const sending = useRef(false);
+
   const create = async () => {
+    if (sending.current) return;
+    sending.current = true;
     try {
       const tag = await createTag({ name: q, color: nextTagColor(firstPage?.count ?? 0) }).unwrap();
       await onAttach(tag.id);
@@ -84,6 +89,8 @@ export function TagPicker({
       toast.success(tf("tags.created", { name: truncate(tag.name) }));
     } catch (err) {
       toastApiError(err);
+    } finally {
+      sending.current = false;
     }
   };
 

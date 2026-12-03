@@ -86,11 +86,15 @@ export function PersonDialog({
     setTried(false);
   }, [open, defaultOrganization, userId]);
 
+  // Set before the first re-render: a second click can arrive while `isLoading` still reads false.
+  const sending = useRef(false);
+
   const submit = async () => {
     const trimmed = name.trim();
-    if (!trimmed) return;
+    if (!trimmed || sending.current) return;
     setTried(true);
     if (email.trim() && !isEmail(email)) return;
+    sending.current = true;
     try {
       const person = await createPerson({
         name: trimmed,
@@ -106,6 +110,8 @@ export function PersonDialog({
       if (navigateOnCreate) router.push(href(`/people/${person.id}`));
     } catch (err) {
       toastApiError(err, t("dialog.createError"));
+    } finally {
+      sending.current = false;
     }
   };
 

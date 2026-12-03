@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { toast } from "sonner";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -186,6 +186,21 @@ describe("LeadSourcesTab", () => {
     await user.type(screen.getByRole("textbox", { name: "Name" }), "  Events {Enter}");
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(sent).toEqual([["POST /lead-sources/", { name: "Events", code: "events" }]]);
+  });
+
+  it("sends one create for two Enters in the same tick, before any re-render", async () => {
+    const user = userEvent.setup();
+    show(undefined, {
+      [`POST ${CRM}/lead-sources/`]: { status: 201, body: source(3, "Events", "events") },
+    });
+    await screen.findByRole("table");
+    await user.click(screen.getByRole("button", { name: "New lead source" }));
+    const name = screen.getByRole("textbox", { name: "Name" });
+    await user.type(name, "Events");
+    fireEvent.keyDown(name, { key: "Enter" });
+    fireEvent.keyDown(name, { key: "Enter" });
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(sent).toHaveLength(1);
   });
 
   it("asks for a name and a code before sending anything, and cancels", async () => {

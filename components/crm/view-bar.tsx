@@ -132,9 +132,13 @@ export function ViewBar({
     group_by: draft.group_by,
   };
 
+  // Set before the first re-render: a second click can arrive while `creating` still reads false.
+  const sending = useRef(false);
+
   const saveAsNew = async () => {
     const trimmed = name.trim();
-    if (!trimmed) return;
+    if (!trimmed || sending.current) return;
+    sending.current = true;
     try {
       const view = await createView({ ...payload, name: trimmed }).unwrap();
       setNaming(false);
@@ -143,6 +147,8 @@ export function ViewBar({
       toast.success(t("saved", { name: truncate(view.name) }));
     } catch (err) {
       toastApiError(err);
+    } finally {
+      sending.current = false;
     }
   };
 

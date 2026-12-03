@@ -1,4 +1,4 @@
-import { screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { toast } from "sonner";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -66,6 +66,17 @@ describe("OrganizationDialog", () => {
     await user.type(field("Name *"), "  {Enter}");
     expect(create().hasAttribute("disabled")).toBe(true);
     expect(sent).toEqual([]);
+  });
+
+  it("sends one create for two submits in the same tick, before any re-render", async () => {
+    const user = userEvent.setup();
+    show({}, { [CREATE]: { status: 201, body: ACME } });
+    await user.type(field("Name *"), "Acme");
+    const form = create().closest("form") as HTMLFormElement;
+    fireEvent.submit(form);
+    fireEvent.submit(form);
+    await waitFor(() => expect(router.push).toHaveBeenCalled());
+    expect(sent).toHaveLength(1);
   });
 
   it("creates the organization once, keeping only the address parts given, and opens it", async () => {

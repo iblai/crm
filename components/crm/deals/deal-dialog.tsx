@@ -133,9 +133,13 @@ export function DealDialog({
   const valueOk = !value.trim() || isDealValue(value);
   const valid = title.trim().length > 0 && !!personId && !!pipelineId && !!stageId && valueOk;
 
+  // Set before the first re-render: a second click can arrive while `isLoading` still reads false.
+  const sending = useRef(false);
+
   const submit = async () => {
     setTouched(true);
-    if (!valid || isLoading) return;
+    if (!valid || sending.current) return;
+    sending.current = true;
     try {
       const deal = await createDeal({
         title: title.trim(),
@@ -156,6 +160,8 @@ export function DealDialog({
       router.push(href(`/deals/${deal.id}`));
     } catch (err) {
       toastApiError(err, t("toast.createFailed"));
+    } finally {
+      sending.current = false;
     }
   };
 

@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState, type ComponentProps } from "react";
 import { toast } from "sonner";
@@ -15,10 +15,15 @@ const selected = vi.fn<(view: SavedView | null) => void>();
 
 /** The JSON each write sent, by `"METHOD url"`; the render helper's `fetch` still answers. */
 const sent = new Map<string, unknown>();
+/** How many POSTs were sent: a Map keeps one per address. */
+let posts = 0;
 const answer = globalThis.fetch;
 vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
   const request = new Request(input, init);
-  if (request.body) sent.set(`${request.method} ${request.url}`, await request.clone().json());
+  if (request.body) {
+    posts += request.method === "POST" ? 1 : 0;
+    sent.set(`${request.method} ${request.url}`, await request.clone().json());
+  }
   return answer(request);
 });
 
@@ -256,6 +261,26 @@ describe("saving", () => {
     expect(sent.get(`POST ${CRM}/views/`)).toEqual({ ...draft, name: "Customers" });
     expect(selected).toHaveBeenCalledWith(created);
     expect(screen.queryByRole("textbox", { name: "View name" })).toBeNull();
+  });
+
+  it("saves one view for two submits in the same tick, before any re-render", async () => {
+    const created: SavedView = { ...VIEW, id: 8, name: "Customers" };
+    onAcme(
+      {
+        objectType: "persons",
+        initial: { ...emptyDraft("persons"), sorts: [{ field: "name", dir: "asc" }] },
+      },
+      { [`POST ${CRM}/views/`]: { body: created } },
+    );
+    await user.click(screen.getByRole("button", { name: "Save as new view" }));
+    const name = screen.getByRole("textbox", { name: "View name" });
+    await user.type(name, "Customers");
+    posts = 0;
+    const form = name.closest("form") as HTMLFormElement;
+    fireEvent.submit(form);
+    fireEvent.submit(form);
+    await waitFor(() => expect(selected).toHaveBeenCalledWith(created));
+    expect(posts).toBe(1);
   });
 
   it("names a view from the picker too, saves nothing under a blank name, and cancels", async () => {

@@ -1,4 +1,4 @@
-import { screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { toast } from "sonner";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -122,6 +122,17 @@ describe("PersonDialog", () => {
     ]);
     expect(success).toHaveBeenCalledWith("Ada Lovelace added");
     expect(openChange).toHaveBeenCalledWith(false);
+  });
+
+  it("sends one create for two submits in the same tick, before any re-render", async () => {
+    const user = userEvent.setup();
+    show({}, { [CREATE]: { status: 201, body: ADA } });
+    await user.type(field("Name *"), "Ada Lovelace");
+    const form = create().closest("form") as HTMLFormElement;
+    fireEvent.submit(form);
+    fireEvent.submit(form);
+    await waitFor(() => expect(router.push).toHaveBeenCalled());
+    expect(sent).toHaveLength(1);
   });
 
   it("from an organization, files the person there and stays on the page", async () => {

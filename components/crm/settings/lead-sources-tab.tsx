@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Plus, Radio, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { useLocale, useTranslations } from "next-intl";
@@ -228,15 +228,21 @@ function LeadSourceDialog({
 
   const invalid = !name.trim() || !code.trim();
 
+  // Set before the first re-render: a second click can arrive while `isLoading` still reads false.
+  const sending = useRef(false);
+
   const submit = async () => {
     setTouched(true);
-    if (invalid) return;
+    if (invalid || sending.current) return;
+    sending.current = true;
     try {
       const created = await create({ name: name.trim(), code: code.trim() }).unwrap();
       toast.success(t("sources.created", { name: truncate(created.name) }));
       onOpenChange(false);
     } catch (err) {
       toastSettingsError(err);
+    } finally {
+      sending.current = false;
     }
   };
 

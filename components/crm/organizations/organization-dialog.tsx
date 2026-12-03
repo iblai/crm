@@ -60,9 +60,13 @@ export function OrganizationDialog({
   const set = (key: keyof typeof EMPTY, value: string) =>
     setAddress((prev) => ({ ...prev, [key]: value }));
 
+  // Set before the first re-render: a second click can arrive while `isLoading` still reads false.
+  const sending = useRef(false);
+
   const submit = async () => {
     const trimmed = name.trim();
-    if (!trimmed) return;
+    if (!trimmed || sending.current) return;
+    sending.current = true;
     const cleaned: Address = {};
     for (const [key, value] of Object.entries(address)) {
       if (value.trim()) cleaned[key] = value.trim();
@@ -79,6 +83,8 @@ export function OrganizationDialog({
       if (navigateOnCreate) router.push(href(`/organizations/${organization.id}`));
     } catch (err) {
       toastApiError(err, t("dialog.createError"));
+    } finally {
+      sending.current = false;
     }
   };
 
