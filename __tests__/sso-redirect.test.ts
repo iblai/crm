@@ -46,6 +46,13 @@ describe("resolveSsoRedirectPath", () => {
       );
     });
 
+    it("yields to the saved page when it is only the root the sign-in app sends", () => {
+      expect(
+        resolveSsoRedirectPath("/platform/acme/people", { tenant: "acme" }, "?redirect-path=%2F"),
+      ).toBe("/platform/acme/people");
+      expect(resolveSsoRedirectPath("", {}, "?redirect-path=%2F")).toBe("/");
+    });
+
     it("keeps the query string it carries", () => {
       expect(resolveSsoRedirectPath("/", {}, "?redirect-path=%2Factivities%3Fnew%3D1")).toBe(
         "/activities?new=1",

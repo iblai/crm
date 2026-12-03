@@ -16,7 +16,7 @@ People, organizations, deals, activities and tags, on every ibl.ai platform you 
 [![Next.js](https://img.shields.io/badge/Next.js-16-000000?logo=nextdotjs&logoColor=white)](https://nextjs.org)
 [![Tauri](https://img.shields.io/badge/Tauri-2-FFC131?logo=tauri&logoColor=white)](https://tauri.app)
 
-**Staging:** [crm.iblai.me](https://crm.iblai.me) · production `crm.ibl.ai` comes later · no published native builds yet
+**Staging:** [crm-staging.iblai.me](https://crm-staging.iblai.me) until the release moves it to [crm.iblai.me](https://crm.iblai.me) · production `crm.ibl.ai` comes later · no published native builds yet
 
 [![Watch the intro video](https://img.youtube.com/vi/F8TiTHwSaD0/maxresdefault.jpg)](https://www.youtube.com/watch?v=F8TiTHwSaD0)
 
@@ -99,7 +99,7 @@ The journeys live in [`e2e/`](e2e/); [`e2e/COVERAGE.md`](e2e/COVERAGE.md) maps e
 
 The app is a front end only: the platform provides sign-in, platforms, roles, notifications and the CRM API.
 
-- **Vercel**: staging (`crm.iblai.me`) builds the regular Next.js output with `ENABLE_EXPERIMENTAL_COREPACK=1`, so pnpm 12 is used.
+- **Vercel**: staging (`crm-staging.iblai.me`, project `iblai-crm-staging`) builds the regular Next.js output with `ENABLE_EXPERIMENTAL_COREPACK=1`, so pnpm 12 is used, and `NEXT_PUBLIC_APP_URL` set to its host, or checkouts return to `crm.iblai.me`.
 - **Node**: `pnpm build && pnpm start` serves the standalone build (Next warns, and serves it). `node .next/standalone/server.js` works too, once `public/` and `.next/static/` are copied beside it, as the Dockerfile does.
 - **Docker**: `docker build -t iblai-crm . && docker run -p 3000:3000 iblai-crm` runs as the non-root `nextjs` user. `NEXT_PUBLIC_*` values are inlined at build time, so a self-hosted platform passes its addresses as build arguments: `NEXT_PUBLIC_API_BASE_URL`, `NEXT_PUBLIC_AUTH_URL`, `NEXT_PUBLIC_PLATFORM_BASE_DOMAIN`, `NEXT_PUBLIC_APP_URL` and `NEXT_PUBLIC_MAIN_TENANT_KEY`.
 

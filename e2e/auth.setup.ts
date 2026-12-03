@@ -98,6 +98,10 @@ export async function signIn(page: Page, email: string, password: string, file: 
       timeout: 30_000,
     },
   );
+  // A navigation started before the app leaves the hand-off page aborts on a remote host.
+  await page.waitForURL((url) => !url.pathname.startsWith("/sso-login-complete"), {
+    timeout: 60_000,
+  });
   fs.mkdirSync(AUTH_DIR, { recursive: true });
   await page.context().storageState({ path: path.join(AUTH_DIR, file) });
 }

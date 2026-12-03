@@ -289,6 +289,8 @@ function Providers({ children }: { children: ReactNode }) {
       >
         <TenantProvider
           skip={isPublicRoute}
+          // The platform comes from the URL, never the host: no custom-domain lookup before each page.
+          skipCustomDomainCheck
           currentTenant={storedTenant}
           requestedTenant={requestedTenant}
           username={username}

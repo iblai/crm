@@ -164,6 +164,22 @@ describe("formatHistoryValue", () => {
     expect(formatHistoryValue('[1, "x"]', "en-US")).toBe("1, x");
   });
 
+  it("shows an address as its parts in reading order, not as JSON", () => {
+    expect(
+      formatHistoryValue('{"country": "US", "city": "Testburg", "state": "CA"}', "en-US"),
+    ).toBe("Testburg, CA, US");
+    expect(
+      formatHistoryValue(
+        "{'street': '1 Main St', 'city': 'Testville', 'zone': 'B', 'country': None}",
+        "en-US",
+      ),
+    ).toBe("1 Main St, Testville, B");
+    expect(formatHistoryValue("{}", "en-US")).toBeNull();
+    // Braces that aren't an object read as written.
+    expect(formatHistoryValue("{draft} renewal", "en-US")).toBe("{draft} renewal");
+    expect(formatHistoryValue('{"a": 1', "en-US")).toBe('{"a": 1');
+  });
+
   it("reads None and an empty string as no value", () => {
     expect(formatHistoryValue("None", "en-US")).toBeNull();
     expect(formatHistoryValue("", "en-US")).toBeNull();

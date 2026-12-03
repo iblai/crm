@@ -357,7 +357,7 @@ table, then win, lose, reopen and delete it from the deal page. History should r
 3. **Given** a card, **When** its Move to… menu picks the next stage, **Then** the deal moves. _(deal-03)_
 4. **Given** the Table layout, **When** chosen, **Then** the deal is listed, and the choice survives a reload. _(deal-04)_
 5. **Given** the deal page, **When** the admin moves, loses, reopens and wins the deal, **Then** each takes effect. _(deal-05)_
-6. **Given** the Activity tab, **When** a call is logged, **Then** it is listed. _(deal-06)_
+6. **Given** the Activity tab, **When** a call is logged with no time, **Then** it is listed, and Activities lists it under Done, logged now. _(deal-06)_
 7. **Given** stage changes, **When** History opens, **Then** it records them. _(deal-07)_
 8. **Given** an owner filter, **When** set on the board, **Then** only that owner's deals are asked for. _(deal-08)_
 9. **Given** a deal, **When** the admin deletes it, **Then** it and its activity are gone. _(deal-09)_
@@ -1143,7 +1143,7 @@ and the accessibility scan run on each, and on every dialog, menu, picker and sh
 
 - **FR-064**: Every record's timeline (person, organization, deal) MUST have:
   - a composer: type (default Note), title (Enter adds), details, when, location, reminder; notes
-    are logged done
+    are logged done, and any other type given no time is logged done at the moment it is logged
   - Open and History sections, each the platform's query, paged
   - per-row actions: the done toggle and Delete, but no Edit
 
@@ -1597,7 +1597,8 @@ lands after all and the CRM has taken its release.
 | The person a duplicate was merged into (FR-039)                          | a merged duplicate reads Inactive, with no link to that person                          | the merge recorded on the duplicate                                              | none planned |
 | A sign-in only this browser started (FR-012)                             | an address carrying someone else's session signs this browser in as them                | a value the sign-in app issues and the landing checks on return                  | none planned |
 | The SDK's sign-in landing storing only the session (FR-012)              | the SDK's web landing stores every key its address carries                              | the SDK fix                                                                      | none planned |
-| Notifications opening on the Inbox for admins (FR-096)                   | admins open on Alerts, which lists LMS and agent templates by internal names            | a default tab in the SDK, and per-app templates with display names               | none planned |
+| Alerts showing this app's templates by name (FR-096)                     | Alerts lists LMS and agent templates by internal names                                  | per-app templates with display names                                             | none planned |
+| A member's inbox asking nothing it can't have (FR-096)                   | a member's Notifications logs a 403 for the send dialog's recipient list                | the SDK mounting its send dialog only for those who can send                     | none planned |
 | The SDK's own names for its controls (FR-116)                            | the profile button reads "More options"; two info buttons name another field            | the SDK fix                                                                      | none planned |
 | Names in Management's Users table (FR-116)                               | cells are named by a raw key, and a nameless user's controls end mid-phrase             | the SDK fix                                                                      | none planned |
 | The phone sheet's title and close control (FR-020)                       | the sheet is a dialog titled "Sidebar", closed only by "Collapse sidebar"               | the SDK fix                                                                      | none planned |

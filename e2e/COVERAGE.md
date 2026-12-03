@@ -166,7 +166,7 @@ they create is `E2E`-prefixed and swept at the end of the run.
 - [x] deal-03 the card's menu moves the deal to the next stage
 - [x] deal-04 the Table layout lists the deal and the choice survives a reload
 - [x] deal-05 the deal page moves, loses, reopens and wins the deal
-- [x] deal-06 the Activity tab logs a call on the deal
+- [x] deal-06 the Activity tab logs a call on the deal, done now, and Activities lists it under Done
 - [x] deal-07 the History tab records the stage changes
 - [x] deal-08 the board's owner filter narrows the request
 - [x] deal-09 admin deletes the deal

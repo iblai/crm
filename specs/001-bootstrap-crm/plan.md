@@ -88,8 +88,9 @@ state, and the session's switch-back and first-run markers ([data-model.md](data
 
 **Target Platform**:
 
-- Web: evergreen desktop and mobile browsers. Hosted on staging `crm.iblai.me` (production
-  `crm.ibl.ai` later), or self-hosted as a container image.
+- Web: evergreen desktop and mobile browsers. Hosted on staging `crm-staging.iblai.me` until the
+  release moves it to `crm.iblai.me` (production `crm.ibl.ai` later), or self-hosted as a container
+  image.
 - Native shells: macOS ≥ 10.15, Windows 10+, Linux (AppImage), iOS ≥ 15, Android ≥ 7 (API 24).
 
 **Project Type**: a web application that is a front end only (no backend), plus the native

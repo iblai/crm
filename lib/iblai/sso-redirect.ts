@@ -27,8 +27,10 @@ export function resolveSsoRedirectPath(
   parsedData: Record<string, string>,
   search: string,
 ): string {
+  // The sign-in app sends `/` when it was given no path: the saved page still wins then (FR-018).
   const explicit = new URLSearchParams(search).get("redirect-path");
-  let redirectPath = plain(explicit) ? explicit : plain(resolvedPath) ? resolvedPath : "/";
+  let redirectPath =
+    plain(explicit) && explicit !== "/" ? explicit : plain(resolvedPath) ? resolvedPath : "/";
 
   const match = redirectPath.match(/^\/platform\/([^/]+)/);
   if (match) {

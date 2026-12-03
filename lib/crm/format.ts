@@ -85,27 +85,35 @@ export function formatRelative(value?: string | null, locale = "en", now: Date =
 /** The DM's audit log writes a time in UTC without a zone: `2026-10-30 18:38:05.243985`. */
 const AUDIT_STAMP = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}(\.\d+)?$/;
 
-/** One side of a history change as the record shows it; `name` reads codes and ids, `null` is empty. */
-/** A list column as the DM's audit writes it, JSON or Python's repr: its items, else null. */
+/** The address's parts in the order they are read. */
+const ADDRESS_ORDER = ["street", "city", "state", "postal_code", "country"];
+
+/** A list or object column as the DM's audit writes it, JSON or Python's repr: its items, else null. */
 function listItems(value: string): string[] | null {
-  if (!/^\[[\s\S]*\]$/.test(value.trim())) return null;
+  if (!/^(\[[\s\S]*\]|\{[\s\S]*\})$/.test(value.trim())) return null;
   const python = value
     .replace(/'/g, '"')
     .replace(/\bNone\b/g, "null")
     .replace(/\bTrue\b/g, "true")
     .replace(/\bFalse\b/g, "false");
+  const filled = (values: unknown[]) => values.filter((v) => v != null && v !== "").map(String);
   for (const text of [value, python]) {
     try {
-      const list: unknown = JSON.parse(text);
-      if (!Array.isArray(list)) return null;
-      // A labelled entry reads as on the record: "label: value".
-      return list.map((item) =>
-        item && typeof item === "object"
-          ? Object.values(item)
-              .filter((v) => v != null && v !== "")
-              .join(": ")
-          : String(item),
-      );
+      const parsed: unknown = JSON.parse(text);
+      if (Array.isArray(parsed)) {
+        // A labelled entry reads as on the record: "label: value".
+        return parsed.map((item) =>
+          item && typeof item === "object" ? filled(Object.values(item)).join(": ") : String(item),
+        );
+      }
+      if (parsed && typeof parsed === "object") {
+        // An address reads as written on a letter; any other key follows.
+        const entries = Object.entries(parsed);
+        const rank = (key: string) =>
+          ADDRESS_ORDER.includes(key) ? ADDRESS_ORDER.indexOf(key) : ADDRESS_ORDER.length;
+        return filled(entries.sort(([a], [b]) => rank(a) - rank(b)).map(([, v]) => v));
+      }
+      return null;
     } catch {
       // Not this form: try the next, else it reads as written.
     }
@@ -113,6 +121,7 @@ function listItems(value: string): string[] | null {
   return null;
 }
 
+/** One side of a history change as the record shows it; `name` reads codes and ids, `null` is empty. */
 export function formatHistoryValue(
   value: string,
   locale: string,

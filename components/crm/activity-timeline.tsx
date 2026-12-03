@@ -425,6 +425,8 @@ export function ActivityComposer({
     sending.current = true;
     try {
       const scheduled = scheduleFrom ? new Date(scheduleFrom).toISOString() : null;
+      // No time means it happened now: logged done, at this moment (FR-064). Notes keep no time.
+      const now = type === "note" ? null : new Date().toISOString();
       const created = await create({
         title: title.trim(),
         type,
@@ -433,10 +435,10 @@ export function ActivityComposer({
         deal: deal ?? undefined,
         organization: organization ?? undefined,
         owner: userId ?? undefined,
-        schedule_from: scheduled,
+        schedule_from: scheduled ?? now,
         location: location.trim() || undefined,
         reminder_at: reminder && scheduled ? scheduled : undefined,
-        is_done: type === "note",
+        is_done: type === "note" || !scheduled,
       }).unwrap();
       setTitle("");
       setComment("");

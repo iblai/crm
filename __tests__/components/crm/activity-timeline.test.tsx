@@ -306,6 +306,23 @@ describe("ActivityTimeline", () => {
     ]);
   });
 
+  it("logs a call given no time as done, now, so Activities lists it under Done", async () => {
+    const user = userEvent.setup();
+    show(page([]), page([]), {
+      [`POST ${CRM}/activities/`]: { status: 201, body: activity(9, "Called Ada") },
+    });
+    await screen.findByText(/^No activity yet/);
+    await user.click(screen.getByRole("combobox", { name: "Activity type" }));
+    await user.click(await screen.findByRole("option", { name: "Call" }));
+    const before = Date.now();
+    await user.type(screen.getByRole("textbox", { name: "Activity title" }), "Called Ada{Enter}");
+    await waitFor(() => expect(success).toHaveBeenCalledWith("Activity logged"));
+    const body = JSON.parse((sent[0] as string).replace("POST /activities/ ", ""));
+    expect(body).toMatchObject({ title: "Called Ada", type: "call", is_done: true });
+    expect(Date.parse(body.schedule_from)).toBeGreaterThanOrEqual(before - 1000);
+    expect(Date.parse(body.schedule_from)).toBeLessThanOrEqual(Date.now());
+  });
+
   it("keeps what was typed when the platform refuses a log, saying why", async () => {
     const user = userEvent.setup();
     show(page([]), page([]), {

@@ -146,13 +146,26 @@ test.describe("Journey 6: Deals — Admin", () => {
     await expect(record.main.getByText("Closed won")).toBeVisible();
   });
 
-  test("deal-06: the Activity tab logs a call on the deal", async ({ page, record, shell }) => {
+  test("deal-06: the Activity tab logs a call on the deal, done now, and Activities lists it under Done", async ({
+    activities,
+    page,
+    record,
+    shell,
+  }) => {
     const call = activityTitle();
     await page.goto(dealUrl);
     await record.tab("Activity");
     await record.log(call, "Call");
     await expect(shell.toast("Activity logged")).toBeVisible({ timeout: 20_000 });
     await expect(record.timelineRow(call)).toBeVisible();
+    // No time means it happened now (FR-064): it is not left unscheduled and out of Activities.
+    await activities.goto();
+    await activities.setStatus("Done");
+    await expect(
+      activities.row(call).getByRole("button", { name: "Mark as not done" }),
+    ).toBeVisible({
+      timeout: 20_000,
+    });
   });
 
   test("deal-07: the History tab records the stage changes", async ({ page, record }) => {

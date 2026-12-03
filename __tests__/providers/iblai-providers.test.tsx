@@ -98,6 +98,8 @@ describe("IblaiProviders", () => {
       skip: false,
       currentTenant: "acme",
       requestedTenant: "acme",
+      // The URL names the platform: no custom-domain lookup gates the page.
+      skipCustomDomainCheck: true,
     });
     call(sdk.initializeDataLayer.mock.calls[0][4] as Record<string, unknown>, "401");
     expect(redirectToAuthSpa).toHaveBeenCalledWith(undefined, undefined, true);

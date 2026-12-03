@@ -28,7 +28,8 @@ export default function NotificationsPage() {
           key={String(adminMode)}
           org={tenantKey}
           userId={username}
-          isAdmin={adminMode}
+          // `isAdmin` only moves an admin with an empty inbox to Alerts; the inbox opens first (FR-096).
+          isAdmin={false}
           enableRbac
           rbacPermissions={isAdmin && !adminMode ? {} : permissions}
           selectedNotificationId={notificationId}

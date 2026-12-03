@@ -606,7 +606,7 @@
         },
         {
           "id": "deal-06",
-          "description": "the Activity tab logs a call on the deal",
+          "description": "the Activity tab logs a call on the deal, done now, and Activities lists it under Done",
           "status": "covered"
         },
         {

@@ -44,7 +44,7 @@ pass's report, outside the repository. 74 findings: 14 in the shell and the SDK,
 
 | Id       | Finding                                                                         | Verified    | Severity | Disposition                                                                       |
 | -------- | ------------------------------------------------------------------------------- | ----------- | -------- | --------------------------------------------------------------------------------- |
-| SHARED-4 | Admins land on Alerts, which lists other products' templates and internal names | live        | Medium   | Waiting: Notifications opening on the Inbox for admins                            |
+| SHARED-4 | Admins land on Alerts, which lists other products' templates and internal names | live        | Medium   | Held: FR-096. Waiting: Alerts showing this app's templates by name                |
 | SHARED-5 | Two info buttons in Advanced carry another field's name                         | live        | Low      | Waiting: the SDK's own names for its controls                                     |
 | SHARED-6 | Spanish is inconsistent and partly untranslated                                 | live + code | Low      | Not taken: the CRM is English only (FR-110); its dialogs' Close is in its catalog |
 | SHARED-7 | Onboarding copy is about agents                                                 | live        | Low      | Waiting: onboarding copy about agents                                             |
