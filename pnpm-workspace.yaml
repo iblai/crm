@@ -21,3 +21,16 @@ minimumReleaseAgeExclude:
 dedupePeerDependents: true
 publicHoistPattern:
   - "@iblai/*"
+overrides:
+  # Security floors for versions @iblai/web-containers 2.6 pins; drop each once it moves past it.
+  "@tiptap/core@3": ^3.30.5 # pinned 3.20.4 — GHSA-j95f-988m-3j2f, GHSA-cp6q-959q-f8rh
+  dompurify@3: ^3.4.18 # GHSA-qm7q-q8h9-jg8q
+  katex@0: ^0.18.2 # rehype-katex 7 asks 0.16 — GHSA-238p-pmpm-9mq7
+  minimatch@10: ^11.0.8 # write-excel-file > archiver-node — GHSA-g3hv-75wg-m249, GHSA-c859-jr93-m5j4
+  prismjs@1: ^1.30.0 # refractor@3 asks ~1.27.0 — GHSA-x7hr-w5r2-h6wg
+  zod@4: ^4.6.6 # GHSA-mrhx-c7xc-m3w5
+# zod 3 (GHSA-mrhx-c7xc-m3w5) is fixed only in zod 4.6.6; the @iblai/* packages
+# and shadcn pin zod 3. Ignored until they move to zod 4.
+auditConfig:
+  ignoreGhsas:
+    - GHSA-mrhx-c7xc-m3w5
