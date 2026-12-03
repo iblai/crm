@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.10.3](https://github.com/iblai/crm/compare/v1.10.2...v1.10.3) (2026-12-03)
+
+### Bug Fixes
+
+* clear pnpm audit with override floors and lockfile-only updates ([aecfa0b](https://github.com/iblai/crm/commit/aecfa0bc29c368e690f66081f656ce6465b11f6f))
+
 ## [1.10.2](https://github.com/iblai/crm/compare/v1.10.1...v1.10.2) (2026-12-03)
 
 ### Documentation
