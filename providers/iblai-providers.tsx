@@ -41,6 +41,7 @@ import { LoadingScreen } from "@/components/loading-screen";
 import { ErrorWordsInstaller } from "@/components/crm/error-words-installer";
 
 import { iblaiStore } from "@/store/iblai-store";
+import { useFollowTenantSwitch } from "@/hooks/use-follow-tenant-switch";
 import { LocalStorageService } from "@/lib/iblai/storage-service";
 import config from "@/lib/iblai/config";
 import { decideEntry } from "@/lib/crm/permissions";
@@ -219,6 +220,7 @@ function Providers({ children }: { children: ReactNode }) {
     refreshTenantSwitchLock();
   }, []);
   useTenantSwitchSync();
+  useFollowTenantSwitch(routeTenant);
 
   const username = useMemo(() => (mounted ? readUsername() : ""), [mounted]);
   const storedTenant = useMemo(() => (mounted ? readStoredTenantKey() : ""), [mounted]);
