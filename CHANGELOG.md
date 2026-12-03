@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.10.2](https://github.com/iblai/crm/compare/v1.10.1...v1.10.2) (2026-12-03)
+
+### Documentation
+
+* describe crm.iblai.me as the live host in the READM ([f8b6673](https://github.com/iblai/crm/commit/f8b6673151ede70a982f12dd439e6d19868fb5d6))
+
 ## [1.10.1](https://github.com/iblai/crm/compare/v1.10.0...v1.10.1) (2026-12-03)
 
 ### Chores
