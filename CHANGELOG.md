@@ -1,5 +1,31 @@
 # Changelog
 
+## 1.10.0 (2026-12-03)
+
+### Features
+
+* build spec 001's user stories, fold in QA pass 1 and amend the constitution to 2.6.0 ([162ff28](https://github.com/iblai/crm/commit/162ff2803a9f46cb773669bd6c94039e3dc1b739))
+* continue implementation ([a8d099a](https://github.com/iblai/crm/commit/a8d099aa6f5d82ea1d3932407138085e24234643))
+* port the first CRM 1.9.2 and amend the constitution to 2.4.0 for no DM or SDK changes ([e35e403](https://github.com/iblai/crm/commit/e35e403b2cd401e5f1c8a9431855e821e0198451))
+
+### Bug Fixes
+
+* follow a platform switch made in another tab ([3b34d75](https://github.com/iblai/crm/commit/3b34d75d04da3b60c06a26518124ae1e867823ff))
+* follow another tab's platform switch only once its sign-in finishes ([01e9dbd](https://github.com/iblai/crm/commit/01e9dbd89855b2d9068abac0bc7c7557d3be6ae1))
+* guard every create form against a double submit ([8a12bc8](https://github.com/iblai/crm/commit/8a12bc88b1ddc2ee8e42c58080352f3ecbff4480))
+
+### Chores
+
+* add the Phase 2 gates (copy check, route registry, DOM tests, pre-push) and drop dead code ([ea7e3b5](https://github.com/iblai/crm/commit/ea7e3b5e78f0666513e9aa50652bc88b74dd0bce))
+* mark the five Upgrade for free checkpoints pending after the baseline journey run ([94c60d7](https://github.com/iblai/crm/commit/94c60d761b53524621077f187adab58e179dc183))
+* tick T157 after the staging touch test ([1800e50](https://github.com/iblai/crm/commit/1800e50f73341712f4a9a356ea9f1213542a23df))
+
+### Documentation
+
+* amend CRM constitution to 2.1.0 and add the 001-bootstrap-crm tasks ([d2dd68b](https://github.com/iblai/crm/commit/d2dd68be80ab5c55ef5c36def8147e07ae6a0111))
+* amend CRM constitution to 2.3.0 and apply the analysis fixes to spec 001 ([2493950](https://github.com/iblai/crm/commit/249395084f85ffcb716cc3b271f7a040e48310e2))
+* make the CRM English-only (constitution v2.0.0, spec and plan 001) ([b161501](https://github.com/iblai/crm/commit/b16150187508f5eed1eb5b225f4e29372018aedf))
+
 ## [1.9.2](https://github.com/iblai/crm/compare/v1.9.1...v1.9.2) (2026-11-30)
 
 ### Bug Fixes
