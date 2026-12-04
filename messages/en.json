@@ -677,7 +677,8 @@
     "people": "People",
     "search": "Search",
     "settings": "Settings",
-    "tags": "Tags"
+    "tags": "Tags",
+    "leads": "Find leads"
   },
   "notifications": {
     "description": "CRM events and platform alerts for you",
@@ -1085,5 +1086,49 @@
     "required": "This can’t be empty.",
     "number": "Enter a number.",
     "stagePipeline": "Pick a stage of the chosen pipeline."
+  },
+  "leads": {
+    "backToSearch": "New search",
+    "course": "Course",
+    "coursePlaceholder": "How to Use Claude",
+    "description": "People who can bring students to your course",
+    "empty": {
+      "description": "The people each search found are listed here.",
+      "title": "No searches yet"
+    },
+    "errors": {
+      "failed": "The search didn’t finish. Try again in a minute.",
+      "no_access": "You can’t use the Lead finder yet. Ask an admin of this platform to share it with you."
+    },
+    "found": "{count, plural, one {# person} other {# people}}",
+    "kept": "{kept} of {found} kept",
+    "none": {
+      "description": "Try other words for the course, or say who should take it.",
+      "title": "Nobody found"
+    },
+    "notFinished": "Not finished",
+    "notSetUp": {
+      "description": "This platform has no Lead finder agent.",
+      "title": "Find leads isn’t set up here"
+    },
+    "page": "Their page",
+    "past": "Past searches",
+    "places": {
+      "associations": "Professional associations",
+      "chambers": "Chambers of commerce",
+      "colleges": "Colleges and universities",
+      "communities": "Communities and meetups",
+      "uk": "Businesses in the UK and Ireland",
+      "us": "Businesses in the US"
+    },
+    "rule": "Only named people with a work email at their own organization are kept. They are all saved in People.",
+    "saving": "Saving in People: {done} of {total}",
+    "searching": "Finding leads for {course}",
+    "searchingHint": "This takes about half a minute.",
+    "submit": "Find leads",
+    "summary": "{saved} new in People, {already} already there, {left} left out",
+    "unsaved": "{count, plural, one {# person} other {# people}} couldn’t be saved.",
+    "who": "Who should take it (optional)",
+    "whoPlaceholder": "Office workers and managers"
   }
 }

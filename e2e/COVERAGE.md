@@ -1,6 +1,6 @@
 # ibl.ai/crm E2E coverage — user journey checklist
 
-> Last updated: 2026-12-02 | 229 checkpoints (229 covered, 0 pending, 0 deprecated) | 19 journeys | 100% covered | Auth: admin + member storageState
+> Last updated: 2026-12-04 | 237 checkpoints (237 covered, 0 pending, 0 deprecated) | 20 journeys | 100% covered | Auth: admin + member storageState
 
 ## How this works
 
@@ -422,5 +422,22 @@ they create is `E2E`-prefixed and swept at the end of the run.
 - [x] house-14 the plan picker a write opened offers Choose Free, this app's $0 checkout
 - [x] house-15 still on the community platform while the platform lists their own, the SDK moves them to it
 - [x] house-16 Change Plan opens the plan picker, whose pricing page returns through the sign-in app
+
+---
+
+## Journey 20: Find Leads (8 checkpoints) — `journeys/20-find-leads.spec.ts`
+
+**Routes:** `/platform/[tenantKey]/leads`
+
+**Source files:** `app/platform/[tenantKey]/leads/page.tsx`, `components/crm/leads/lead-search.tsx`, `components/crm/leads/lead-results.tsx`, `hooks/use-lead-finder.ts`, `hooks/use-find-leads.ts`, `lib/crm/lead-finder.ts`, `lib/crm/lead-rules.ts`, `lib/crm/lead-searches.ts`
+
+- [x] lead-01 a course finds people, and only named people with their own work email are saved
+- [x] lead-02 a person already in People is counted as already there, never added twice
+- [x] lead-03 a past search is listed and opens its people again
+- [x] lead-04 when no search finishes, the page says so and keeps what was typed
+- [x] lead-05 on a phone nothing scrolls sideways
+- [x] lead-06 without a Lead finder agent the menu has no Find leads and the page says so
+- [x] lead-07 a CRM User the agent is not shared with is told whom to ask
+- [x] lead-08 a CRM Viewer sees past searches and no form
 
 ---

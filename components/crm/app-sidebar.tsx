@@ -13,6 +13,7 @@ import {
   Search,
   Settings,
   Tag,
+  UserSearch,
   Users,
 } from "lucide-react";
 import {
@@ -28,6 +29,7 @@ import { AdminModeSwitch } from "@/components/crm/admin-mode-switch";
 import { useCommandPalette } from "@/components/crm/command-palette";
 import { FavoritesSection } from "@/components/crm/favorites-section";
 import { NavRow } from "@/components/crm/nav-row";
+import { useLeadFinder } from "@/hooks/use-lead-finder";
 import { useSession } from "@/hooks/use-session";
 import config from "@/lib/iblai/config";
 import { tenantDisplayName } from "@/lib/iblai/tenant";
@@ -52,6 +54,7 @@ export function AppSidebar() {
   // The SDK footer below keeps the session's own role; this app's rows follow the admin-mode context.
   const isLiveAdmin = isAdmin && adminMode;
   const canManage = useCanManageCrm();
+  const agent = useLeadFinder();
 
   const go = (path: string) => {
     router.push(href(path));
@@ -65,6 +68,7 @@ export function AppSidebar() {
     { id: "deals", label: t("deals"), path: "/deals", icon: Handshake },
     { id: "activities", label: t("activities"), path: "/activities", icon: CalendarCheck2 },
     { id: "tags", label: t("tags"), path: "/tags", icon: Tag },
+    ...(agent ? [{ id: "leads", label: t("leads"), path: "/leads", icon: UserSearch }] : []),
   ];
 
   const sections: PlatformSidebarSectionConfig[] = [
