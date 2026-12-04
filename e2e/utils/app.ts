@@ -218,3 +218,21 @@ export async function alignmentMisses(page: Page): Promise<string[]> {
     return off;
   });
 }
+
+/** The community platform. */
+export const MAIN = process.env.NEXT_PUBLIC_MAIN_TENANT_KEY || "main";
+
+/** web-utils reads an organization's metadata from the membership list: serve `edit` there too. */
+export async function editListedMetadata(
+  page: Page,
+  edit: (metadata: Record<string, unknown>) => Record<string, unknown>,
+) {
+  await page.route(/\/api\/core\/users\/platforms\//, async (route) => {
+    const res = await route.fetch();
+    const all = (await res.json()) as { key: string; metadata?: Record<string, unknown> }[];
+    await route.fulfill({
+      response: res,
+      json: all.map((p) => (p.key === MAIN ? p : { ...p, metadata: edit(p.metadata ?? {}) })),
+    });
+  });
+}

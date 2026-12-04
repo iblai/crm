@@ -15,10 +15,9 @@ import { APP_HOST, MEMBER_EMAIL, MEMBER_PASSWORD, SDK } from "../fixtures/test-d
 import { Dialogs } from "../page-objects/dialogs.page";
 import { ListPage } from "../page-objects/list.page";
 import { Shell } from "../page-objects/shell.page";
-import { esc, gotoHome, heading, platformUrl } from "../utils/app";
+import { MAIN, editListedMetadata, esc, gotoHome, heading, platformUrl } from "../utils/app";
 import type { Page } from "@playwright/test";
 
-const MAIN = process.env.NEXT_PUBLIC_MAIN_TENANT_KEY || "main";
 const APP = process.env.NEXT_PUBLIC_IBL_PLATFORM || "crm";
 const APP_URL = (process.env.NEXT_PUBLIC_APP_URL || "https://crm.iblai.me").replace(/\/+$/, "");
 const stamp = Date.now().toString(36);
@@ -30,21 +29,6 @@ const NO_MEMBER =
 
 const home = (org: string) => new RegExp(`/platform/${esc(org)}/?(\\?|#|$)`);
 const onboarding = (org: string) => new RegExp(`/platform/${esc(org)}/onboarding(/|\\?|#|$)`);
-
-/** web-utils reads an organization's metadata from the membership list: serve `edit` there too. */
-async function editListedMetadata(
-  page: Page,
-  edit: (metadata: Record<string, unknown>) => Record<string, unknown>,
-) {
-  await page.route(/\/api\/core\/users\/platforms\//, async (route) => {
-    const res = await route.fetch();
-    const all = (await res.json()) as { key: string; metadata?: Record<string, unknown> }[];
-    await route.fulfill({
-      response: res,
-      json: all.map((p) => (p.key === MAIN ? p : { ...p, metadata: edit(p.metadata ?? {}) })),
-    });
-  });
-}
 
 /**
  * The member's session, told it belongs to the community organization only —
@@ -400,6 +384,7 @@ test.describe("Journey 19: House — a member's first run", () => {
     });
     await memberPage.getByRole("button", { name: "Continue" }).click();
     await expect(memberPage).toHaveURL(home(org), { timeout: 30_000 });
+    await memberPage.unrouteAll({ behavior: "ignoreErrors" });
   });
 
   test("house-08: with nothing configured, /onboarding says so and Continue goes home", async ({
