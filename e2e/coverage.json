@@ -1,14 +1,14 @@
 {
   "version": 2,
-  "lastUpdated": "2026-12-02",
+  "lastUpdated": "2026-12-04",
   "summary": {
-    "totalCheckpoints": 229,
-    "coveredCheckpoints": 229,
+    "totalCheckpoints": 237,
+    "coveredCheckpoints": 237,
     "pendingCheckpoints": 0,
     "deprecatedCheckpoints": 0,
     "percent": 100,
-    "totalJourneys": 19,
-    "activeJourneys": 19
+    "totalJourneys": 20,
+    "activeJourneys": 20
   },
   "journeys": [
     {
@@ -1574,6 +1574,64 @@
         {
           "id": "house-16",
           "description": "Change Plan opens the plan picker, whose pricing page returns through the sign-in app",
+          "status": "covered"
+        }
+      ]
+    },
+    {
+      "id": "find-leads",
+      "name": "Find Leads",
+      "spec": "20-find-leads.spec.ts",
+      "routes": ["/platform/[tenantKey]/leads"],
+      "sourceFiles": [
+        "app/platform/[tenantKey]/leads/page.tsx",
+        "components/crm/leads/lead-search.tsx",
+        "components/crm/leads/lead-results.tsx",
+        "hooks/use-lead-finder.ts",
+        "hooks/use-find-leads.ts",
+        "lib/crm/lead-finder.ts",
+        "lib/crm/lead-rules.ts",
+        "lib/crm/lead-searches.ts"
+      ],
+      "checkpoints": [
+        {
+          "id": "lead-01",
+          "description": "a course finds people, and only named people with their own work email are saved",
+          "status": "covered"
+        },
+        {
+          "id": "lead-02",
+          "description": "a person already in People is counted as already there, never added twice",
+          "status": "covered"
+        },
+        {
+          "id": "lead-03",
+          "description": "a past search is listed and opens its people again",
+          "status": "covered"
+        },
+        {
+          "id": "lead-04",
+          "description": "when no search finishes, the page says so and keeps what was typed",
+          "status": "covered"
+        },
+        {
+          "id": "lead-05",
+          "description": "on a phone nothing scrolls sideways",
+          "status": "covered"
+        },
+        {
+          "id": "lead-06",
+          "description": "without a Lead finder agent the menu has no Find leads and the page says so",
+          "status": "covered"
+        },
+        {
+          "id": "lead-07",
+          "description": "a CRM User the agent is not shared with is told whom to ask",
+          "status": "covered"
+        },
+        {
+          "id": "lead-08",
+          "description": "a CRM Viewer sees past searches and no form",
           "status": "covered"
         }
       ]

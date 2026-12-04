@@ -722,6 +722,7 @@ export const {
   useDeleteActivityMutation,
   useMarkActivityDoneMutation,
   useListTagsQuery,
+  useLazyListTagsQuery,
   useGetTagQuery,
   useCreateTagMutation,
   useUpdateTagMutation,

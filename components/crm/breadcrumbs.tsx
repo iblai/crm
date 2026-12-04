@@ -43,6 +43,7 @@ const SECTION_KEYS = {
   deals: "nav.deals",
   activities: "nav.activities",
   tags: "nav.tags",
+  leads: "nav.leads",
   settings: "nav.settings",
   notifications: "breadcrumbs.notifications",
 } as const;
