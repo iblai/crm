@@ -20,7 +20,7 @@ People, organizations, deals, activities and tags, on every ibl.ai platform you 
 
 [![Watch the intro video](https://img.youtube.com/vi/F8TiTHwSaD0/maxresdefault.jpg)](https://www.youtube.com/watch?v=F8TiTHwSaD0)
 
-[Why ibl.ai/crm](#why-iblaicrm) · [Features](#features) · [Quick Start](#quick-start) · [Gates](#gates) · [Deployment](#deployment) · [Native apps](#native-apps) · [Architecture](#architecture)
+[Why ibl.ai/crm](#why-iblaicrm) · [Features](#features) · [Screenshots](#screenshots) · [Quick Start](#quick-start) · [Gates](#gates) · [Deployment](#deployment) · [Native apps](#native-apps) · [Architecture](#architecture)
 
 </div>
 
@@ -43,10 +43,50 @@ People, organizations, deals, activities and tags, on every ibl.ai platform you 
 - **Deals and pipelines**: a board you drag deals across, with each stage's count and value, and a table; a deal page with its stage steps, won and lost (with the reason), reopen, value and currency, expected close, timeline and history; pipelines, stages and lead sources in Settings.
 - **Activities**: calls, meetings, tasks and notes on every person, organization and deal; Overdue, Today, Upcoming and Done, each answered by the platform with its own count and paging.
 - **Home**: the state of the business at a glance, with a period picker.
+- **Find leads**: type a course, and your platform’s Lead finder agent searches the web for people who can bring students to it. Only named people with a work email on their own organization’s website are kept, saved once in People ([how to set it up](#find-leads)).
 - **Lists that page**: search, sort, filters and columns on every list, paged by the platform; saved views; favorites in the sidebar.
 - **⌘K**: one search across people, organizations and deals; jump anywhere, create anything.
 - **The community platform**: on `main`, everyone browses a sample CRM answered in the browser; a write opens the plan picker instead of reaching the platform.
 - **English, one catalog**: every string in `messages/en.json`, and the SDK's own parts pinned to English.
+
+---
+
+## Screenshots
+
+<img src="docs/images/home.webp" alt="Home">
+
+<table>
+<tr>
+<td width="50%"><img src="docs/images/find-leads-start.webp" alt="Find leads"><br><sub><b>Find leads</b>: type a course</sub></td>
+<td width="50%"><img src="docs/images/find-leads-searching.webp" alt="Searching"><br><sub><b>Searching</b>: six kinds of places at once</sub></td>
+</tr>
+<tr>
+<td width="50%"><img src="docs/images/find-leads-results.webp" alt="The leads"><br><sub><b>The leads</b>: who to contact, their work email and why they fit</sub></td>
+<td width="50%"><img src="docs/images/people.webp" alt="People"><br><sub><b>People</b>: everyone in the CRM</sub></td>
+</tr>
+<tr>
+<td width="50%"><img src="docs/images/person.webp" alt="A person"><br><sub><b>A person</b>: details, timeline and history</sub></td>
+<td width="50%"><img src="docs/images/organizations.webp" alt="Organizations"><br><sub><b>Organizations</b>: with their people and deals</sub></td>
+</tr>
+<tr>
+<td width="50%"><img src="docs/images/deals-board.webp" alt="Deals"><br><sub><b>Deals</b>: the pipeline as a board</sub></td>
+<td width="50%"><img src="docs/images/deal.webp" alt="A deal"><br><sub><b>A deal</b>: its stages, value and timeline</sub></td>
+</tr>
+<tr>
+<td width="50%"><img src="docs/images/activities.webp" alt="Activities"><br><sub><b>Activities</b>: overdue, today and upcoming</sub></td>
+<td width="50%"><img src="docs/images/tags.webp" alt="Tags"><br><sub><b>Tags</b>: for people, organizations and deals</sub></td>
+</tr>
+<tr>
+<td width="50%"><img src="docs/images/search.webp" alt="Search"><br><sub><b>Search</b>: ⌘K finds people, organizations and deals</sub></td>
+<td width="50%"><img src="docs/images/settings.webp" alt="Settings"><br><sub><b>Settings</b>: pipelines, stages and lead sources</sub></td>
+</tr>
+<tr>
+<td width="50%"><img src="docs/images/phone-home.webp" alt="Home on a phone"><br><sub><b>Home on a phone</b>: the same page on a small screen</sub></td>
+<td width="50%"><img src="docs/images/phone-people.webp" alt="People on a phone"><br><sub><b>People on a phone</b>: the whole list</sub></td>
+</tr>
+</table>
+
+Every person and organization in these pictures is made up.
 
 ---
 
@@ -91,6 +131,17 @@ pnpm typecheck && pnpm lint && pnpm format:check && pnpm copy:check \
 - **CI** runs them on every pull request. It runs no journeys.
 - **The journeys** run locally: `pnpm build && pnpm start`, then `pnpm test:e2e` against a throwaway platform, as the accounts `pnpm e2e:accounts` saves in the gitignored `e2e/.env.development`. A feature is done when that run is green and named.
 
+**Last run, 4 December 2026, on a production build:**
+
+| Check                                              | Result                                          |
+| -------------------------------------------------- | ----------------------------------------------- |
+| Journeys (Chrome and a phone; admin, User, Viewer) | **237 of 237** passed, 8 of them on a later try |
+| Unit tests                                         | **887** passed, 1 expected failure              |
+| Coverage of every changed file                     | 95 % of lines or more                           |
+| Types, lint, format, copy, build                   | pass                                            |
+
+How it went is in [`specs/002-find-leads/qa.md`](specs/002-find-leads/qa.md).
+
 The journeys live in [`e2e/`](e2e/); [`e2e/COVERAGE.md`](e2e/COVERAGE.md) maps every route and checkpoint, and [`e2e/README.md`](e2e/README.md) says how to write one.
 
 ---
@@ -119,6 +170,15 @@ Everything is optional against hosted `iblai.app`; the defaults live in [`lib/ib
 | `NEXT_PUBLIC_IBL_PLATFORM`         | `crm`                    | The app the sign-in app is asked for                                    |
 | `NEXT_PUBLIC_TAURI_CUSTOM_SCHEME`  | `iblai-crm`              | The scheme the native shells return on                                  |
 | `NEXT_PUBLIC_DEFAULT_CURRENCY`     | `USD`                    | A new deal's currency, and the board's when the platform names none     |
+
+### Find leads
+
+Find leads shows in the sidebar once the platform has an agent for it:
+
+1. Create an agent with web search on and [these instructions](specs/002-find-leads/agent.md), and share it with the members who may use it.
+2. Save its id in the platform’s metadata as `crm_lead_finder_agent`.
+
+A search spends the platform’s credits, and contacts nobody.
 
 ---
 
