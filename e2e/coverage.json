@@ -1,9 +1,9 @@
 {
   "version": 2,
-  "lastUpdated": "2026-12-04",
+  "lastUpdated": "2026-12-07",
   "summary": {
-    "totalCheckpoints": 237,
-    "coveredCheckpoints": 237,
+    "totalCheckpoints": 239,
+    "coveredCheckpoints": 239,
     "pendingCheckpoints": 0,
     "deprecatedCheckpoints": 0,
     "percent": 100,
@@ -1632,6 +1632,16 @@
         {
           "id": "lead-08",
           "description": "a CRM Viewer sees past searches and no form",
+          "status": "covered"
+        },
+        {
+          "id": "lead-09",
+          "description": "when the platform is out of credits, the page says so and keeps no empty search",
+          "status": "covered"
+        },
+        {
+          "id": "lead-10",
+          "description": "the same course again counts everyone as already there and saves nobody twice",
           "status": "covered"
         }
       ]

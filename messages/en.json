@@ -1098,7 +1098,8 @@
     },
     "errors": {
       "failed": "The search didn’t finish. Try again in a minute.",
-      "no_access": "You can’t use the Lead finder yet. Ask an admin of this platform to share it with you."
+      "no_access": "You can’t use the Lead finder yet. Ask an admin of this platform to share it with you.",
+      "no_credits": "This platform is out of credits. Ask an admin of this platform to add more."
     },
     "found": "{count, plural, one {# person} other {# people}}",
     "kept": "{kept} of {found} kept",
@@ -1126,7 +1127,7 @@
     "searching": "Finding leads for {course}",
     "searchingHint": "This takes about half a minute.",
     "submit": "Find leads",
-    "summary": "{saved} new in People, {already} already there, {left} left out",
+    "summary": "Last search: {saved} new in People, {already} already there, {left} left out",
     "unsaved": "{count, plural, one {# person} other {# people}} couldn’t be saved.",
     "who": "Who should take it (optional)",
     "whoPlaceholder": "Office workers and managers"

@@ -8,6 +8,7 @@ export const SEARCH_PREFIX = "Leads: ";
 /** A tag's name holds 64 characters, the prefix included. */
 export const COURSE_MAX = 64 - SEARCH_PREFIX.length;
 
+/** What the last search of a course did; `people` is everyone under its tag, every search included. */
 export type LeadSearchResult = {
   course: string;
   /** Everyone the agent answered with. */
@@ -16,6 +17,9 @@ export type LeadSearchResult = {
   saved: number;
   already: number;
   failed: number;
+  /** Left out by the rules (searches before 8 Dec 2026 did not store it). */
+  left?: number;
+  people?: number;
 };
 
 /** What a search found, or null for any other tag. */

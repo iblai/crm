@@ -1,5 +1,11 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
-import { firstJsonObject, PLACES, searchPlace, type LeadSearch } from "@/lib/crm/lead-finder";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  leadsIn,
+  PLACE_TIMEOUT_MS,
+  PLACES,
+  searchPlace,
+  type LeadSearch,
+} from "@/lib/crm/lead-finder";
 import { LOCAL_STORAGE_KEYS } from "@/lib/iblai/auth-utils";
 
 const DANA = {
@@ -63,7 +69,7 @@ describe("searchPlace", () => {
     const [[sessions, open], [chat, turn]] = fetched.mock.calls;
     expect(sessions).toMatch(/\/orgs\/acme\/users\/ada\/sessions\/$/);
     expect(open.headers).toMatchObject({ Authorization: "Token the-token" });
-    expect(chat).toMatch(/\/api\/agent\/chat\/\?platform_key=acme&session_id=s1$/);
+    expect(chat).toBe("https://api.iblai.app/asgi/api/agent/chat/?platform_key=acme&session_id=s1");
     const body = JSON.parse(turn.body as string);
     expect(body.flow).toEqual({
       name: "finder",
@@ -93,6 +99,48 @@ describe("searchPlace", () => {
     expect(fetched).toHaveBeenCalledTimes(3);
   });
 
+  it("says the platform is out of credits, and never pays for a second try", async () => {
+    answer([402, ""]);
+    await expect(searchPlace(search(), "us")).rejects.toMatchObject({ code: "no_credits" });
+    expect(fetched).toHaveBeenCalledTimes(1);
+
+    answer([403, '{"detail":"Insufficient credits"}']);
+    await expect(searchPlace(search(), "us")).rejects.toMatchObject({ code: "no_credits" });
+
+    answer(session, [200, '{"error":"You have run out of credits."}']);
+    await expect(searchPlace(search(), "us")).rejects.toMatchObject({ code: "no_credits" });
+    expect(fetched).toHaveBeenCalledTimes(4);
+  });
+
+  it("doesn't take a page's own refusal for the agent not being shared", async () => {
+    const blocked = [
+      '{"type":"tool_result","error":"403 Forbidden"}',
+      '{"error":"Request failed: 403 Forbidden"}',
+    ].join("\n");
+    answer(session, [200, blocked], session, [200, stream([DANA])]);
+    await expect(searchPlace(search(), "us")).resolves.toMatchObject({ found: 1 });
+  });
+
+  describe("a stalled answer", () => {
+    beforeEach(() => vi.useFakeTimers());
+    afterEach(() => vi.useRealTimers());
+
+    it("counts as not finished after its time, and is not tried again", async () => {
+      fetched.mockImplementation(
+        (_url, init) =>
+          new Promise((_resolve, reject) =>
+            init.signal?.addEventListener("abort", () =>
+              reject(new DOMException("", "AbortError")),
+            ),
+          ),
+      );
+      const searched = searchPlace(search(), "us").catch((err: unknown) => err);
+      await vi.advanceTimersByTimeAsync(PLACE_TIMEOUT_MS);
+      expect(await searched).toMatchObject({ code: "failed", retry: false });
+      expect(fetched).toHaveBeenCalledTimes(1);
+    });
+  });
+
   it("stops when the page was left", async () => {
     answer([500, ""]);
     await expect(searchPlace(search({ signal: AbortSignal.abort() }), "us")).rejects.toMatchObject({
@@ -102,9 +150,15 @@ describe("searchPlace", () => {
   });
 });
 
-describe("firstJsonObject", () => {
-  it("finds the object among words and braces that are not JSON", () => {
-    expect(firstJsonObject('a {b} {"leads":[]} c}')).toEqual({ leads: [] });
-    expect(firstJsonObject("no object")).toBeNull();
+describe("leadsIn", () => {
+  it("finds the leads among words and braces that are not JSON", () => {
+    expect(leadsIn('a {b} {"leads":[]} c}')).toEqual([]);
+    expect(leadsIn("no object")).toBeNull();
+    expect(leadsIn('{"leads":"none"}')).toBeNull();
+  });
+
+  it("skips objects without leads that come before the answer", () => {
+    const text = 'Searching {"query":"L&D lead"} then {"understood":{"offer":"x"},"leads":[1,2]}';
+    expect(leadsIn(text)).toEqual([1, 2]);
   });
 });

@@ -24,10 +24,17 @@ export const PLACES = {
 export type Place = keyof typeof PLACES;
 export const PLACE_IDS = Object.keys(PLACES) as Place[];
 
+/** One try at a place gets this long: a stalled answer counts as not finished. */
+export const PLACE_TIMEOUT_MS = 3 * 60_000;
+
 /** Why no search ran: `leads.errors.<code>` says it on screen. */
-export type LeadFinderCode = "no_access" | "failed";
+export type LeadFinderCode = "no_access" | "no_credits" | "failed";
 export class LeadFinderError extends Error {
-  constructor(public code: LeadFinderCode) {
+  /** Only a passing failure is worth a second try, and never one that ran out of time. */
+  constructor(
+    public code: LeadFinderCode,
+    public retry = code === "failed",
+  ) {
     super(code);
   }
 }
@@ -45,10 +52,18 @@ export interface PlaceResult {
   kept: FoundLead[];
 }
 
-/** 401 and 403: the agent is not shared with this member. */
-function check(res: Response) {
+/** The platform's words when the platform's credits or spending limit are used up. */
+const CREDITS = /credit|insufficient|balance|spend(ing)? (cap|limit)|payment required/i;
+/** The platform's words when the agent is not shared with this member. */
+const NOT_SHARED = /(permission|permitted) to chat|chat with this (agent|mentor)/i;
+
+/** 402 or the platform's words about credits: out of credits; 401 and 403: not shared. */
+async function check(res: Response) {
+  if (res.ok) return;
+  const body = await res.text().catch(() => "");
+  if (res.status === 402 || CREDITS.test(body)) throw new LeadFinderError("no_credits");
   if (res.status === 401 || res.status === 403) throw new LeadFinderError("no_access");
-  if (!res.ok) throw new LeadFinderError("failed");
+  throw new LeadFinderError("failed");
 }
 
 async function newSession({ org, username, agent, signal }: LeadSearch, token: string) {
@@ -61,7 +76,7 @@ async function newSession({ org, username, agent, signal }: LeadSearch, token: s
       signal,
     },
   );
-  check(res);
+  await check(res);
   return String(((await res.json()) as { session_id?: string }).session_id);
 }
 
@@ -84,7 +99,7 @@ function parseEvent(line: string): ChatEvent | null {
 async function ask(search: LeadSearch, session: string, prompt: string, token: string) {
   const { org, username, agent, signal } = search;
   const query = new URLSearchParams({ platform_key: org, session_id: session });
-  const res = await fetch(`${config.dmUrl().replace(/\/dm$/, "/asgi")}/api/agent/chat/?${query}`, {
+  const res = await fetch(`${config.asgiUrl()}/api/agent/chat/?${query}`, {
     method: "POST",
     headers: { "Content-Type": "text/plain;charset=UTF-8" },
     body: JSON.stringify({
@@ -95,34 +110,39 @@ async function ask(search: LeadSearch, session: string, prompt: string, token: s
     }),
     signal,
   });
-  check(res);
+  await check(res);
   let text = "";
-  let refused = false;
+  const errors: string[] = [];
   const pages: string[] = [];
   for (const line of (await res.text()).split(/\r?\n/)) {
     const event = parseEvent(line);
-    // A member the agent is not shared with can be told so inside the stream.
-    refused ||= /permi|access|forbidden/i.test(JSON.stringify(event?.error ?? ""));
     if (event?.type === "tool_call") {
       const input = event.value?.tool_input;
       pages.push(...[input, ...(input?.sources ?? [])].flatMap((p) => p?.url ?? []));
-    } else if (event && !event.type && typeof event.data === "string") {
-      text += event.data;
+    } else if (event && !event.type) {
+      // The turn's own errors, never what a page the agent opened answered.
+      if (event.error) errors.push(JSON.stringify(event.error));
+      if (typeof event.data === "string") text += event.data;
     }
   }
-  if (!text && refused) throw new LeadFinderError("no_access");
+  if (!text && errors.some((e) => CREDITS.test(e))) throw new LeadFinderError("no_credits");
+  if (!text && errors.some((e) => NOT_SHARED.test(e))) throw new LeadFinderError("no_access");
   return { text, pages };
 }
 
-/** The first JSON object in the agent's answer, which may carry words around it. */
-export function firstJsonObject(text: string): Record<string, unknown> | null {
+/** The `leads` of the agent's answer, which may carry words and other objects around it. */
+export function leadsIn(text: string): unknown[] | null {
   for (let start = text.indexOf("{"); start !== -1; start = text.indexOf("{", start + 1)) {
     for (let end = text.lastIndexOf("}"); end > start; end = text.lastIndexOf("}", end - 1)) {
+      let parsed: unknown;
       try {
-        return JSON.parse(text.slice(start, end + 1)) as Record<string, unknown>;
+        parsed = JSON.parse(text.slice(start, end + 1));
       } catch {
-        // a shorter slice may parse
+        continue; // a shorter slice may parse
       }
+      const leads = (parsed as { leads?: unknown } | null)?.leads;
+      if (Array.isArray(leads)) return leads;
+      break; // an object without leads: look at the next one
     }
   }
   return null;
@@ -145,19 +165,44 @@ const toLead = (x: Record<string, unknown>): FoundLead => ({
   source_url: str(x.source_url),
 });
 
+/** The page's signal, also fired after `ms`; `stop` clears the clock. */
+function within(signal: AbortSignal, ms: number) {
+  const controller = new AbortController();
+  const abort = () => controller.abort();
+  const clock = setTimeout(abort, ms);
+  signal.addEventListener("abort", abort, { once: true });
+  if (signal.aborted) abort();
+  return {
+    signal: controller.signal,
+    stop: () => {
+      clearTimeout(clock);
+      signal.removeEventListener("abort", abort);
+    },
+  };
+}
+
 async function searchOnce(search: LeadSearch, place: Place): Promise<PlaceResult> {
   const token = localStorage.getItem(LOCAL_STORAGE_KEYS.DM_TOKEN) ?? "";
-  const session = await newSession(search, token);
-  const prompt =
-    `Find me students for my course ${search.course}.` +
-    (search.who ? ` Who should take it: ${search.who}.` : "") +
-    ` In this search look only at: ${PLACES[place]}. Search several times.`;
-  const { text, pages } = await ask(search, session, prompt, token);
-  const leads = firstJsonObject(text)?.leads;
-  // No list is not "nobody found": the turn failed.
-  if (!Array.isArray(leads)) throw new LeadFinderError("failed");
-  const all = leads.map((l) => toLead(l as Record<string, unknown>));
-  return { found: all.length, kept: all.filter((l) => leftOutReason(l, pages) === null) };
+  const limit = within(search.signal, PLACE_TIMEOUT_MS);
+  const timed = { ...search, signal: limit.signal };
+  try {
+    const session = await newSession(timed, token);
+    const prompt =
+      `Find me students for my course ${search.course}.` +
+      (search.who ? ` Who should take it: ${search.who}.` : "") +
+      ` In this search look only at: ${PLACES[place]}. Search several times.`;
+    const { text, pages } = await ask(timed, session, prompt, token);
+    const leads = leadsIn(text);
+    // No list is not "nobody found": the turn failed.
+    if (!leads) throw new LeadFinderError("failed");
+    const all = leads.map((l) => toLead(l as Record<string, unknown>));
+    return { found: all.length, kept: all.filter((l) => leftOutReason(l, pages) === null) };
+  } catch (err) {
+    if (limit.signal.aborted && !search.signal.aborted) throw new LeadFinderError("failed", false);
+    throw err;
+  } finally {
+    limit.stop();
+  }
 }
 
 /** One kind of place, tried once more after a passing failure (a dropped stream, a busy agent). */
@@ -165,9 +210,7 @@ export async function searchPlace(search: LeadSearch, place: Place): Promise<Pla
   try {
     return await searchOnce(search, place);
   } catch (err) {
-    if (search.signal.aborted || (err instanceof LeadFinderError && err.code === "no_access")) {
-      throw err;
-    }
+    if (search.signal.aborted || (err instanceof LeadFinderError && !err.retry)) throw err;
     return searchOnce(search, place);
   }
 }

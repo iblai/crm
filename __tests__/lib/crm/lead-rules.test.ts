@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { leftOutReason, type FoundLead } from "@/lib/crm/lead-rules";
+import { leadKey, leftOutReason, type FoundLead } from "@/lib/crm/lead-rules";
 
 const lead = (over: Partial<FoundLead> = {}): FoundLead => ({
   organization: "Riverbend College",
@@ -45,19 +45,66 @@ describe("leftOutReason", () => {
     );
   });
 
-  it("leaves out a contact page the agent did not open in this search", () => {
+  it("reads web addresses the agent wrote without https://", () => {
+    expect(
+      reason({ website: "www.riverbend.example", contact_url: "riverbend.example/staff" }),
+    ).toBeNull();
+  });
+
+  it("leaves out a contact page that isn't on their own site, or wasn't opened in this search", () => {
+    const linkedin = "https://www.linkedin.com/in/dana-rivera";
+    expect(reason({ contact_url: linkedin }, [linkedin])).toBe(
+      "contact page not on their own site",
+    );
     expect(reason({}, [])).toBe("contact page not opened in this search");
   });
 
-  it("leaves out companies that sell AI training, never schools", () => {
-    const seller = {
-      organization: "Skillwise AI",
-      type: "company",
+  it("leaves out businesses that sell AI or training, by what they are", () => {
+    const company = (organization: string, type: string) => ({
+      organization,
+      type,
       website: "https://skillwise.example",
-      contact_email: "sam@skillwise.example",
+      contact_email: "sam.lee@skillwise.example",
       contact_url: "https://skillwise.example/team",
+    });
+    const pages = ["https://skillwise.example/team"];
+    expect(reason(company("Skillwise AI", "company"), pages)).toBe("sells AI training");
+    expect(reason(company("Skillwise", "AI training company"), pages)).toBe("sells AI training");
+    expect(reason(company("Skillwise", "e-learning provider"), pages)).toBe("sells AI training");
+  });
+
+  it("keeps buyers whose sentence talks about the AI course, and AI communities", () => {
+    const buyer = {
+      organization: "Northgate Logistics",
+      type: "company",
+      website: "https://northgate.example",
+      contact_email: "sam.lee@northgate.example",
+      contact_url: "https://northgate.example/team",
+      why_it_fits:
+        "Their L&D team delivers upskilling, and a course on Claude AI would fit their programs.",
     };
-    expect(reason(seller, ["https://skillwise.example/team"])).toBe("sells AI training");
+    expect(reason(buyer, ["https://northgate.example/team"])).toBeNull();
+    const meetup = {
+      ...buyer,
+      organization: "Boston AI Meetup",
+      type: "meetup",
+      website: "https://bostonaimeetup.example",
+      contact_email: "jane.park@bostonaimeetup.example",
+      contact_url: "https://bostonaimeetup.example/organizers",
+    };
+    expect(reason(meetup, ["https://bostonaimeetup.example/organizers"])).toBeNull();
     expect(reason({ why_it_fits: "The college offers AI training courses to adults." })).toBeNull();
+  });
+});
+
+describe("leadKey", () => {
+  it("is the email, with the name added when the mailbox may be shared", () => {
+    expect(leadKey(lead())).toBe("dana.rivera@riverbend.example");
+    expect(leadKey(lead({ contact_email: "info@riverbend.example" }))).toBe(
+      "info@riverbend.example#dana rivera",
+    );
+    expect(
+      leadKey(lead({ contact_email: "Hello@riverbend.example", contact_name: " Sam Lee " })),
+    ).toBe("Hello@riverbend.example#sam lee");
   });
 });

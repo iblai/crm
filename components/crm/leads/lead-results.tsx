@@ -38,7 +38,7 @@ export function LeadResults({ tagId }: { tagId: number }) {
               {t("summary", {
                 saved: result.saved,
                 already: result.already,
-                left: result.found - result.saved - result.already - result.failed,
+                left: result.left ?? result.found - result.saved - result.already - result.failed,
               })}
             </p>
           ) : null}

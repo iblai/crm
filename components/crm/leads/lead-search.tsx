@@ -167,7 +167,9 @@ function PastSearches() {
                 >
                   <span className="min-w-0 truncate">{result?.course ?? tag.name}</span>
                   <span className="text-muted-foreground shrink-0 text-xs">
-                    {result ? `${t("found", { count: result.saved + result.already })} · ` : null}
+                    {result
+                      ? `${t("found", { count: result.people ?? result.saved + result.already })} · `
+                      : null}
                     {formatDate(tag.created_at, locale)}
                   </span>
                 </Link>

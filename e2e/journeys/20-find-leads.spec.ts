@@ -71,7 +71,10 @@ async function fakeCrm(page: Page, seed: { people?: Row[]; tags?: Row[] } = {}) 
     const url = new URL(req.url());
     const [, kind, id, sub] = url.pathname.match(/\/crm\/(\w+)\/(?:([^/]+)\/)?(?:(\w+)\/)?$/) ?? [];
     const method = req.method();
-    const body = method === "GET" ? {} : ((req.postDataJSON() ?? {}) as Record<string, unknown>);
+    const body =
+      method === "GET" || method === "DELETE"
+        ? {}
+        : ((req.postDataJSON() ?? {}) as Record<string, unknown>);
 
     if (kind === "tags") {
       if (method === "GET" && id) {
@@ -80,6 +83,13 @@ async function fakeCrm(page: Page, seed: { people?: Row[]; tags?: Row[] } = {}) 
       if (method === "GET") {
         const name = url.searchParams.get("name");
         return route.fulfill({ json: list(tags.filter((t) => !name || t.name === name)) });
+      }
+      if (method === "DELETE") {
+        tags.splice(
+          tags.findIndex((t) => String(t.id) === id),
+          1,
+        );
+        return route.fulfill({ status: 204 });
       }
       if (method === "POST") {
         const row = { id: 9000 + tags.length, created_at: new Date().toISOString(), ...body };
@@ -101,6 +111,10 @@ async function fakeCrm(page: Page, seed: { people?: Row[]; tags?: Row[] } = {}) 
     }
     if (sub === "tags" && id) {
       const tag = String(body.tag_id);
+      // As the platform: a tag already on the person is a 409.
+      if (tagged.get(tag)?.has(id)) {
+        return route.fulfill({ status: 409, json: { detail: "Tag already attached." } });
+      }
       tagged.set(tag, (tagged.get(tag) ?? new Set<string>()).add(id));
       return route.fulfill({ status: 201, json: { assignment_id: 1, tag: { id: body.tag_id } } });
     }
@@ -121,29 +135,43 @@ async function fakeCrm(page: Page, seed: { people?: Row[]; tags?: Row[] } = {}) 
     }
     const tag = url.searchParams.get("tags");
     const search = url.searchParams.get("search")?.toLowerCase();
+    const withTags = (p: Row) => ({
+      ...p,
+      tags: [...tagged]
+        .filter(([, ids]) => ids.has(String(p.id)))
+        .map(([t]) => ({ id: Number(t) })),
+    });
     if (tag) {
       return route.fulfill({
-        json: list(people.filter((p) => tagged.get(tag)?.has(String(p.id)))),
+        json: list(people.filter((p) => tagged.get(tag)?.has(String(p.id))).map(withTags)),
       });
     }
-    return route.fulfill({
-      json: list(people.filter((p) => !search || p.unique_id === search)),
-    });
+    // The platform's search matches names and emails.
+    const matches = (p: Row) =>
+      [p.name, p.primary_email].some((v) =>
+        String(v ?? "")
+          .toLowerCase()
+          .includes(search ?? ""),
+      );
+    return route.fulfill({ json: list(people.filter(matches).map(withTags)) });
   });
-  return { created, tagged };
+  return { created, tagged, tags };
 }
 
-/** The agent: one chat session per search; the first search finds the leads, the others find none. */
+/** The agent: one chat session per place; each run's first finds the leads, the others find none. */
 async function fakeAgent(page: Page, opts: { session?: number } = {}) {
   let sessions = 0;
+  let asked = 0;
   await editListedMetadata(page, (metadata) => ({ ...metadata, crm_lead_finder_agent: "e2e" }));
-  await page.route(/\/api\/ai-mentor\/orgs\/[^/]+\/users\/[^/]+\/sessions\//, (route) =>
-    opts.session
+  await page.route(/\/api\/ai-mentor\/orgs\/[^/]+\/users\/[^/]+\/sessions\//, (route) => {
+    asked += 1;
+    return opts.session
       ? route.fulfill({ status: opts.session, json: { detail: "refused" } })
-      : route.fulfill({ json: { session_id: `session-${++sessions}` } }),
-  );
+      : route.fulfill({ json: { session_id: `session-${++sessions}` } });
+  });
   await page.route(/\/api\/agent\/chat\//, (route) => {
-    const first = new URL(route.request().url()).searchParams.get("session_id") === "session-1";
+    const session = new URL(route.request().url()).searchParams.get("session_id") ?? "";
+    const first = Number(session.split("-")[1]) % 6 === 1;
     const leads = first ? [NEW, KNOWN, ...LEFT_OUT] : [];
     const events = [
       ...OPENED.map((url) => ({
@@ -159,7 +187,7 @@ async function fakeAgent(page: Page, opts: { session?: number } = {}) {
       body: events.map((e) => `${JSON.stringify(e)}\n\n`).join(""),
     });
   });
-  return { sessions: () => sessions };
+  return { sessions: () => sessions, asked: () => asked };
 }
 
 async function openLeads(page: Page) {
@@ -213,13 +241,31 @@ test.describe("Journey 20: Find leads", () => {
   test("lead-02: a person already in People is counted as already there, never added twice", async ({
     page,
   }) => {
-    await fakeCrm(page, { people: [known] });
+    const crm = await fakeCrm(page, { people: [known] });
     await fakeAgent(page);
     await openLeads(page);
     await findLeads(page);
-    await expect(page.getByText("1 new in People, 1 already there, 4 left out")).toBeVisible({
-      timeout: 30_000,
-    });
+    await expect(
+      page.getByText("Last search: 1 new in People, 1 already there, 4 left out"),
+    ).toBeVisible({ timeout: 30_000 });
+    expect(crm.created.map((p) => p.unique_id)).toEqual(["dana.rivera@riverbend.example"]);
+  });
+
+  test("lead-10: the same course again counts everyone as already there and saves nobody twice", async ({
+    page,
+  }) => {
+    const crm = await fakeCrm(page);
+    await fakeAgent(page);
+    await openLeads(page);
+    await findLeads(page);
+    await page.waitForURL(/\/leads\?search=\d+/, { timeout: 30_000 });
+    await page.getByRole("link", { name: "New search" }).click();
+    await findLeads(page);
+    await expect(
+      page.getByText("Last search: 0 new in People, 2 already there, 4 left out"),
+    ).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByText(/couldn’t be saved/)).toHaveCount(0);
+    expect(crm.created).toHaveLength(2);
   });
 
   test("lead-03: a past search is listed and opens its people again", async ({ page }) => {
@@ -243,6 +289,22 @@ test.describe("Journey 20: Find leads", () => {
     await expect(page.getByText("The search didn’t finish. Try again in a minute.")).toBeVisible({
       timeout: 30_000,
     });
+    await expect(page.getByLabel("Course")).toHaveValue(COURSE);
+  });
+
+  test("lead-09: when the platform is out of credits, the page says so and keeps no empty search", async ({
+    page,
+  }) => {
+    const crm = await fakeCrm(page);
+    const agent = await fakeAgent(page, { session: 402 });
+    await openLeads(page);
+    await findLeads(page);
+    await expect(page.getByText(/This platform is out of credits/)).toBeVisible({
+      timeout: 30_000,
+    });
+    // One try per kind of place: out of credits is not tried again.
+    expect(agent.asked()).toBe(6);
+    await expect.poll(() => crm.tags.length).toBe(0);
     await expect(page.getByLabel("Course")).toHaveValue(COURSE);
   });
 

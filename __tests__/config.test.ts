@@ -45,6 +45,7 @@ describe("hosted iblai.app defaults", () => {
   it("routes every service through the consolidated API", async () => {
     const config = await loadConfig();
     expect(config.dmUrl()).toBe("https://api.iblai.app/dm");
+    expect(config.asgiUrl()).toBe("https://api.iblai.app/asgi");
     expect(config.lmsUrl()).toBe("https://api.iblai.app/lms");
   });
 
@@ -121,6 +122,7 @@ describe("distributed (self-hosted) mode", () => {
     const config = await loadConfig();
     expect(config.platformBaseDomain()).toBe("example.org");
     expect(config.dmUrl()).toBe("https://base.manager.example.org");
+    expect(config.asgiUrl()).toBe("https://asgi.data.example.org");
     expect(config.lmsUrl()).toBe("https://learn.example.org");
     expect(config.authUrl()).toBe("https://login.example.org");
   });
@@ -130,6 +132,7 @@ describe("distributed (self-hosted) mode", () => {
     process.env.NEXT_PUBLIC_API_BASE_URL = "https://api.example.org";
     const config = await loadConfig();
     expect(config.dmUrl()).toBe("https://api.example.org/dm");
+    expect(config.asgiUrl()).toBe("https://api.example.org/asgi");
   });
 });
 

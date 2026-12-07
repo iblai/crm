@@ -67,6 +67,13 @@ const config = {
     return `https://base.manager.${domain()}`;
   },
 
+  /** The agent chat's server (`/api/agent/chat/`), which Find leads talks to. */
+  asgiUrl: () => {
+    const base = apiBase();
+    if (base) return `${base}/asgi`;
+    return `https://asgi.data.${domain()}`;
+  },
+
   legacyLmsUrl: () => getEnv("NEXT_PUBLIC_LEGACY_LMS_URL", `https://learn.${domain()}`),
 
   /** The community organization — the default when nothing else resolves. */

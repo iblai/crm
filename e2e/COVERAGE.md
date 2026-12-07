@@ -1,6 +1,6 @@
 # ibl.ai/crm E2E coverage — user journey checklist
 
-> Last updated: 2026-12-04 | 237 checkpoints (237 covered, 0 pending, 0 deprecated) | 20 journeys | 100% covered | Auth: admin + member storageState
+> Last updated: 2026-12-07 | 239 checkpoints (239 covered, 0 pending, 0 deprecated) | 20 journeys | 100% covered | Auth: admin + member storageState
 
 ## How this works
 
@@ -425,7 +425,7 @@ they create is `E2E`-prefixed and swept at the end of the run.
 
 ---
 
-## Journey 20: Find Leads (8 checkpoints) — `journeys/20-find-leads.spec.ts`
+## Journey 20: Find Leads (10 checkpoints) — `journeys/20-find-leads.spec.ts`
 
 **Routes:** `/platform/[tenantKey]/leads`
 
@@ -439,5 +439,7 @@ they create is `E2E`-prefixed and swept at the end of the run.
 - [x] lead-06 without a Lead finder agent the menu has no Find leads and the page says so
 - [x] lead-07 a CRM User the agent is not shared with is told whom to ask
 - [x] lead-08 a CRM Viewer sees past searches and no form
+- [x] lead-09 when the platform is out of credits, the page says so and keeps no empty search
+- [x] lead-10 the same course again counts everyone as already there and saves nobody twice
 
 ---

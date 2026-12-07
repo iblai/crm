@@ -31,6 +31,9 @@ const TAG = {
 const RESULT = { course: COURSE, found: 5, saved: 1, already: 1, failed: 1 };
 const PAST = `GET ${CRM}/tags/?page_size=20&search=Leads%3A&ordering=-created_at&page=1`;
 const PEOPLE = `GET ${CRM}/persons/?tags=7&page=1&page_size=50`;
+const TAG_BY_NAME = `GET ${CRM}/tags/?page_size=100&name=Leads%3A+How+to+Use+Claude`;
+const COUNT = `GET ${CRM}/persons/?tags=7&page_size=1`;
+const lookup = (email: string) => `GET ${CRM}/persons/?search=${encodeURIComponent(email)}`;
 const page = (results: object[], count = results.length) => ({
   body: { count, next_page: count > results.length ? 2 : null, previous_page: null, results },
 });
@@ -53,9 +56,12 @@ const lead = (contact_name: string, organization = "Riverbend College"): FoundLe
 let saving = Promise.resolve();
 /** Each person posted; the platform's answer depends on who it is. */
 const posted: Record<string, unknown>[] = [];
+/** What each PATCH asked to store. */
+const stored: { metadata: { lead_search: Record<string, unknown> } }[] = [];
 const answer = globalThis.fetch;
 vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
   const request = new Request(input, init);
+  if (request.method === "PATCH") stored.push(await request.clone().json());
   if (request.method !== "POST" || request.url !== `${CRM}/persons/`) return answer(request);
   const body = (await request.json()) as Record<string, unknown>;
   posted.push(body);
@@ -66,6 +72,7 @@ vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
 
 beforeEach(() => {
   posted.length = 0;
+  stored.length = 0;
   saving = Promise.resolve();
   platform.metadata = { crm_lead_finder_agent: "finder" };
   search.mockReset().mockResolvedValue({ found: 0, kept: [] });
@@ -109,10 +116,16 @@ describe("LeadsPage", () => {
 
   it("opens a past search by its course", async () => {
     const plain = { ...TAG, id: 8, name: "Leads: by hand" };
-    show({ [PAST]: page([{ ...TAG, metadata: { lead_search: RESULT } }, plain], 21) });
+    const again = {
+      ...TAG,
+      id: 9,
+      metadata: { lead_search: { ...RESULT, course: "Excel", people: 9 } },
+    };
+    show({ [PAST]: page([{ ...TAG, metadata: { lead_search: RESULT } }, plain, again], 21) });
     const link = await screen.findByRole("link", { name: /How to Use Claude/ });
     expect(link.getAttribute("href")).toBe("/platform/acme/leads?search=7");
     expect(within(link).getByText(/2 people/)).toBeDefined();
+    expect(within(screen.getByRole("link", { name: /Excel/ })).getByText(/9 people/)).toBeDefined();
     expect(screen.getByRole("link", { name: /Leads: by hand/ })).toBeDefined();
     expect(screen.getByText(/of 21/)).toBeDefined();
   });
@@ -133,16 +146,21 @@ describe("LeadsPage", () => {
     const organization = { id: "o1", name: "riverbend college" };
     show({
       [PAST]: page([]),
-      [`GET ${CRM}/tags/?page_size=100&name=Leads%3A+How+to+Use+Claude`]: page([]),
+      [TAG_BY_NAME]: page([]),
       [`POST ${CRM}/tags/`]: { status: 201, body: TAG },
       [`PATCH ${CRM}/tags/7/`]: { body: TAG },
+      [COUNT]: page([], 2),
       [`GET ${CRM}/organizations/?name=Riverbend+College`]: page([organization]),
       [`GET ${CRM}/organizations/?name=Northgate+University`]: page([]),
       [`POST ${CRM}/organizations/`]: { status: 201, body: { id: "o2" } },
-      [`GET ${CRM}/persons/?search=priya%40riverbend.example`]: page([
-        { id: "priya", primary_email: "Priya@riverbend.example" },
+      [lookup("dana@riverbend.example")]: page([]),
+      // Added by hand before, with no external id: found by the email, never posted.
+      [lookup("priya@riverbend.example")]: page([
+        { id: "other", name: "Priya Nair", primary_email: "priya.nair@elsewhere.example" },
+        { id: "priya", name: "Priya Nair", primary_email: "Priya@riverbend.example" },
       ]),
-      [`GET ${CRM}/persons/?search=lee%40riverbend.example`]: page([]),
+      [lookup("lee@riverbend.example")]: page([]),
+      [lookup("omar@riverbend.example")]: page([]),
       [`POST ${CRM}/persons/dana/tags/`]: { status: 201, body: {} },
       [`POST ${CRM}/persons/priya/tags/`]: { status: 201, body: {} },
     });
@@ -150,23 +168,90 @@ describe("LeadsPage", () => {
     await waitFor(() => expect(router.push).toHaveBeenCalledWith("/platform/acme/leads?search=7"));
     expect(search).toHaveBeenCalledTimes(6);
     expect(search.mock.calls[0][0]).toMatchObject({ agent: "finder", who: "Office workers" });
-    expect(posted.map((p) => p.name).sort()).toEqual([
-      "Dana Rivera",
-      "Lee Chen",
-      "Omar Haddad",
-      "Priya Nair",
-    ]);
+    expect(posted.map((p) => p.name).sort()).toEqual(["Dana Rivera", "Lee Chen", "Omar Haddad"]);
     expect(posted.find((p) => p.name === "Dana Rivera")).toMatchObject({
       unique_id: "dana@riverbend.example",
       lifecycle_stage: "lead",
       organization: "o1",
       contact_numbers: ["+1 555 0100"],
     });
-    const patch = vi
-      .mocked(globalThis.fetch)
-      .mock.calls.map(([r]) => r as Request)
-      .filter((r) => r.method === "PATCH");
-    expect(patch).toHaveLength(1);
+    expect(stored).toHaveLength(1);
+    expect(stored[0].metadata.lead_search).toEqual({
+      course: COURSE,
+      found: 5,
+      saved: 1,
+      already: 1,
+      failed: 2,
+      left: 0,
+      people: 2,
+    });
+  });
+
+  it("tells apart two people who share a mailbox", async () => {
+    const shared = (name: string) => ({ ...lead(name), contact_email: "info@riverbend.example" });
+    search.mockResolvedValueOnce({ found: 2, kept: [shared("Dana Rivera"), shared("Sam Lee")] });
+    show({
+      [PAST]: page([]),
+      [TAG_BY_NAME]: page([TAG]),
+      [`PATCH ${CRM}/tags/7/`]: { body: TAG },
+      [COUNT]: page([], 1),
+      [`GET ${CRM}/organizations/?name=Riverbend+College`]: page([
+        { id: "o1", name: "Riverbend College" },
+      ]),
+      [lookup("info@riverbend.example")]: page([
+        { id: "dana", name: "Dana Rivera", primary_email: "info@riverbend.example" },
+      ]),
+      [`POST ${CRM}/persons/dana/tags/`]: { status: 201, body: {} },
+    });
+    await find();
+    await waitFor(() => expect(router.push).toHaveBeenCalled());
+    // Dana was already there; Sam is new, with his own external id.
+    expect(posted).toMatchObject([
+      { name: "Sam Lee", unique_id: "info@riverbend.example#sam lee" },
+    ]);
+  });
+
+  it("counts people already under the search as already there: the same course again", async () => {
+    search.mockResolvedValueOnce({ found: 2, kept: [lead("Dana Rivera"), lead("Lee Chen")] });
+    show({
+      [PAST]: page([]),
+      [TAG_BY_NAME]: page([TAG]),
+      [`PATCH ${CRM}/tags/7/`]: { body: TAG },
+      [COUNT]: page([], 2),
+      [lookup("dana@riverbend.example")]: page([
+        { id: "dana", name: "Dana Rivera", primary_email: "dana@riverbend.example", tags: [TAG] },
+      ]),
+      [lookup("lee@riverbend.example")]: page([
+        { id: "lee", name: "Lee Chen", primary_email: "lee@riverbend.example", tags: [] },
+      ]),
+      // Tagged meanwhile: the platform says so with a 409.
+      [`POST ${CRM}/persons/lee/tags/`]: { status: 409, body: { detail: "Tag already attached." } },
+    });
+    await find();
+    await waitFor(() => expect(router.push).toHaveBeenCalledWith("/platform/acme/leads?search=7"));
+    expect(posted).toHaveLength(0);
+    expect(stored[0].metadata.lead_search).toMatchObject({ saved: 0, already: 2, failed: 0 });
+  });
+
+  it("opens the people even when the search's counts can't be stored", async () => {
+    search.mockResolvedValueOnce({ found: 1, kept: [lead("Dana Rivera")] });
+    show({
+      [PAST]: page([]),
+      [TAG_BY_NAME]: page([TAG]),
+      [`PATCH ${CRM}/tags/7/`]: { status: 503, body: {} },
+      [COUNT]: { status: 500, body: {} },
+      [`GET ${CRM}/organizations/?name=Riverbend+College`]: page([
+        { id: "o1", name: "Riverbend College" },
+      ]),
+      [lookup("dana@riverbend.example")]: page([]),
+      [`POST ${CRM}/persons/dana/tags/`]: { status: 201, body: {} },
+    });
+    await find();
+    await waitFor(() => expect(router.push).toHaveBeenCalledWith("/platform/acme/leads?search=7"));
+    // Tried twice, then let go.
+    expect(stored).toHaveLength(2);
+    expect(stored[0].metadata.lead_search).not.toHaveProperty("people");
+    expect(failure).not.toHaveBeenCalled();
   });
 
   it("names each place while it searches and counts what is saved", async () => {
@@ -176,8 +261,8 @@ describe("LeadsPage", () => {
     search.mockImplementationOnce(() => new Promise((resolve) => (finish = resolve)));
     show({
       [PAST]: page([]),
-      [`GET ${CRM}/tags/?page_size=100&name=Leads%3A+How+to+Use+Claude`]: page([TAG]),
-      [`GET ${CRM}/organizations/?name=Riverbend+College`]: { pending: true },
+      [TAG_BY_NAME]: page([TAG]),
+      [lookup("dana@riverbend.example")]: { pending: true },
     });
     await find();
     const row = (name: string) => screen.getByText(name).closest("li")!;
@@ -193,9 +278,9 @@ describe("LeadsPage", () => {
   it("stops when the page is left", async () => {
     let finish!: (result: PlaceResult) => void;
     search.mockImplementation(() => new Promise((resolve) => (finish = resolve)));
-    const { unmount } = show({ [PAST]: page([]) });
+    const { unmount } = show({ [PAST]: page([]), [TAG_BY_NAME]: page([TAG]) });
     await find();
-    await screen.findByText("Finding leads for How to Use Claude");
+    await waitFor(() => expect(search).toHaveBeenCalled());
     unmount();
     expect(search.mock.calls[0][0].signal.aborted).toBe(true);
     finish({ found: 1, kept: [lead("Dana Rivera")] });
@@ -208,11 +293,13 @@ describe("LeadsPage", () => {
     search.mockResolvedValueOnce({ found: 1, kept: [lead("Dana Rivera")] });
     const { unmount } = show({
       [PAST]: page([]),
-      [`GET ${CRM}/tags/?page_size=100&name=Leads%3A+How+to+Use+Claude`]: page([TAG]),
+      [TAG_BY_NAME]: page([TAG]),
       [`GET ${CRM}/organizations/?name=Riverbend+College`]: page([
         { id: "o1", name: "Riverbend College" },
       ]),
+      [lookup("dana@riverbend.example")]: page([]),
       [`POST ${CRM}/persons/dana/tags/`]: { status: 201, body: {} },
+      [COUNT]: page([], 1),
       [`PATCH ${CRM}/tags/7/`]: { body: TAG },
     });
     await find();
@@ -227,23 +314,32 @@ describe("LeadsPage", () => {
   });
 
   it.each([
-    [new LeadFinderError("no_access"), /can’t use the Lead finder yet/],
-    [new Error("offline"), /search didn’t finish/],
-  ])("keeps the words typed and says why nothing ran: %s", async (error, message) => {
-    search.mockRejectedValue(error);
-    show({ [PAST]: page([]) });
+    [[new LeadFinderError("no_access")], /can’t use the Lead finder yet/],
+    [[new LeadFinderError("no_access"), new LeadFinderError("no_credits")], /out of credits/],
+    [[new Error("offline")], /search didn’t finish/],
+  ])("keeps the words typed and says why nothing ran: %s", async (errors, message) => {
+    for (const error of errors) search.mockRejectedValueOnce(error);
+    search.mockRejectedValue(errors[0]);
+    show({
+      [PAST]: page([]),
+      [TAG_BY_NAME]: page([]),
+      [`POST ${CRM}/tags/`]: { status: 201, body: TAG },
+      [`DELETE ${CRM}/tags/7/`]: { status: 204 },
+    });
     await find();
     await waitFor(() => expect(failure).toHaveBeenCalledWith(expect.stringMatching(message)));
     expect(screen.getByLabelText<HTMLInputElement>("Course").value).toBe(COURSE);
+    // The tag made for this search is taken away again: no empty past search.
+    const methods = () =>
+      vi.mocked(globalThis.fetch).mock.calls.map(([r]) => (r as Request).method);
+    await waitFor(() => expect(methods()).toContain("DELETE"));
   });
 
-  it("says what the platform answered when the search can’t be saved", async () => {
-    show({
-      [PAST]: page([]),
-      [`GET ${CRM}/tags/?page_size=100&name=Leads%3A+How+to+Use+Claude`]: { status: 500, body: {} },
-    });
+  it("says what the platform answered when the search can’t be kept, before any credits are spent", async () => {
+    show({ [PAST]: page([]), [TAG_BY_NAME]: { status: 500, body: {} } });
     await find();
     await waitFor(() => expect(failure).toHaveBeenCalled());
+    expect(search).not.toHaveBeenCalled();
   });
 
   it("opens the plan picker on the community platform and runs nothing", async () => {
@@ -281,7 +377,9 @@ describe("LeadsPage", () => {
     const name = await screen.findByRole("link", { name: "Dana Rivera" });
     expect(name.getAttribute("href")).toBe("/platform/acme/people/dana");
     expect(screen.getByRole("heading", { name: COURSE })).toBeDefined();
-    expect(screen.getByText("1 new in People, 1 already there, 2 left out")).toBeDefined();
+    expect(
+      screen.getByText("Last search: 1 new in People, 1 already there, 2 left out"),
+    ).toBeDefined();
     expect(screen.getByText("1 person couldn’t be saved.")).toBeDefined();
     expect(screen.getAllByRole("link", { name: "Their page" })).toHaveLength(1);
     expect(screen.getByText(/of 51/)).toBeDefined();
