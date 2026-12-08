@@ -94,6 +94,13 @@ describe("AppSidebar", () => {
     );
   });
 
+  it("adds Find leads on the community platform, which runs on the sample and has no agent", () => {
+    show({ key: "main", admin: false });
+    expect(screen.getByRole("link", { name: "Find leads" }).getAttribute("href")).toBe(
+      "/platform/main/leads",
+    );
+  });
+
   it("opens search, the inbox, invites and the account’s tabs", async () => {
     const user = userEvent.setup();
     show();

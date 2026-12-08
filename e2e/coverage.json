@@ -1,9 +1,9 @@
 {
   "version": 2,
-  "lastUpdated": "2026-12-07",
+  "lastUpdated": "2026-12-08",
   "summary": {
-    "totalCheckpoints": 239,
-    "coveredCheckpoints": 239,
+    "totalCheckpoints": 240,
+    "coveredCheckpoints": 240,
     "pendingCheckpoints": 0,
     "deprecatedCheckpoints": 0,
     "percent": 100,
@@ -1424,7 +1424,8 @@
         "/platform/[tenantKey]/deals",
         "/platform/[tenantKey]/activities",
         "/platform/[tenantKey]/tags",
-        "/platform/[tenantKey]/settings"
+        "/platform/[tenantKey]/settings",
+        "/platform/[tenantKey]/leads"
       ],
       "sourceFiles": [
         "app/platform/[tenantKey]/page.tsx",
@@ -1437,7 +1438,11 @@
         "components/house/sample-notice.tsx",
         "components/house/upgrade-modal.tsx",
         "lib/crm/sample/respond.ts",
-        "lib/crm/permissions.ts"
+        "lib/crm/permissions.ts",
+        "app/platform/[tenantKey]/leads/page.tsx",
+        "components/crm/leads/lead-search.tsx",
+        "components/crm/leads/lead-results.tsx",
+        "lib/crm/sample/data.ts"
       ],
       "checkpoints": [
         {
@@ -1468,6 +1473,11 @@
         {
           "id": "smp-06",
           "description": "the notice's Create Your Platform offers Choose Free, the CRM's $0 checkout",
+          "status": "covered"
+        },
+        {
+          "id": "smp-07",
+          "description": "Find leads shows the sample's search and its people, and a search opens the plan picker alone",
           "status": "covered"
         }
       ]

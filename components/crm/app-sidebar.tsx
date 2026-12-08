@@ -30,6 +30,7 @@ import { useCommandPalette } from "@/components/crm/command-palette";
 import { FavoritesSection } from "@/components/crm/favorites-section";
 import { NavRow } from "@/components/crm/nav-row";
 import { useLeadFinder } from "@/hooks/use-lead-finder";
+import { useSampleMode } from "@/hooks/use-sample-mode";
 import { useSession } from "@/hooks/use-session";
 import config from "@/lib/iblai/config";
 import { tenantDisplayName } from "@/lib/iblai/tenant";
@@ -55,6 +56,9 @@ export function AppSidebar() {
   const isLiveAdmin = isAdmin && adminMode;
   const canManage = useCanManageCrm();
   const agent = useLeadFinder();
+  const sample = useSampleMode();
+  // The community platform shows Find leads on its sample; a search there opens the plan picker.
+  const findLeads = !!agent || sample;
 
   const go = (path: string) => {
     router.push(href(path));
@@ -68,7 +72,7 @@ export function AppSidebar() {
     { id: "deals", label: t("deals"), path: "/deals", icon: Handshake },
     { id: "activities", label: t("activities"), path: "/activities", icon: CalendarCheck2 },
     { id: "tags", label: t("tags"), path: "/tags", icon: Tag },
-    ...(agent ? [{ id: "leads", label: t("leads"), path: "/leads", icon: UserSearch }] : []),
+    ...(findLeads ? [{ id: "leads", label: t("leads"), path: "/leads", icon: UserSearch }] : []),
   ];
 
   const sections: PlatformSidebarSectionConfig[] = [

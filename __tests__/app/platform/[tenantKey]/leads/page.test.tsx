@@ -342,11 +342,24 @@ describe("LeadsPage", () => {
     expect(search).not.toHaveBeenCalled();
   });
 
-  it("opens the plan picker on the community platform and runs nothing", async () => {
+  it("shows the sample’s search on the community platform, and a search opens the plan picker and runs nothing", async () => {
+    platform.metadata = null;
     const { store } = show({}, { tenantKey: "main" });
+    const past = await screen.findByRole("link", { name: /How to Use Claude/ });
+    expect(within(past).getByText(/4 people/)).toBeDefined();
     await find();
     expect(search).not.toHaveBeenCalled();
     expect(JSON.stringify(store.getState())).toContain('"openPricingModal":true');
+  });
+
+  it("opens the sample’s search on the community platform with the people it found", async () => {
+    platform.metadata = null;
+    show({}, { tenantKey: "main", search: "search=7" });
+    expect(await screen.findByRole("link", { name: "Sara Lindqvist" })).toBeDefined();
+    expect(
+      screen.getByText("Last search: 1 new in People, 3 already there, 4 left out"),
+    ).toBeDefined();
+    expect(screen.getAllByRole("link", { name: "Their page" })).toHaveLength(4);
   });
 
   it("shows a search’s people with what it counted", async () => {

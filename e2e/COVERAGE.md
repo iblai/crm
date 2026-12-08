@@ -1,6 +1,6 @@
 # ibl.ai/crm E2E coverage — user journey checklist
 
-> Last updated: 2026-12-07 | 239 checkpoints (239 covered, 0 pending, 0 deprecated) | 20 journeys | 100% covered | Auth: admin + member storageState
+> Last updated: 2026-12-08 | 240 checkpoints (240 covered, 0 pending, 0 deprecated) | 20 journeys | 100% covered | Auth: admin + member storageState
 
 ## How this works
 
@@ -385,11 +385,11 @@ they create is `E2E`-prefixed and swept at the end of the run.
 
 ---
 
-## Journey 18: Sample Data (6 checkpoints) — `journeys/18-sample-data.spec.ts`
+## Journey 18: Sample Data (7 checkpoints) — `journeys/18-sample-data.spec.ts`
 
-**Routes:** `/platform/[tenantKey]`, `/platform/[tenantKey]/people`, `/platform/[tenantKey]/people/[id]`, `/platform/[tenantKey]/organizations`, `/platform/[tenantKey]/deals`, `/platform/[tenantKey]/activities`, `/platform/[tenantKey]/tags`, `/platform/[tenantKey]/settings`
+**Routes:** `/platform/[tenantKey]`, `/platform/[tenantKey]/people`, `/platform/[tenantKey]/people/[id]`, `/platform/[tenantKey]/organizations`, `/platform/[tenantKey]/deals`, `/platform/[tenantKey]/activities`, `/platform/[tenantKey]/tags`, `/platform/[tenantKey]/settings`, `/platform/[tenantKey]/leads`
 
-**Source files:** `app/platform/[tenantKey]/page.tsx`, `app/platform/[tenantKey]/people/page.tsx`, `app/platform/[tenantKey]/people/[id]/page.tsx`, `app/platform/[tenantKey]/organizations/page.tsx`, `app/platform/[tenantKey]/deals/page.tsx`, `app/platform/[tenantKey]/activities/page.tsx`, `app/platform/[tenantKey]/tags/page.tsx`, `components/house/sample-notice.tsx`, `components/house/upgrade-modal.tsx`, `lib/crm/sample/respond.ts`, `lib/crm/permissions.ts`
+**Source files:** `app/platform/[tenantKey]/page.tsx`, `app/platform/[tenantKey]/people/page.tsx`, `app/platform/[tenantKey]/people/[id]/page.tsx`, `app/platform/[tenantKey]/organizations/page.tsx`, `app/platform/[tenantKey]/deals/page.tsx`, `app/platform/[tenantKey]/activities/page.tsx`, `app/platform/[tenantKey]/tags/page.tsx`, `components/house/sample-notice.tsx`, `components/house/upgrade-modal.tsx`, `lib/crm/sample/respond.ts`, `lib/crm/permissions.ts`, `app/platform/[tenantKey]/leads/page.tsx`, `components/crm/leads/lead-search.tsx`, `components/crm/leads/lead-results.tsx`, `lib/crm/sample/data.ts`
 
 - [x] smp-01 home carries the sample notice and the sample's recent deals
 - [x] smp-02 People lists the sample people and a person's record opens
@@ -397,6 +397,7 @@ they create is `E2E`-prefixed and swept at the end of the run.
 - [x] smp-04 creating a person opens the plan picker alone, and reaches no platform
 - [x] smp-05 the sample is everyone's to administer: the Settings row and the Admin mode switch
 - [x] smp-06 the notice's Create Your Platform offers Choose Free, the CRM's $0 checkout
+- [x] smp-07 Find leads shows the sample's search and its people, and a search opens the plan picker alone
 
 ---
 

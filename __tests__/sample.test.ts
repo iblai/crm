@@ -38,6 +38,30 @@ describe("the CRM sample", () => {
     expect(s.deals.filter((d) => d.status === "lost").every((d) => d.lost_reason)).toBe(true);
     expect(s.deals.some((d) => d.is_stale)).toBe(true);
   });
+
+  it("keeps one Find leads search, as a tag on the people it found", () => {
+    const [search] = page("/tags/", { search: "Leads:" }).results;
+    expect(search).toMatchObject({
+      name: "Leads: How to Use Claude",
+      metadata: { lead_search: { course: "How to Use Claude", saved: 1, already: 3, people: 4 } },
+    });
+    const found = page("/persons/", { tags: String(search.id) }).results;
+    expect(found.map((p) => p.name).sort()).toEqual([
+      "Hana Sato",
+      "Kenji Watanabe",
+      "Mateo Rossi",
+      "Sara Lindqvist",
+    ]);
+    // Each one's email is on the page of their own organization's site that the search names.
+    for (const p of found) {
+      const { contact_url, location, why_it_fits } = p.metadata as Record<string, string>;
+      expect(contact_url.startsWith(`https://www.${String(p.primary_email).split("@")[1]}/`)).toBe(
+        true,
+      );
+      expect(location).toMatch(/, /);
+      expect(why_it_fits).not.toBe("");
+    }
+  });
 });
 
 describe("sampleResponse — lists", () => {
@@ -143,7 +167,7 @@ describe("sampleResponse — lists", () => {
   });
 
   it("lists tags, pipelines, stages, sources, favorites and saved views", () => {
-    expect(page("/tags/", { page_size: 100 }).count).toBe(6);
+    expect(page("/tags/", { page_size: 100 }).count).toBe(7);
     expect(page("/tags/", { name: "part" }).count).toBe(1);
     expect(page("/pipelines/", { page_size: 100 }).results[0]).toMatchObject({
       code: "sales",

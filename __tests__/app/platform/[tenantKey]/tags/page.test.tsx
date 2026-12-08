@@ -82,7 +82,7 @@ describe("TagsPage", () => {
     const user = userEvent.setup();
     show({}, "main");
     await screen.findByRole("button", { name: "Delete tag Enterprise" });
-    expect(screen.getByText("1–6 of 6 tags")).toBeDefined();
+    expect(screen.getByText("1–7 of 7 tags")).toBeDefined();
 
     await user.type(search(), "part");
     await waitFor(() => expect(screen.queryByRole("button", { name: "Enterprise" })).toBeNull());
@@ -108,13 +108,13 @@ describe("TagsPage", () => {
     ).toBe("#0058cc");
   });
 
-  it("offers the sample's seventh colour for its seventh tag", async () => {
+  it("offers the sample's eighth colour for its eighth tag (its seven include a Find leads search)", async () => {
     const user = userEvent.setup();
     show({}, "main");
     await screen.findByRole("button", { name: "Enterprise" });
     await user.click(screen.getByRole("button", { name: "New tag" }));
     expect(screen.getByRole<HTMLInputElement>("textbox", { name: "Custom hex" }).value).toBe(
-      "#ea580c",
+      "#dc2626",
     );
   });
 

@@ -178,7 +178,7 @@ Find leads shows in the sidebar once the platform has an agent for it:
 1. Create an agent with web search on and [these instructions](specs/002-find-leads/agent.md), and share it with the members who may use it.
 2. Save its id in the platform’s metadata as `crm_lead_finder_agent`.
 
-A search spends the platform’s credits, and contacts nobody.
+A search spends the platform’s credits, and contacts nobody. On the community platform Find leads always shows, with the sample’s search; a search there opens the plan picker and runs no agent.
 
 ---
 

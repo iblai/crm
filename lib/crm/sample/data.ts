@@ -22,6 +22,7 @@ import type {
   Tag,
   TagChip,
 } from "../types";
+import { SEARCH_PREFIX, type LeadSearchResult } from "../lead-searches";
 
 /** The visitor, who owns a quarter of the sample. */
 export interface SampleVisitor {
@@ -67,6 +68,25 @@ const SOURCES: [string, string][] = [
   ["Event", "event"],
   ["Outbound", "outbound"],
 ];
+
+/** The sample's one Find leads search, kept as a tag as a real one is. */
+const SEARCH: LeadSearchResult = {
+  course: "How to Use Claude",
+  found: 8,
+  saved: 1,
+  already: 3,
+  failed: 0,
+  left: 4,
+  people: 4,
+};
+
+/** The people it found: why each fits, and the page of their organization's site with their email. */
+const FOUND: Record<string, [string, string]> = {
+  "Sara Lindqvist": ["Plans the workshops Foxglove Media runs for its clients.", "team"],
+  "Hana Sato": ["Runs the staff training programs at Cobalt Learning.", "team"],
+  "Mateo Rossi": ["Chooses the courses Cobalt Learning offers its learners.", "about"],
+  "Kenji Watanabe": ["Brings new tools to Cobalt Learning's staff.", "contact"],
+};
 
 /** code, name, probability, won, lost */
 const STAGES: [string, string, number, boolean, boolean][] = [
@@ -221,6 +241,16 @@ export function buildSample(now: Date, visitor: SampleVisitor): Sample {
     created_at: at(-400),
     updated_at: at(-400),
   }));
+  const search = tags.length + 1;
+  tags.push({
+    id: search,
+    platform: PLATFORM,
+    name: `${SEARCH_PREFIX}${SEARCH.course}`,
+    color: "",
+    metadata: { lead_search: SEARCH },
+    created_at: at(-2, 10),
+    updated_at: at(-2, 10),
+  });
   const chips = (ids: number[]): TagChip[] =>
     ids.map((id) => ({ id, name: tags[id - 1].name, color: tags[id - 1].color ?? "" }));
 
@@ -274,6 +304,7 @@ export function buildSample(now: Date, visitor: SampleVisitor): Sample {
   const people: Person[] = PEOPLE.map(([name, job, orgIndex, lifecycle, slot, tagIds, ago], i) => {
     const org = orgIndex >= 0 ? organizations[orgIndex] : undefined;
     const email = emailOf(name, org ? domainOf(org.name) : DOMAIN);
+    const found = FOUND[name];
     return {
       id: uuid(1, i + 1),
       platform: PLATFORM,
@@ -288,7 +319,16 @@ export function buildSample(now: Date, visitor: SampleVisitor): Sample {
       platform_user: null,
       lifecycle_stage: lifecycle,
       active: true,
-      tags: chips(tagIds),
+      tags: chips(found ? [...tagIds, search] : tagIds),
+      ...(found && org
+        ? {
+            metadata: {
+              why_it_fits: found[0],
+              contact_url: `https://www.${domainOf(org.name)}/${found[1]}`,
+              location: [org.address?.city, org.address?.country].filter(Boolean).join(", "),
+            },
+          }
+        : {}),
       created_at: at(-ago, 11),
       updated_at: at(-Math.floor(ago / 2), 14),
     };

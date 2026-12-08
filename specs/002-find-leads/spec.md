@@ -43,6 +43,8 @@ searches the web, and the people it found are in People.
 ### Edge Cases
 
 - The platform has no Lead finder agent: no sidebar row, and the page says it isn’t set up (lead-06).
+- A new user, on the community platform alone: Find leads shows the sample’s search and its people,
+  and a search opens the plan picker to make a platform of their own; no agent runs (smp-07).
 - The agent isn’t shared with the member: the page says whom to ask (lead-07).
 - The platform is out of credits: the page says so, nothing is tried again, and no empty search is
   kept (lead-09).
@@ -68,15 +70,17 @@ searches the web, and the people it found are in People.
   credential and calls no search service of its own.
 - **FR-205**: The agent’s id MUST come from the platform’s metadata, `crm_lead_finder_agent`.
 - **FR-206**: Find leads MUST contact nobody: no email or invitation is sent.
-- **FR-207**: On the community platform a search MUST open the upgrade path and run nothing.
+- **FR-207**: On the community platform Find leads MUST show, with the sample’s search, and a search
+  MUST open the upgrade path and run nothing.
 
 ## Waiting on the Platform and the SDK
 
-| What           | Today                                                                                                        | Needs                                          |
-| -------------- | ------------------------------------------------------------------------------------------------------------ | ---------------------------------------------- |
-| Past searches  | Tags have no metadata filter, so a search is listed by its name’s prefix; a tag typed “Leads: …” shows there | A metadata filter on tags, or an object for it |
-| Cost up front  | The page can’t say what a search will cost in credits                                                        | An estimate for an agent run                   |
-| The agent chat | `POST /asgi/api/agent/chat/` answers no CORS preflight, so it is sent as plain text with the token in it     | A preflight answer                             |
+| What           | Today                                                                                                        | Needs                                                                 |
+| -------------- | ------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------- |
+| Past searches  | Tags have no metadata filter, so a search is listed by its name’s prefix; a tag typed “Leads: …” shows there | A metadata filter on tags, or an object for it                        |
+| Cost up front  | The page can’t say what a search will cost in credits                                                        | An estimate for an agent run                                          |
+| The agent chat | `POST /asgi/api/agent/chat/` answers no CORS preflight, so it is sent as plain text with the token in it     | A preflight answer                                                    |
+| A new platform | A platform made from the plan picker has no Lead finder agent, and its free credits don’t cover one search   | The agent made with each new platform, and credits for a first search |
 
 ## Success Criteria
 

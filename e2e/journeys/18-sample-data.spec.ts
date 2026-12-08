@@ -121,6 +121,39 @@ test.describe("Journey 18: Sample Data — the community organization", () => {
     expect(writes).toEqual([]);
   });
 
+  test("smp-07: Find leads shows the sample's search and its people, and a search opens the plan picker alone", async ({
+    memberPage,
+  }) => {
+    const sent: string[] = [];
+    memberPage.on("request", (req) => {
+      if (
+        /\/dm\/api\/crm\/|\/agent\/chat\/|\/sessions\/$/.test(req.url()) &&
+        req.method() !== "GET"
+      )
+        sent.push(req.url());
+    });
+    await onMain(memberPage);
+    const shell = new Shell(memberPage);
+    await shell.navRow("Find leads").click();
+    await memberPage.waitForURL(/\/leads$/, { timeout: 30_000 });
+    await memberPage.getByRole("link", { name: /How to Use Claude/ }).click();
+    await expect(memberPage.getByRole("link", { name: "Sara Lindqvist" })).toBeVisible({
+      timeout: 30_000,
+    });
+    await expect(
+      memberPage.getByText("Last search: 1 new in People, 3 already there, 4 left out"),
+    ).toBeVisible();
+    await memberPage.getByRole("link", { name: "New search" }).click();
+    await memberPage.getByLabel("Course").fill("How to Use Claude");
+    await memberPage.getByRole("button", { name: "Find leads" }).click();
+    await expect(memberPage.getByRole("dialog", { name: SDK.planPicker })).toBeVisible({
+      timeout: 15_000,
+    });
+    await memberPage.waitForTimeout(1_500);
+    await expect(memberPage.locator("[data-sonner-toast]")).toHaveCount(0);
+    expect(sent).toEqual([]);
+  });
+
   test("smp-05: the sample is everyone's to administer: the Settings row and the Admin mode switch", async ({
     memberPage,
   }) => {
