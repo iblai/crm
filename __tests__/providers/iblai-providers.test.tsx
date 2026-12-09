@@ -56,6 +56,12 @@ vi.mock("@/lib/iblai/auth-utils", async (importOriginal) => ({
 
 vi.mock("@/lib/iblai/auth-redirect", () => ({ createOrganizationUrl: () => "#register" }));
 
+// Whether a refusal came from a session that ended (lib/iblai/session-check.ts): it held, by default.
+const check = vi.hoisted(() => ({
+  signInIfSessionEnded: vi.fn<() => Promise<boolean>>(async () => false),
+}));
+vi.mock("@/lib/iblai/session-check", () => check);
+
 const call = (props: Record<string, unknown>, name: string, ...args: unknown[]) =>
   (props[name] as (...a: unknown[]) => unknown)(...args);
 
@@ -101,8 +107,12 @@ describe("IblaiProviders", () => {
       // The URL names the platform: no custom-domain lookup gates the page.
       skipCustomDomainCheck: true,
     });
-    call(sdk.initializeDataLayer.mock.calls[0][4] as Record<string, unknown>, "401");
+    const handlers = sdk.initializeDataLayer.mock.calls[0][4] as Record<string, unknown>;
+    call(handlers, "401");
     expect(redirectToAuthSpa).toHaveBeenCalledWith(undefined, undefined, true);
+    // The DM answers a dead token 403 on most views.
+    call(handlers, "403");
+    expect(check.signInIfSessionEnded).toHaveBeenCalledTimes(1);
   });
 
   it("still renders when the data layer fails to start, saying so", () => {
@@ -200,7 +210,7 @@ describe("IblaiProviders", () => {
     expect(screen.getByText("permissions loaded")).toBeDefined();
   });
 
-  it("signs in again once, without a platform, when a remembered community platform refuses", () => {
+  it("signs in again once, without a platform, when a remembered community platform refuses", async () => {
     const error = vi.spyOn(console, "error").mockImplementation(() => {});
     seed("main", [{ key: "main" }]);
     show("/");
@@ -211,17 +221,30 @@ describe("IblaiProviders", () => {
     expect(sdk.clearCurrentTenantCookie).toHaveBeenCalled();
     expect(redirectToAuthSpa).toHaveBeenCalledWith(undefined, undefined, true);
     call(sdk.tenant, "onAuthFailure", "refused again");
-    expect(router.push).toHaveBeenCalledWith("/error/403");
+    await waitFor(() => expect(router.push).toHaveBeenCalledWith("/error/403"));
     error.mockRestore();
   });
 
-  it("sends any other refusal to the 403 notice", () => {
+  it("sends any other refusal to the 403 notice while the session holds", async () => {
     const error = vi.spyOn(console, "error").mockImplementation(() => {});
     seed("acme", [{ key: "acme", is_admin: true }]);
     show("/platform/acme", "acme");
     call(sdk.tenant, "onAuthFailure", "refused");
-    expect(router.push).toHaveBeenCalledWith("/error/403");
+    await waitFor(() => expect(router.push).toHaveBeenCalledWith("/error/403"));
+    expect(check.signInIfSessionEnded).toHaveBeenCalledTimes(1);
     expect(redirectToAuthSpa).not.toHaveBeenCalled();
+    error.mockRestore();
+  });
+
+  it("leaves a refusal from a session that ended to its sign-in, never the 403 notice", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    check.signInIfSessionEnded.mockResolvedValueOnce(true);
+    seed("acme", [{ key: "acme", is_admin: true }]);
+    show("/platform/acme", "acme");
+    call(sdk.tenant, "onAuthFailure", "refused");
+    await waitFor(() => expect(check.signInIfSessionEnded).toHaveBeenCalledTimes(1));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(router.push).not.toHaveBeenCalledWith("/error/403");
     error.mockRestore();
   });
 

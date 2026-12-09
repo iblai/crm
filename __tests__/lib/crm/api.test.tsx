@@ -8,6 +8,12 @@ vi.mock("@/lib/iblai/auth-utils", async (importOriginal) => ({
   redirectToAuthSpa: vi.fn<() => void>(),
 }));
 
+// Whether a refusal came from a session that ended (lib/iblai/session-check.ts): it held, by default.
+const check = vi.hoisted(() => ({
+  signInIfSessionEnded: vi.fn<() => Promise<boolean>>(async () => false),
+}));
+vi.mock("@/lib/iblai/session-check", () => check);
+
 /** A store on `path` (the platform `acme` by default) whose server answers only `replies`. */
 const storeOn = (replies: Record<string, Reply> = {}, path = "/platform/acme/people") =>
   renderWithProviders(<></>, { path, params: { tenantKey: "acme" }, replies }).store;
@@ -79,5 +85,34 @@ describe("the CRM slice", () => {
     await vi.waitFor(() =>
       expect(redirectToAuthSpa).toHaveBeenCalledWith(undefined, undefined, true),
     );
+    expect(check.signInIfSessionEnded).not.toHaveBeenCalled();
+  });
+
+  it("holds a refusal until the session is known to hold, then keeps it", async () => {
+    let answer = (_ended: boolean) => {};
+    check.signInIfSessionEnded.mockImplementationOnce(
+      () => new Promise<boolean>((resolve) => (answer = resolve)),
+    );
+    const store = storeOn({
+      [`GET ${CRM}/activities/201/`]: { status: 403, body: { detail: "Invalid token." } },
+    });
+    let settled = false;
+    const sent = store.dispatch(endpoints.getActivity.initiate(201));
+    void sent.then(() => (settled = true));
+    await vi.waitFor(() => expect(check.signInIfSessionEnded).toHaveBeenCalledTimes(1));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(settled).toBe(false);
+    answer(false);
+    const result = await sent;
+    expect(errorStatus(result.error)).toBe(403);
+    expect(errorMessage(result.error, "x")).toBe("Invalid token.");
+    expect(redirectToAuthSpa).not.toHaveBeenCalled();
+  });
+
+  it("asks nothing of the session for any other failure", async () => {
+    const store = storeOn({ [`GET ${CRM}/activities/201/`]: { status: 500 } });
+    const result = await store.dispatch(endpoints.getActivity.initiate(201));
+    expect(errorStatus(result.error)).toBe(500);
+    expect(check.signInIfSessionEnded).not.toHaveBeenCalled();
   });
 });

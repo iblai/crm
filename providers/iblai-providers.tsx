@@ -46,6 +46,7 @@ import { LocalStorageService } from "@/lib/iblai/storage-service";
 import config from "@/lib/iblai/config";
 import { decideEntry } from "@/lib/crm/permissions";
 import { createOrganizationUrl } from "@/lib/iblai/auth-redirect";
+import { signInIfSessionEnded } from "@/lib/iblai/session-check";
 import { decideEntry as decideHouseEntry, type OrgEntry } from "@/lib/iblai/house-journeys";
 import {
   findTenant,
@@ -195,7 +196,11 @@ function Providers({ children }: { children: ReactNode }) {
         config.lmsUrl(),
         config.legacyLmsUrl(),
         storageService,
-        { 401: () => redirectToAuthSpa(undefined, undefined, true) },
+        // The DM answers a dead token 403 on most views: a refusal asks whether the session ended.
+        {
+          401: () => redirectToAuthSpa(undefined, undefined, true),
+          403: () => void signInIfSessionEnded(),
+        },
         undefined,
         undefined,
         // LMS calls (the Profile save) go through the DM's edX proxy: sign-ins carry no edX JWT.
@@ -330,7 +335,10 @@ function Providers({ children }: { children: ReactNode }) {
               void redirectToAuthSpa(undefined, undefined, true);
               return;
             }
-            router.push("/error/403");
+            // A failed join is also what a dead session gets: the 403 page only while it holds.
+            void signInIfSessionEnded().then((ended) => {
+              if (!ended) router.push("/error/403");
+            });
           }}
           onLoadPlatformPermissions={(permissions) => {
             dispatch(

@@ -72,6 +72,17 @@
   journeys: the pull-request job is gone and Actions holds no journey credentials (FR-121). The
   constitution was amended to 2.6.0.
 
+### Session 2026-12-10
+
+- Q: What does a session the platform has ended look like? → A: Mostly a 403 "Invalid token.",
+  not a 401: the DM answers a dead token 403 on the CRM's views and its platform reads, and 401
+  only on the few views that challenge first (iblai-platform#3111). So a 403 first asks one of
+  those views whether the session holds. Only when it doesn't does the user sign in again, once;
+  a refusal while the session holds stands as before (FR-018, R16, auth-16).
+- Q: May a journey fake an expired session? → A: One may (rei, 2026-12-10): auth-16 answers the
+  CRM's reads as the platform answers a session it has ended, and stops at the sign-in hand-off,
+  so the saved session is never signed out. FR-123 names it as the one exception.
+
 ## User Scenarios & Testing _(mandatory)_
 
 The new CRM reproduces every route, control, state and journey of the first CRM (iblai/crm,
@@ -105,35 +116,35 @@ Every route the app serves, who reaches it, and the checkpoints that exercise it
 every route is also checked for console errors (con-01 to con-03), accessibility (a11y-01,
 a11y-05, a11y-07, a11y-08), phone fit (mob-01, mob-09) and edge alignment (nav-16).
 
-| Route                                        | Who reaches it                                | What it is                                   | Story     | Checkpoints                                                                                    |
-| -------------------------------------------- | --------------------------------------------- | -------------------------------------------- | --------- | ---------------------------------------------------------------------------------------------- |
-| `/`                                          | signed-in users; visitors are sent to sign in | picks the user's platform and opens its home | US1       | auth-01, auth-04, auth-14                                                                      |
-| `/sso-login-complete`                        | the sign-in app's return                      | completes sign-in                            | US1       | auth-02, auth-03, auth-12, auth-13                                                             |
-| `/mobile-sso-login`                          | the native apps' return                       | completes native sign-in                     | US1, US17 | auth-09, auth-15                                                                               |
-| `/api/auth-redirect`                         | the sign-in hop                               | forwards only to the sign-in app             | US1       | auth-08                                                                                        |
-| `/join`                                      | a signed-in user without a platform           | the create-your-platform notice              | US1       | auth-05, auth-10                                                                               |
-| `/error/[code]`                              | anyone                                        | the 400, 403, 404 and generic notices        | US1       | auth-06, auth-07, auth-09, auth-12                                                             |
-| any unknown path                             | anyone (after sign-in on private paths)       | the not-found notice                         | US10      | err-05, nav-11                                                                                 |
-| `/platform/[tenantKey]`                      | members and admins; others get the preview    | home dashboard, or the platform preview      | US7, US16 | dash-01–08, mem-01, act-06, smp-01, house-01, house-03, house-04, house-09, house-12, house-15 |
-| `/platform/[tenantKey]/people`               | members and admins                            | people list                                  | US3       | ppl-02, ppl-11–12, ppl-23, ppl-28, view-01–07, view-09–10, tag-04, a11y-02, mem-09, smp-02     |
-| `/platform/[tenantKey]/people/[id]`          | members and admins                            | person record                                | US3       | ppl-01, ppl-03–10, ppl-13–27, ppl-29–30, err-01, err-08, mem-09–11, smp-02                     |
-| `/platform/[tenantKey]/organizations`        | members and admins                            | organizations list                           | US4       | org-02, org-08, org-09, view-08, smp-03                                                        |
-| `/platform/[tenantKey]/organizations/[id]`   | members and admins                            | organization record                          | US4       | org-01, org-03–07, org-10, err-02                                                              |
-| `/platform/[tenantKey]/deals`                | members and admins                            | deals board and table                        | US5       | deal-01–04, deal-08, deal-10, deal-13, deal-18–22, view-08, mem-09, smp-03                     |
-| `/platform/[tenantKey]/deals/[id]`           | members and admins                            | deal record                                  | US5       | deal-05–07, deal-09, deal-11, deal-12, deal-14, deal-16, deal-17, deal-23–25, err-03, mem-09   |
-| `/platform/[tenantKey]/activities`           | members and admins                            | activity schedule                            | US6       | act-01–05, act-07–14, mob-10, mem-09, smp-03                                                   |
-| `/platform/[tenantKey]/tags`                 | members and admins                            | tags                                         | US11      | tag-01–03, tag-05–07, mem-09, smp-03                                                           |
-| `/platform/[tenantKey]/settings`             | admins in Admin mode, CRM Managers            | pipelines, lead sources, about               | US8       | set-01–13, nav-06, mem-03, smp-05                                                              |
-| `/platform/[tenantKey]/notifications[/id]`   | everyone signed in                            | notifications inbox, and alerts for admins   | US14      | notif-01–06, mem-08                                                                            |
-| `/platform/[tenantKey]/onboarding[/agentId]` | admins and members on their first run         | the onboarding wizard                        | US16      | house-05–08, house-10, house-11                                                                |
-| `/manifest.webmanifest`                      | browsers and installers                       | the web app manifest                         | US2       | nav-12                                                                                         |
-| every response                               | browsers                                      | security headers and content policy          | US2       | nav-13                                                                                         |
+| Route                                        | Who reaches it                                | What it is                                   | Story     | Checkpoints                                                                                         |
+| -------------------------------------------- | --------------------------------------------- | -------------------------------------------- | --------- | --------------------------------------------------------------------------------------------------- |
+| `/`                                          | signed-in users; visitors are sent to sign in | picks the user's platform and opens its home | US1       | auth-01, auth-04, auth-14                                                                           |
+| `/sso-login-complete`                        | the sign-in app's return                      | completes sign-in                            | US1       | auth-02, auth-03, auth-12, auth-13                                                                  |
+| `/mobile-sso-login`                          | the native apps' return                       | completes native sign-in                     | US1, US17 | auth-09, auth-15                                                                                    |
+| `/api/auth-redirect`                         | the sign-in hop                               | forwards only to the sign-in app             | US1       | auth-08                                                                                             |
+| `/join`                                      | a signed-in user without a platform           | the create-your-platform notice              | US1       | auth-05, auth-10                                                                                    |
+| `/error/[code]`                              | anyone                                        | the 400, 403, 404 and generic notices        | US1       | auth-06, auth-07, auth-09, auth-12                                                                  |
+| any unknown path                             | anyone (after sign-in on private paths)       | the not-found notice                         | US10      | err-05, nav-11                                                                                      |
+| `/platform/[tenantKey]`                      | members and admins; others get the preview    | home dashboard, or the platform preview      | US7, US16 | dash-01–08, mem-01, act-06, smp-01, house-01, house-03, house-04, house-09, house-12, house-15      |
+| `/platform/[tenantKey]/people`               | members and admins                            | people list                                  | US3       | ppl-02, ppl-11–12, ppl-23, ppl-28, view-01–07, view-09–10, tag-04, a11y-02, mem-09, smp-02, auth-16 |
+| `/platform/[tenantKey]/people/[id]`          | members and admins                            | person record                                | US3       | ppl-01, ppl-03–10, ppl-13–27, ppl-29–30, err-01, err-08, mem-09–11, smp-02                          |
+| `/platform/[tenantKey]/organizations`        | members and admins                            | organizations list                           | US4       | org-02, org-08, org-09, view-08, smp-03                                                             |
+| `/platform/[tenantKey]/organizations/[id]`   | members and admins                            | organization record                          | US4       | org-01, org-03–07, org-10, err-02                                                                   |
+| `/platform/[tenantKey]/deals`                | members and admins                            | deals board and table                        | US5       | deal-01–04, deal-08, deal-10, deal-13, deal-18–22, view-08, mem-09, smp-03                          |
+| `/platform/[tenantKey]/deals/[id]`           | members and admins                            | deal record                                  | US5       | deal-05–07, deal-09, deal-11, deal-12, deal-14, deal-16, deal-17, deal-23–25, err-03, mem-09        |
+| `/platform/[tenantKey]/activities`           | members and admins                            | activity schedule                            | US6       | act-01–05, act-07–14, mob-10, mem-09, smp-03                                                        |
+| `/platform/[tenantKey]/tags`                 | members and admins                            | tags                                         | US11      | tag-01–03, tag-05–07, mem-09, smp-03                                                                |
+| `/platform/[tenantKey]/settings`             | admins in Admin mode, CRM Managers            | pipelines, lead sources, about               | US8       | set-01–13, nav-06, mem-03, smp-05                                                                   |
+| `/platform/[tenantKey]/notifications[/id]`   | everyone signed in                            | notifications inbox, and alerts for admins   | US14      | notif-01–06, mem-08                                                                                 |
+| `/platform/[tenantKey]/onboarding[/agentId]` | admins and members on their first run         | the onboarding wizard                        | US16      | house-05–08, house-10, house-11                                                                     |
+| `/manifest.webmanifest`                      | browsers and installers                       | the web app manifest                         | US2       | nav-12                                                                                              |
+| every response                               | browsers                                      | security headers and content policy          | US2       | nav-13                                                                                              |
 
 ### Journey inventory
 
 | #   | Journey              | Actor                    | Checkpoints                     | Story |
 | --- | -------------------- | ------------------------ | ------------------------------- | ----- |
-| 1   | Authentication       | Visitor, Admin           | auth-01 to auth-15              | US1   |
+| 1   | Authentication       | Visitor, Admin           | auth-01 to auth-16              | US1   |
 | 2   | Shell and navigation | Admin                    | nav-01 to nav-21                | US2   |
 | 3   | Command palette      | Admin                    | pal-01 to pal-09                | US13  |
 | 4   | People               | Admin                    | ppl-01 to ppl-30                | US3   |
@@ -211,6 +222,7 @@ payloads.
 13. **Given** a sign-in return whose saved path is malformed, **When** it lands, **Then** the user reaches home, not a broken page. _(auth-13, new)_
 14. **Given** a remembered platform the user no longer belongs to, **When** they open the app root, **Then** they land on a platform they belong to. _(auth-14, new)_
 15. **Given** the native sign-in landing, **When** its payload carries keys beyond the session's, **Then** only the session's keys are stored. _(auth-15, new)_
+16. **Given** a signed-in admin whose session the platform ends mid-use, **When** a read is refused for it, **Then** they are sent through sign-in with the same page saved to come back to. _(auth-16, new)_
 
 ---
 
@@ -853,8 +865,8 @@ and the accessibility scan run on each, and on every dialog, menu, picker and sh
   An unknown route shows the not-found notice outside the shell, with Go home.
 
 - **FR-018**: A session the platform no longer accepts MUST send the user through sign-in and back
-  to the same page. Log Out ends the session in every tab. Credentials never appear in logs or the
-  console.
+  to the same page, whether the platform answers it 401 or, as most of its views do, 403 (R16).
+  Log Out ends the session in every tab. Credentials never appear in logs or the console.
 - **FR-019**: Where the app shares a parent domain with other ibl.ai apps (never on local or
   staging hosts), signing in and out MUST be shared with them.
 
@@ -1390,7 +1402,7 @@ and the accessibility scan run on each, and on every dialog, menu, picker and sh
   swept at the end of the run, and a failed sweep fails loudly. The records include the hard
   cases: a name at its length limit, emoji and non-Latin text, more rows than one page holds, and
   deals in two currencies. Journeys never send a real checkout or invitation, never log out, and
-  never fake an expired session.
+  never fake an expired session, except auth-16, which stops at the sign-in hand-off (2026-12-10).
 - **FR-124**: Security checks MUST run on every pull request, and on every push to and weekly on
   the default branch:
   - a dependency audit that blocks on critical issues
@@ -1577,38 +1589,40 @@ app does until then and what it needs. The maintainer decided on 2026-12-01 that
 changes neither the DM nor the SDK, so no pull request is planned; an entry goes only if a change
 lands after all and the CRM has taken its release.
 
-| Waiting on                                                               | The app until then                                                                      | What it needs                                                                    | Pull request |
-| ------------------------------------------------------------------------ | --------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- | ------------ |
-| Owner names on rows (FR-043)                                             | owners read "User #id" (FR-043)                                                         | `owner_name` on person, organization, deal and activity rows (platform change 1) | none planned |
-| Stage and source names on deal rows (FR-043, FR-044)                     | a stage outside its loaded pipeline reads "Stage #id", a source "Source #id"            | `stage_name` and `source_name` (change 2)                                        | none planned |
-| The Unscheduled section as a platform query (FR-060)                     | the section is hidden; those activities show on their records' timelines                | `schedule_from__isnull` (change 3)                                               | none planned |
-| Text chips that match their field (FR-093)                               | people's and deals' per-field text chips are hidden; search stays                       | per-field `__icontains` filters (change 4)                                       | none planned |
-| Done ordered by completion (FR-060, FR-064)                              | Done is ordered by last change                                                          | `done_at` set on every transition to done (change 5)                             | none planned |
-| Names in History (FR-044)                                                | values read "User #id", "Stage #id", "Source #id" or "Pipeline #id"                     | names beside the raw ids in the history route (change 6)                         | none planned |
-| "Platform" in the SDK's profile menu and account dialog (FR-021, FR-111) | the SDK shows "Organizations" and "Organization settings"                               | the SDK's catalog change                                                         | none planned |
-| The credit badge's plan picker opening the CRM's checkout (FR-104)       | the badge's own picker passes no checkout address                                       | `checkoutUrl` on the SDK's `CreditBalance`                                       | none planned |
-| The SDK's prompt-gallery dialog closing cleanly                          | `components/radix-pointer-events-guard.tsx` clears the `pointer-events: none` it leaves | the SDK fix                                                                      | none planned |
-| The SDK no longer logging session tokens (FR-018)                        | the SDK's token log lines are muted in every environment                                | the SDK fix                                                                      | none planned |
-| The SDK's muted grey passing contrast (FR-116)                           | the CRM's copy of the SDK styles uses a darker grey                                     | the SDK and base change                                                          | none planned |
-| The SDK depending on the Tauri packages it imports                       | the CRM lists `@tauri-apps/api` and `@tauri-apps/plugin-os` as its own dependencies     | web-utils declaring them as dependencies, not optional peers                     | none planned |
-| Totals by currency (FR-051, FR-071)                                      | stage totals and Home's money figures add currencies unconverted, in the top one        | a currency filter on deals, or per-currency totals on the board and overview     | none planned |
-| History's actor by name (FR-044)                                         | the actor reads as the platform's username                                              | the actor's name in the history route                                            | none planned |
-| Tag changes in History (FR-044)                                          | attaching or detaching a tag leaves no History entry                                    | history kept for tag attach and detach                                           | none planned |
-| The person a duplicate was merged into (FR-039)                          | a merged duplicate reads Inactive, with no link to that person                          | the merge recorded on the duplicate                                              | none planned |
-| A sign-in only this browser started (FR-012)                             | an address carrying someone else's session signs this browser in as them                | a value the sign-in app issues and the landing checks on return                  | none planned |
-| The SDK's sign-in landing storing only the session (FR-012)              | the SDK's web landing stores every key its address carries                              | the SDK fix                                                                      | none planned |
-| Alerts showing this app's templates by name (FR-096)                     | Alerts lists LMS and agent templates by internal names                                  | per-app templates with display names                                             | none planned |
-| A member's inbox asking nothing it can't have (FR-096)                   | a member's Notifications logs a 403 for the send dialog's recipient list                | the SDK mounting its send dialog only for those who can send                     | none planned |
-| The SDK's own names for its controls (FR-116)                            | the profile button reads "More options"; two info buttons name another field            | the SDK fix                                                                      | none planned |
-| Names in Management's Users table (FR-116)                               | cells are named by a raw key, and a nameless user's controls end mid-phrase             | the SDK fix                                                                      | none planned |
-| The phone sheet's title and close control (FR-020)                       | the sheet is a dialog titled "Sidebar", closed only by "Collapse sidebar"               | the SDK fix                                                                      | none planned |
-| Onboarding copy about agents (FR-103)                                    | the SDK's wizard offers to suggest agents and to collaborate on agents                  | the SDK's copy, or a prop for it                                                 | none planned |
-| One main landmark on Notifications (FR-116)                              | the SDK's panel brings a second main landmark inside the shell's                        | the SDK fix                                                                      | none planned |
-| A platform's own logo, or none (FR-020)                                  | a platform without a logo shows ibl.ai's under its own name                             | the logo route saying there is none                                              | none planned |
-| Service accounts in member search (FR-043)                               | owner pickers list the platform's service accounts by username                          | the members route leaving them out                                               | none planned |
-| The credit badge's visible label (FR-104)                                | the SDK's badge is an icon whose words are only its accessible name                     | the SDK fix                                                                      | none planned |
-| The inbox list on the content line (FR-027)                              | the SDK's inbox list starts at the main column's edge, 24 px left of the title          | the SDK fix                                                                      | none planned |
-| The bell's menu closing on View all (FR-096)                             | `components/crm/top-bar.tsx` mounts a fresh bell after View all, closing the menu       | the SDK fix (it closes on a single notification already)                         | none planned |
+| Waiting on                                                               | The app until then                                                                      | What it needs                                                                     | Pull request |
+| ------------------------------------------------------------------------ | --------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- | ------------ |
+| Owner names on rows (FR-043)                                             | owners read "User #id" (FR-043)                                                         | `owner_name` on person, organization, deal and activity rows (platform change 1)  | none planned |
+| Stage and source names on deal rows (FR-043, FR-044)                     | a stage outside its loaded pipeline reads "Stage #id", a source "Source #id"            | `stage_name` and `source_name` (change 2)                                         | none planned |
+| The Unscheduled section as a platform query (FR-060)                     | the section is hidden; those activities show on their records' timelines                | `schedule_from__isnull` (change 3)                                                | none planned |
+| Text chips that match their field (FR-093)                               | people's and deals' per-field text chips are hidden; search stays                       | per-field `__icontains` filters (change 4)                                        | none planned |
+| Done ordered by completion (FR-060, FR-064)                              | Done is ordered by last change                                                          | `done_at` set on every transition to done (change 5)                              | none planned |
+| Names in History (FR-044)                                                | values read "User #id", "Stage #id", "Source #id" or "Pipeline #id"                     | names beside the raw ids in the history route (change 6)                          | none planned |
+| "Platform" in the SDK's profile menu and account dialog (FR-021, FR-111) | the SDK shows "Organizations" and "Organization settings"                               | the SDK's catalog change                                                          | none planned |
+| The credit badge's plan picker opening the CRM's checkout (FR-104)       | the badge's own picker passes no checkout address                                       | `checkoutUrl` on the SDK's `CreditBalance`                                        | none planned |
+| The SDK's prompt-gallery dialog closing cleanly                          | `components/radix-pointer-events-guard.tsx` clears the `pointer-events: none` it leaves | the SDK fix                                                                       | none planned |
+| The SDK no longer logging session tokens (FR-018)                        | the SDK's token log lines are muted in every environment                                | the SDK fix                                                                       | none planned |
+| The SDK's muted grey passing contrast (FR-116)                           | the CRM's copy of the SDK styles uses a darker grey                                     | the SDK and base change                                                           | none planned |
+| The SDK depending on the Tauri packages it imports                       | the CRM lists `@tauri-apps/api` and `@tauri-apps/plugin-os` as its own dependencies     | web-utils declaring them as dependencies, not optional peers                      | none planned |
+| Totals by currency (FR-051, FR-071)                                      | stage totals and Home's money figures add currencies unconverted, in the top one        | a currency filter on deals, or per-currency totals on the board and overview      | none planned |
+| History's actor by name (FR-044)                                         | the actor reads as the platform's username                                              | the actor's name in the history route                                             | none planned |
+| Tag changes in History (FR-044)                                          | attaching or detaching a tag leaves no History entry                                    | history kept for tag attach and detach                                            | none planned |
+| The person a duplicate was merged into (FR-039)                          | a merged duplicate reads Inactive, with no link to that person                          | the merge recorded on the duplicate                                               | none planned |
+| A sign-in only this browser started (FR-012)                             | an address carrying someone else's session signs this browser in as them                | a value the sign-in app issues and the landing checks on return                   | none planned |
+| The SDK's sign-in landing storing only the session (FR-012)              | the SDK's web landing stores every key its address carries                              | the SDK fix                                                                       | none planned |
+| Alerts showing this app's templates by name (FR-096)                     | Alerts lists LMS and agent templates by internal names                                  | per-app templates with display names                                              | none planned |
+| A dead session answered 401 on every view (FR-018)                       | a 403 first asks a view that answers a dead token 401 whether the session holds (R16)   | the DM answering an expired or revoked token 401 everywhere (iblai-platform#3111) | none planned |
+| The SDK clearing its failed-join mark after a sign-in (FR-018)           | a failed join asks whether the session holds before the 403 notice (R16)                | web-utils clearing `tenant_access_attempt_<platform>` once a sign-in succeeds     | none planned |
+| A member's inbox asking nothing it can't have (FR-096)                   | a member's Notifications logs a 403 for the send dialog's recipient list                | the SDK mounting its send dialog only for those who can send                      | none planned |
+| The SDK's own names for its controls (FR-116)                            | the profile button reads "More options"; two info buttons name another field            | the SDK fix                                                                       | none planned |
+| Names in Management's Users table (FR-116)                               | cells are named by a raw key, and a nameless user's controls end mid-phrase             | the SDK fix                                                                       | none planned |
+| The phone sheet's title and close control (FR-020)                       | the sheet is a dialog titled "Sidebar", closed only by "Collapse sidebar"               | the SDK fix                                                                       | none planned |
+| Onboarding copy about agents (FR-103)                                    | the SDK's wizard offers to suggest agents and to collaborate on agents                  | the SDK's copy, or a prop for it                                                  | none planned |
+| One main landmark on Notifications (FR-116)                              | the SDK's panel brings a second main landmark inside the shell's                        | the SDK fix                                                                       | none planned |
+| A platform's own logo, or none (FR-020)                                  | a platform without a logo shows ibl.ai's under its own name                             | the logo route saying there is none                                               | none planned |
+| Service accounts in member search (FR-043)                               | owner pickers list the platform's service accounts by username                          | the members route leaving them out                                                | none planned |
+| The credit badge's visible label (FR-104)                                | the SDK's badge is an icon whose words are only its accessible name                     | the SDK fix                                                                       | none planned |
+| The inbox list on the content line (FR-027)                              | the SDK's inbox list starts at the main column's edge, 24 px left of the title          | the SDK fix                                                                       | none planned |
+| The bell's menu closing on View all (FR-096)                             | `components/crm/top-bar.tsx` mounts a fresh bell after View all, closing the menu       | the SDK fix (it closes on a single notification already)                          | none planned |
 
 ### Key Entities
 

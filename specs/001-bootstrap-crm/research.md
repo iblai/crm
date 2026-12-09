@@ -328,3 +328,32 @@ here.
   this one ignores (spec edge cases).
 - **Alternatives considered**: inlining every string (rei chose a catalog); letting the SDK's
   parts follow the profile language (rei chose one language per page).
+
+## R16. A session the platform has ended
+
+- **Decision** (rei, 2026-12-10): a 403 from the DM first asks whether the session holds, as the
+  SIS does (its D-157). The DM answers an expired or revoked token 403 `{"detail":"Invalid
+token."}` on its default-class views, where session authentication comes first and sends no
+  challenge: every CRM view and the platform reads. Only views that challenge first answer 401.
+  `lib/iblai/session-check.ts` asks one of those,
+  `GET <dm>/api/ai-mentor/orgs/<platform>/users/<username>/recently-accessed-mentors/`, with the
+  session's token, no cookies and a ten-second limit:
+  - a 401 signs in again, once per page load, with logout, and forced past the SDK's skip for a
+    sign-in newer than the last sign-out, which a revoked token's stored dates would trip;
+  - any other answer, or none, leaves the refusal standing;
+  - refusals that arrive together share one ask.
+
+  The CRM's base query, the data layer's `403` handler and `TenantProvider`'s `onAuthFailure`,
+  before the 403 notice, ask it.
+
+- **Rationale**: FR-018. Before this, a token that died mid-use left every read on "You don’t
+  have permission to do that", and a second dead session in a tab reached `/error/403`, because
+  the SDK never clears its failed-join mark (`tenant_access_attempt_<platform>`) after a sign-in.
+  Live on 2026-12-10: a valid token gets 200, a junk one 401 with `WWW-Authenticate: Token`.
+- **Cost**: one request per refusal; a genuine refusal shows as before, one round trip later.
+- **Proof**: auth-16 (a 403 "Invalid token." and the check's 401 send the page to the sign-in
+  hand-off, with `redirect-to` naming it); err-04 is the control (a live session's refused write
+  keeps its message).
+- **Alternatives considered**: treating every 403 as an ended session (a real refusal would sign
+  the user out); waiting for the DM to answer 401 (iblai-platform#3111, Waiting on the Platform
+  and the SDK).

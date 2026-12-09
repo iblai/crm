@@ -146,6 +146,10 @@ const baseQuery: typeof rawBaseQuery = async (args, api, extra) => {
       import("@/lib/iblai/auth-utils").then(({ redirectToAuthSpa }) =>
         redirectToAuthSpa(undefined, undefined, true),
       );
+    } else if (status === 403 && typeof window !== "undefined") {
+      // The DM answers a dead token 403 here too: the refusal stands only while the session holds.
+      const { signInIfSessionEnded } = await import("@/lib/iblai/session-check");
+      await signInIfSessionEnded();
     }
     const { originalStatus } = result.error as { originalStatus?: number };
     const normalized: CrmApiError = { status, detail, data, originalStatus };

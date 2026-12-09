@@ -7,11 +7,13 @@
  */
 import { test, expect } from "../fixtures/crm-test";
 import { APP_HOST } from "../fixtures/test-data";
-import { gotoHome, heading, orgFromUrl } from "../utils/app";
+import { gotoHome, heading, orgFromUrl, platformUrl } from "../utils/app";
 
 const MAIN = process.env.NEXT_PUBLIC_MAIN_TENANT_KEY || "main";
 // Answers a navigation the test only inspects; a 204 never commits, and a click waits for it.
 const stub = { contentType: "text/html", body: "<title>stub</title>" };
+// The DM read that answers a dead token 401 where the CRM's views answer it 403.
+const SESSION_CHECK = /\/api\/ai-mentor\/orgs\/[^/]+\/users\/[^/]+\/recently-accessed-mentors\//;
 
 test.describe("Journey 1: Authentication — Admin", () => {
   test("auth-01: admin opens the app root and lands on the organization's home", async ({
@@ -152,6 +154,41 @@ test.describe("Journey 1: Authentication — Admin", () => {
     });
     await expect(heading(page, "Home")).toBeVisible({ timeout: 60_000 });
     expect(page.url()).not.toContain(left);
+  });
+
+  test("auth-16: a session the platform ends mid-use signs in again and comes back to the same page", async ({
+    page,
+    shell,
+  }) => {
+    const org = await shell.goto("");
+    // As the platform answers a dead session: its CRM views 403 "Invalid token.", the check 401.
+    await page.route(/\/api\/crm\//, (route) =>
+      route.fulfill({ status: 403, json: { detail: "Invalid token." } }),
+    );
+    await page.route(SESSION_CHECK, (route) =>
+      route.fulfill({
+        status: 401,
+        headers: { "WWW-Authenticate": "Token" },
+        json: { detail: "Invalid Token" },
+      }),
+    );
+    // Answered here, so the sign-in app never signs the saved session out (FR-123).
+    const left: string[] = [];
+    await page.route(/\/api\/auth-redirect\?/, (route) => {
+      left.push(page.url());
+      return route.fulfill(stub);
+    });
+    await shell.navigate("People");
+    await page.waitForURL(/\/api\/auth-redirect\?/, { timeout: 30_000 });
+    expect(left, "one trip to sign-in").toHaveLength(1);
+    const login = new URL(new URL(page.url()).searchParams.get("to") ?? "");
+    expect(login.searchParams.get("logout")).toBe("1");
+    expect(login.searchParams.get("tenant")).toBe(org);
+    const refused = new URL(left[0]);
+    expect(refused.pathname).toBe(new URL(platformUrl(org, "/people")).pathname);
+    expect(await page.evaluate(() => localStorage.getItem("redirect-to"))).toBe(
+      `${refused.pathname}${refused.search}`,
+    );
   });
 });
 

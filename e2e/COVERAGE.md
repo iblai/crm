@@ -1,6 +1,6 @@
 # ibl.ai/crm E2E coverage — user journey checklist
 
-> Last updated: 2026-12-02 | 229 checkpoints (229 covered, 0 pending, 0 deprecated) | 19 journeys | 100% covered | Auth: admin + member storageState
+> Last updated: 2026-12-09 | 230 checkpoints (230 covered, 0 pending, 0 deprecated) | 19 journeys | 100% covered | Auth: admin + member storageState
 
 ## How this works
 
@@ -25,11 +25,11 @@ they create is `E2E`-prefixed and swept at the end of the run.
 
 ---
 
-## Journey 1: Authentication (15 checkpoints) — `journeys/01-authentication.spec.ts`
+## Journey 1: Authentication (16 checkpoints) — `journeys/01-authentication.spec.ts`
 
 **Routes:** `/`, `/sso-login-complete`, `/mobile-sso-login`, `/api/auth-redirect`, `/join`, `/error/[code]`
 
-**Source files:** `app/page.tsx`, `components/tenant-redirect.tsx`, `app/join/page.tsx`, `app/error/[code]/page.tsx`, `app/mobile-sso-login/page.tsx`, `app/api/auth-redirect/route.ts`, `providers/iblai-providers.tsx`, `lib/iblai/auth-utils.ts`, `lib/iblai/auth-redirect.ts`, `lib/iblai/tenant.ts`, `components/notice-card.tsx`, `app/sso-login-complete/page.tsx`, `lib/iblai/sso-redirect.ts`
+**Source files:** `app/page.tsx`, `components/tenant-redirect.tsx`, `app/join/page.tsx`, `app/error/[code]/page.tsx`, `app/mobile-sso-login/page.tsx`, `app/api/auth-redirect/route.ts`, `providers/iblai-providers.tsx`, `lib/iblai/auth-utils.ts`, `lib/iblai/auth-redirect.ts`, `lib/iblai/tenant.ts`, `components/notice-card.tsx`, `app/sso-login-complete/page.tsx`, `lib/iblai/sso-redirect.ts`, `lib/iblai/session-check.ts`
 
 - [x] auth-01 admin opens the app root and lands on the organization's home
 - [x] auth-02 the sign-in stored both tokens and the organization list
@@ -46,6 +46,7 @@ they create is `E2E`-prefixed and swept at the end of the run.
 - [x] auth-13 admin returns from sign-in with a malformed saved path and reaches home
 - [x] auth-14 admin whose remembered platform they have left lands on one they belong to
 - [x] auth-15 the native sign-in landing stores only the session's keys from its payload
+- [x] auth-16 a session the platform ends mid-use signs in again and comes back to the same page
 
 ---
 
