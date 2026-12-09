@@ -143,6 +143,17 @@ describe("IblaiProviders", () => {
     expect(JSON.parse(localStorage.getItem("tenants") ?? "")).toEqual(list);
   });
 
+  it("asks for the user's platforms after a sign-in that picked one they don't belong to, and runs on their own", async () => {
+    // A custom domain's sign-in hands back the platform that owns the domain.
+    localStorage.setItem("tenant", "acme");
+    localStorage.setItem("userData", JSON.stringify({ user_nicename: "ann" }));
+    sdk.fetchTenants.mockReturnValue({ unwrap: () => Promise.resolve([{ key: "main" }]) });
+    show("/");
+    expect(await screen.findByText("page")).toBeDefined();
+    expect(sdk.fetchTenants).toHaveBeenCalled();
+    expect(sdk.tenant.requestedTenant).toBe("main");
+  });
+
   it("enters the route platform when the platforms can't be fetched", async () => {
     localStorage.setItem("userData", JSON.stringify({ user_nicename: "ann" }));
     sdk.fetchTenants.mockReturnValue({ unwrap: () => Promise.reject(new Error("offline")) });

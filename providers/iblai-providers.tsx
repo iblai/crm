@@ -225,11 +225,13 @@ function Providers({ children }: { children: ReactNode }) {
   const username = useMemo(() => (mounted ? readUsername() : ""), [mounted]);
   const storedTenant = useMemo(() => (mounted ? readStoredTenantKey() : ""), [mounted]);
 
-  // The membership list, before the SDK can attempt a join from a link: what
-  // the sign-in stored, else one fetch (/iblai-vibe-house-journeys).
+  // The membership list, before the SDK can attempt a join from a link or
+  // from the platform the sign-in picked (a custom domain names its owner):
+  // what the sign-in stored, else one fetch (/iblai-vibe-house-journeys).
   const storedTenants = useMemo(() => (mounted ? readTenants() : []), [mounted]);
   // A fresh profile has no session to ask with: the AuthProvider signs it in.
-  const needFetch = mounted && !!routeTenant && !!username && storedTenants.length === 0;
+  const needFetch =
+    mounted && (!!routeTenant || !!storedTenant) && !!username && storedTenants.length === 0;
   const [fetchUserTenants] = useLazyGetUserTenantsQuery();
   const [fetched, setFetched] = useState<OrgEntry[] | null>(null);
   useEffect(() => {
