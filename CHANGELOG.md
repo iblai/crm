@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.10.4](https://github.com/iblai/crm/compare/v1.10.3...v1.10.4) (2026-12-03)
+
+### Bug Fixes
+
+* bump cookie to 0.18.3 for GHSA-8wcq-xq25-7fhm ([f8f598a](https://github.com/iblai/crm/commit/f8f598a6425a6e44b552d93edf1c6173efefb759))
+* clear pnpm audit and re-pin rust-toolchain to its current stable commit ([aa29b70](https://github.com/iblai/crm/commit/aa29b709ce8c80a839c314049e6d301f33d3b398))
+
 ## [1.10.3](https://github.com/iblai/crm/compare/v1.10.2...v1.10.3) (2026-12-03)
 
 ### Bug Fixes
