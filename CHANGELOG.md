@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.10.5](https://github.com/iblai/crm/compare/v1.10.4...v1.10.5) (2026-12-09)
+
+### Bug Fixes
+
+* sign in again on an expired session's 403, confirmed by an ai-mentor read ([fcc748b](https://github.com/iblai/crm/commit/fcc748b5723afddace3bdb178a5aa85f651b7566))
+
 ## [1.10.4](https://github.com/iblai/crm/compare/v1.10.3...v1.10.4) (2026-12-03)
 
 ### Bug Fixes
