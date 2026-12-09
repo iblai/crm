@@ -50,7 +50,10 @@ export type Entry = "enter" | "sample" | "register" | { switchTo: string };
 
 /**
  * Where a signed-in user may work. On the community organization `main`
- * everyone browses the sample data. Elsewhere `enter` while unknown (no
+ * everyone browses the sample data, unless the sample is off: then a user
+ * goes back where they came from or to another organization of theirs, and
+ * with none to ibl.ai registration (the sample stays for main's admins and
+ * while their organizations are unknown). Elsewhere `enter` while unknown (no
  * organizations stored, no flags for this platform) or when they can see CRM
  * data here; otherwise back to the organization they came from, or to one
  * they administer; with neither, ibl.ai registration.
@@ -61,16 +64,22 @@ export function decideEntry(
   tenantKey: string,
   previous?: string | null,
   main?: string,
+  sample = true,
 ): Entry {
-  if (main && tenantKey === main) return "sample";
-  const flags = platformFlags(permissions, tenantKey);
-  const admin = !!tenants.find((t) => t.key === tenantKey)?.is_admin;
-  const canView =
-    !!flags && Object.entries(flags).some(([name, on]) => VIEW_FLAG.test(name) && on === true);
   const back =
     previous && previous !== tenantKey && tenants.some((t) => t.key === previous)
       ? previous
       : undefined;
+  if (main && tenantKey === main) {
+    if (sample || tenants.length === 0) return "sample";
+    const own = back ?? tenants.find((t) => t.key && t.key !== main)?.key;
+    if (own) return { switchTo: own };
+    return tenants.some((t) => t.key === main && t.is_admin) ? "sample" : "register";
+  }
+  const flags = platformFlags(permissions, tenantKey);
+  const admin = !!tenants.find((t) => t.key === tenantKey)?.is_admin;
+  const canView =
+    !!flags && Object.entries(flags).some(([name, on]) => VIEW_FLAG.test(name) && on === true);
   const target = back ?? tenants.find((t) => t.is_admin && t.key !== tenantKey)?.key;
   if (tenants.length === 0 || !flags || admin || canView) return "enter";
   return target ? { switchTo: target } : "register";

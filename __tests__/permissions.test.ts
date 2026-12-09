@@ -110,6 +110,21 @@ describe("decideEntry", () => {
     expect(decideEntry([member], noView, "acme", null, "main")).toBe("register");
   });
 
+  it("with the sample off, sends a user from the community organization to their own or to registration", () => {
+    const only = [{ key: "main" }];
+    expect(decideEntry(only, {}, "main", null, "main", false)).toBe("register");
+    expect(decideEntry([{ key: "main" }, member], {}, "main", null, "main", false)).toEqual({
+      switchTo: "acme",
+    });
+    expect(
+      decideEntry([{ key: "main" }, member, admin], {}, "main", "globex", "main", false),
+    ).toEqual({ switchTo: "globex" });
+    expect(decideEntry([{ key: "main", is_admin: true }], {}, "main", null, "main", false)).toBe(
+      "sample",
+    );
+    expect(decideEntry([], {}, "main", null, "main", false)).toBe("sample");
+  });
+
   it("sends a user with nowhere to go to registration", () => {
     expect(decideEntry([member], noView, "acme")).toBe("register");
     expect(decideEntry([member], noView, "acme", null)).toBe("register");

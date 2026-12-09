@@ -170,6 +170,7 @@ Everything is optional against hosted `iblai.app`; the defaults live in [`lib/ib
 | `NEXT_PUBLIC_IBL_PLATFORM`         | `crm`                    | The app the sign-in app is asked for                                    |
 | `NEXT_PUBLIC_TAURI_CUSTOM_SCHEME`  | `iblai-crm`              | The scheme the native shells return on                                  |
 | `NEXT_PUBLIC_DEFAULT_CURRENCY`     | `USD`                    | A new deal's currency, and the board's when the platform names none     |
+| `NEXT_PUBLIC_COMMUNITY_SAMPLE`     | `true`                   | `false` sends a user with no platform of their own to registration      |
 
 ### Find leads
 

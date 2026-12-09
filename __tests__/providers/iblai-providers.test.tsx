@@ -256,6 +256,15 @@ describe("the platform gate", () => {
     expect(screen.queryByText("page")).toBeNull();
   });
 
+  it("sends a user on the community platform alone to registration when the sample is off", () => {
+    const sample = vi.spyOn(config, "communitySample").mockReturnValue(false);
+    seed("main", [{ key: "main" }]);
+    show("/platform/main", "main");
+    expect(window.location.hash).toBe("#register");
+    expect(screen.queryByText("page")).toBeNull();
+    sample.mockRestore();
+  });
+
   it("moves them to a platform they administer, once per trip", () => {
     sdk.permissions = { "/platforms/acme/": { can_write_crm_persons: true } };
     seed("acme", [{ key: "acme" }, { key: "globex", is_admin: true }]);

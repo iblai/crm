@@ -30,6 +30,7 @@ const env = {
   NEXT_PUBLIC_ENABLE_GRAVATAR_ON_PROFILE_PIC:
     process.env.NEXT_PUBLIC_ENABLE_GRAVATAR_ON_PROFILE_PIC,
   NEXT_PUBLIC_DEFAULT_CURRENCY: process.env.NEXT_PUBLIC_DEFAULT_CURRENCY,
+  NEXT_PUBLIC_COMMUNITY_SAMPLE: process.env.NEXT_PUBLIC_COMMUNITY_SAMPLE,
 };
 
 /** The build-time value when it isn't empty, else the fallback. */
@@ -94,6 +95,8 @@ const config = {
   enableGravatarOnProfilePic: () =>
     getEnv("NEXT_PUBLIC_ENABLE_GRAVATAR_ON_PROFILE_PIC", "true") !== "false",
   defaultCurrency: () => getEnv("NEXT_PUBLIC_DEFAULT_CURRENCY", "USD"),
+  /** `false` sends a user with no organization of their own to registration instead of the sample. */
+  communitySample: () => getEnv("NEXT_PUBLIC_COMMUNITY_SAMPLE", "true") !== "false",
 };
 
 export default config;

@@ -154,6 +154,7 @@ function OrganizationGate({ tenantKey, children }: { tenantKey: string; children
     tenantKey,
     arrival.bouncedFrom ? null : arrival.from,
     config.mainTenantKey(),
+    config.communitySample(),
   );
   const register = entry === "register";
   const switchTo = typeof entry === "object" ? entry.switchTo : "";

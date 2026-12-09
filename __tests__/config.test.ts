@@ -19,6 +19,7 @@ const PUBLIC_KEYS = [
   "NEXT_PUBLIC_DOCUMENTATION_URL",
   "NEXT_PUBLIC_ENABLE_GRAVATAR_ON_PROFILE_PIC",
   "NEXT_PUBLIC_DEFAULT_CURRENCY",
+  "NEXT_PUBLIC_COMMUNITY_SAMPLE",
 ];
 
 async function loadConfig() {
@@ -70,6 +71,7 @@ describe("hosted iblai.app defaults", () => {
     expect(config.tauriCustomScheme()).toBe("iblai-crm");
     expect(config.defaultCurrency()).toBe("USD");
     expect(config.enableGravatarOnProfilePic()).toBe(true);
+    expect(config.communitySample()).toBe(true);
   });
 });
 
@@ -105,6 +107,12 @@ describe("build-time env overrides", () => {
     process.env.NEXT_PUBLIC_ENABLE_GRAVATAR_ON_PROFILE_PIC = "false";
     const config = await loadConfig();
     expect(config.enableGravatarOnProfilePic()).toBe(false);
+  });
+
+  it("reads the community sample switch", async () => {
+    process.env.NEXT_PUBLIC_COMMUNITY_SAMPLE = "false";
+    const config = await loadConfig();
+    expect(config.communitySample()).toBe(false);
   });
 
   it("treats an empty value as unset", async () => {

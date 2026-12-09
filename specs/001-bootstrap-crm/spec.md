@@ -1270,7 +1270,9 @@ and the accessibility scan run on each, and on every dialog, menu, picker and sh
 
 - **FR-100**: On the community platform (`main`), everyone, its admins included, MUST browse a
   sample CRM, answered on the device from synthetic data. Main's real CRM data is never shown in
-  this app. The sample holds:
+  this app. A deployment MAY switch the sample off (`NEXT_PUBLIC_COMMUNITY_SAMPLE=false`): a user
+  then goes to another platform of theirs, else to ibl.ai registration; main's admins keep it.
+  The sample holds:
   - 24 people, 8 organizations, 16 deals, 30 activities
   - 6 tags, 4 lead sources, one pipeline of six stages
   - 3 favorites and 3 saved views, one per list
