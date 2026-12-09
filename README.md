@@ -171,6 +171,7 @@ Everything is optional against hosted `iblai.app`; the defaults live in [`lib/ib
 | `NEXT_PUBLIC_TAURI_CUSTOM_SCHEME`  | `iblai-crm`              | The scheme the native shells return on                                  |
 | `NEXT_PUBLIC_DEFAULT_CURRENCY`     | `USD`                    | A new deal's currency, and the board's when the platform names none     |
 | `NEXT_PUBLIC_COMMUNITY_SAMPLE`     | `true`                   | `false` sends a user with no platform of their own to registration      |
+| `NEXT_PUBLIC_LEAD_FINDER_SETUP`    | `false`                  | `true` gives an admin’s platform its own Lead finder on first open      |
 
 ### Find leads
 
@@ -178,6 +179,8 @@ Find leads shows in the sidebar once the platform has an agent for it:
 
 1. Create an agent with web search on and [these instructions](specs/002-find-leads/agent.md), and share it with the members who may use it.
 2. Save its id in the platform’s metadata as `crm_lead_finder_agent`.
+
+With `NEXT_PUBLIC_LEAD_FINDER_SETUP=true` the CRM does both itself, with the admin’s session, the first time an admin opens a platform that has none.
 
 A search spends the platform’s credits, and contacts nobody. On the community platform Find leads always shows, with the sample’s search; a search there opens the plan picker and runs no agent.
 

@@ -16,6 +16,7 @@ import { FirstRunGate } from "@/components/house/first-run-gate";
 import { OrganizationPreview } from "@/components/house/organization-preview";
 import { SampleNotice } from "@/components/house/sample-notice";
 import { UpgradeModal } from "@/components/house/upgrade-modal";
+import { useLeadFinderSetup } from "@/hooks/use-lead-finder-setup";
 import { useSampleMode } from "@/hooks/use-sample-mode";
 import { useSession } from "@/hooks/use-session";
 import config from "@/lib/iblai/config";
@@ -41,6 +42,7 @@ export default function TenantLayout({ children }: { children: ReactNode }) {
   const [sidebarOpen] = useState(readSidebarOpen);
   const sample = useSampleMode();
   const pathname = usePathname() ?? "";
+  useLeadFinderSetup();
 
   if (!tenantKey) return <LoadingScreen />;
   const entry = decideEntry({ routeOrg: tenantKey, stored: readStoredTenantKey(), tenants });

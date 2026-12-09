@@ -31,6 +31,7 @@ const env = {
     process.env.NEXT_PUBLIC_ENABLE_GRAVATAR_ON_PROFILE_PIC,
   NEXT_PUBLIC_DEFAULT_CURRENCY: process.env.NEXT_PUBLIC_DEFAULT_CURRENCY,
   NEXT_PUBLIC_COMMUNITY_SAMPLE: process.env.NEXT_PUBLIC_COMMUNITY_SAMPLE,
+  NEXT_PUBLIC_LEAD_FINDER_SETUP: process.env.NEXT_PUBLIC_LEAD_FINDER_SETUP,
 };
 
 /** The build-time value when it isn't empty, else the fallback. */
@@ -97,6 +98,8 @@ const config = {
   defaultCurrency: () => getEnv("NEXT_PUBLIC_DEFAULT_CURRENCY", "USD"),
   /** `false` sends a user with no organization of their own to registration instead of the sample. */
   communitySample: () => getEnv("NEXT_PUBLIC_COMMUNITY_SAMPLE", "true") !== "false",
+  /** `true` gives an admin's platform its own Lead finder the first time they open the CRM. */
+  leadFinderSetup: () => getEnv("NEXT_PUBLIC_LEAD_FINDER_SETUP", "false") === "true",
 };
 
 export default config;

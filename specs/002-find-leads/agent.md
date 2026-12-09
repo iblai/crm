@@ -1,6 +1,6 @@
 # The Lead finder agent
 
-An agent with web search on and these instructions:
+An agent on `openai gpt-5.4-mini` with web search on, memory off, and these instructions:
 
 ```text
 You are a lead researcher for a CRM used by course creators, schools and the organisations that work with them.

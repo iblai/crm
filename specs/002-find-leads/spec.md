@@ -43,6 +43,8 @@ searches the web, and the people it found are in People.
 ### Edge Cases
 
 - The platform has no Lead finder agent: no sidebar row, and the page says it isn’t set up (lead-06).
+- The deployment sets up the Lead finder (`NEXT_PUBLIC_LEAD_FINDER_SETUP=true`): the first time an
+  admin opens a platform with none, the CRM makes it with their session and Find leads shows.
 - A new user, on the community platform alone: Find leads shows the sample’s search and its people,
   and a search opens the plan picker to make a platform of their own; no agent runs (smp-07).
 - The agent isn’t shared with the member: the page says whom to ask (lead-07).
@@ -72,6 +74,10 @@ searches the web, and the people it found are in People.
 - **FR-206**: Find leads MUST contact nobody: no email or invitation is sent.
 - **FR-207**: On the community platform Find leads MUST show, with the sample’s search, and a search
   MUST open the upgrade path and run nothing.
+- **FR-208**: A deployment MAY set the Lead finder up (`NEXT_PUBLIC_LEAD_FINDER_SETUP=true`): when an
+  admin opens a platform whose metadata names no agent, the CRM MUST make one with their session,
+  as [agent.md](agent.md) describes, and name it in the metadata, keeping every other key. It MUST
+  try once per session, and a failure MUST leave Find leads hidden.
 
 ## Waiting on the Platform and the SDK
 
@@ -80,7 +86,7 @@ searches the web, and the people it found are in People.
 | Past searches  | Tags have no metadata filter, so a search is listed by its name’s prefix; a tag typed “Leads: …” shows there | A metadata filter on tags, or an object for it                        |
 | Cost up front  | The page can’t say what a search will cost in credits                                                        | An estimate for an agent run                                          |
 | The agent chat | `POST /asgi/api/agent/chat/` answers no CORS preflight, so it is sent as plain text with the token in it     | A preflight answer                                                    |
-| A new platform | A platform made from the plan picker has no Lead finder agent, and its free credits don’t cover one search   | The agent made with each new platform, and credits for a first search |
+| A new platform | Its free credits (100) don’t cover one search (about 2,100); the agent is made by the CRM only with FR-208   | Credits for a first search, and the agent made with each new platform |
 
 ## Success Criteria
 
